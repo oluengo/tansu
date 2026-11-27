@@ -40,6 +40,8 @@ class Explorer(
         val refreshing: Boolean = false,
         /** Contenido descifrado por etiqueta d (solo en memoria; se olvida al cambiar de cuenta). */
         val opened: Map<String, Opened> = emptyMap(),
+        /** Copias de Kiroku protegidas con contraseña ya abiertas (d → texto), solo en memoria. */
+        val unsealed: Map<String, String> = emptyMap(),
         /** Elementos privados de listas NIP-51 descifrados, por dirección. */
         val listPrivate: Map<String, List<List<String>>> = emptyMap(),
         /** Fichas NIP-11 por relay (null = no publica ficha o no respondió). */
@@ -407,5 +409,38 @@ class Explorer(
     }
 
     /** Al quitar una cuenta se olvida lo que había en memoria. */
-    fun forget(pubkey: String) { cache.remove(pubkey) }
+    fun forget(pubkey: String) { cache.remove(pubkey); kirokuKeys.remove(pubkey) }
+
+    // ---------- Copias de Kiroku protegidas con contraseña (TAN-001) ----------
+
+    /** Clave maestra de Kiroku por cuenta, tras escribir la contraseña. Solo en memoria. */
+    private val kirokuKeys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+
+    fun kirokuUnlocked(): Boolean = _state.value.pubkey?.let { kirokuKeys.containsKey(it) } == true
+
+    /**
+     * Abre una parte de Kiroku v3: con [password] la primera vez (se lee la parte «Claves del cifrado» de la
+     * misma cuenta); después, con la clave que queda en memoria. Nada se guarda ni se publica.
+     */
+    suspend fun unlockKiroku(entry: Entry, password: String?): Result<String> = attempt {
+        val a = account()
+        val o = open(entry).getOrThrow()
+        val master = kirokuKeys[a.pubkey] ?: run {
+            if (password.isNullOrEmpty()) throw VaultException(VaultException.Reason.WRONG_PASSWORD)
+            val snap = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
+            val keys = snap.entries.firstOrNull { it.d == KirokuSeal.KEYS_D } ?: throw VaultException(VaultException.Reason.NO_KEYS)
+            val cfg = KirokuSeal.keysFile(open(keys).getOrThrow().text) ?: throw VaultException(VaultException.Reason.NO_KEYS)
+            try { KirokuSeal.unlock(cfg, password) } catch (_: KirokuSeal.WrongPassword) { throw VaultException(VaultException.Reason.WRONG_PASSWORD) }
+        }
+        val text = try { KirokuSeal.opened(o.text, master) } catch (e: Exception) { throw VaultException(VaultException.Reason.WRONG_PASSWORD, e) }
+        kirokuKeys[a.pubkey] = master
+        _state.update { it.copy(unsealed = it.unsealed + (entry.d to text)) }
+        text
+    }
+
+    /** Olvida la clave de Kiroku de la cuenta y lo abierto con ella. */
+    fun lockKiroku() {
+        _state.value.pubkey?.let { kirokuKeys.remove(it) }
+        _state.update { it.copy(unsealed = emptyMap()) }
+    }
 }

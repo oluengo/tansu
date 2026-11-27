@@ -776,12 +776,18 @@ private fun ItemScreen(c: AppContainer, account: Account, e: Entry, go: (Route) 
     var copyPick by remember { mutableStateOf(false) }
     var copyTarget by remember { mutableStateOf<Account?>(null) }
     val plainText = if (enc == Encoding.PLAIN || enc == Encoding.EMPTY) e.main.content.takeIf { !e.chunked } else null
-    val text = opened?.text ?: plainText
+    // Copias de Kiroku v3: el texto descifrado (NIP-44) lleva otra capa con contraseña (TAN-001)
+    val sealed = remember(opened) { opened?.text?.let(io.github.oluengo.tansu.data.KirokuSeal::isSealed) == true }
+    val unsealed = st.unsealed[e.d]
+    val text = if (sealed) unsealed else opened?.text ?: plainText
+    var password by remember { mutableStateOf("") }
+    LaunchedEffect(sealed) { if (sealed && unsealed == null && c.explorer.kirokuUnlocked()) c.explorer.unlockKiroku(e, null) }
 
     fun fail(t: Throwable) = Toast.makeText(ctx, errorText(ctx, t), Toast.LENGTH_LONG).show()
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        val t = text ?: return@rememberLauncherForActivityResult
+        // Una copia protegida se exporta tal cual (sin quitarle la contraseña)
+        val t = (if (sealed) opened?.text else text) ?: return@rememberLauncherForActivityResult
         if (uri != null) {
             val ok = runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(t.toByteArray()) } }.isSuccess
             Toast.makeText(ctx, if (ok) R.string.exported else R.string.export_failed, Toast.LENGTH_SHORT).show()
@@ -791,6 +797,7 @@ private fun ItemScreen(c: AppContainer, account: Account, e: Entry, go: (Route) 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             EncodingBadge(enc)
+            if (sealed) Badge("🔒 " + stringResource(R.string.kr_protected), Ts.colors.lock, Ts.colors.lockSoft)
             Badge(appName(e.app))
             if (e.chunked) Badge(ctx.resources.getQuantityString(R.plurals.parts, e.parts.size, e.parts.size))
             Badge(size(ctx, e.bytes))
@@ -836,6 +843,21 @@ private fun ItemScreen(c: AppContainer, account: Account, e: Entry, go: (Route) 
                     }
                     if (cut) TextButton(onClick = { showAll = true }, modifier = Modifier.padding(start = 4.dp)) { Text(stringResource(R.string.show_all)) }
                 }
+                sealed -> Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.kr_protected_body), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = password, onValueChange = { password = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.kr_password)) },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(enabled = !busy && password.isNotEmpty(), onClick = {
+                        busy = true
+                        scope.launch { c.explorer.unlockKiroku(e, password).onSuccess { password = "" }.onFailure(::fail); busy = false }
+                    }) { Text(stringResource(R.string.kr_open)) }
+                    Text(stringResource(R.string.kr_memory), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+                }
                 !account.canSign -> Text(stringResource(R.string.readonly_cannot_decrypt), color = Ts.colors.muted, modifier = Modifier.padding(16.dp))
                 else -> Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.encrypted_for_you), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -849,11 +871,13 @@ private fun ItemScreen(c: AppContainer, account: Account, e: Entry, go: (Route) 
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (opened != null && enc == Encoding.NIP44 && account.canSign) OutlinedButton(onClick = { go(Route.Edit(e.d)) }) { Text(stringResource(R.string.edit)) }
-            if (text != null) OutlinedButton(onClick = { export.launch(e.d.replace('/', '-') + if (opened?.isJson != false) ".json" else ".txt") }) { Text(stringResource(R.string.export)) }
+            if (opened != null && enc == Encoding.NIP44 && account.canSign && !sealed) OutlinedButton(onClick = { go(Route.Edit(e.d)) }) { Text(stringResource(R.string.edit)) }
+            if (unsealed != null) OutlinedButton(onClick = { c.explorer.lockKiroku() }) { Text(stringResource(R.string.kr_lock)) }
+            if ((if (sealed) opened?.text else text) != null) OutlinedButton(onClick = { export.launch(e.d.replace('/', '-') + if (opened?.isJson != false) ".json" else ".txt") }) { Text(stringResource(R.string.export)) }
             if (opened != null && acc.list.any { it.pubkey != account.pubkey && it.canSign }) OutlinedButton(onClick = { copyPick = true }) { Text(stringResource(R.string.copy_to)) }
             if (account.canSign) OutlinedButton(onClick = { askDelete = true }) { Text(stringResource(R.string.delete), color = Ts.colors.danger) }
         }
+        if (unsealed != null) Text(stringResource(R.string.kr_readonly), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
         if (enc != Encoding.NIP44 && enc != Encoding.EMPTY) Text(stringResource(R.string.edit_only_nip44), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
         RelayCopiesGroup(c, e.events, e.d)
     }

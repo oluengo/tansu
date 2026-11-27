@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Kiroku backups protected with a password (Kiroku v3: its own AES-256-GCM layer on top of NIP-44) are recognised and marked "Protected with a password". Type the Kiroku password (or recovery key) to open them: the key is derived from the account's "Encryption keys" part (`kiroku/.bitacora`) and kept only in memory; "Lock again" forgets it. Without the password you still see size, date and relays. Opened copies are read-only and are exported as they are (still protected). (TAN-001)
 - Tansu and Mado are independent: Mado is no longer a known app in Tansu (its public settings are managed only from Mado's admin). (TAN-002)
 - About: new "Install and updates" section with Zapstore, Obtainium (copies the repository link and opens Obtainium's "Add app") and all versions on GitHub, as in Usus.
 

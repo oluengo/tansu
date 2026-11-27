@@ -23,7 +23,7 @@ interface AccountCrypto {
 }
 
 class VaultException(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
-    enum class Reason { NEEDS_SIGNER, READ_ONLY, OFFLINE, UNREADABLE, TOO_BIG, NOT_ENCRYPTED, WOULD_PUBLISH }
+    enum class Reason { NEEDS_SIGNER, READ_ONLY, OFFLINE, UNREADABLE, TOO_BIG, NOT_ENCRYPTED, WOULD_PUBLISH, WRONG_PASSWORD, NO_KEYS }
 }
 
 /** Lo que hay en Nostr para una cuenta. */

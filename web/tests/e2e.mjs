@@ -27,6 +27,11 @@ const seed = [
   ev(30078, [["d", "otra/ajustes"]], JSON.stringify({ tema: "claro" })),
   ev(10000, [["t", "spam"], ["p", "aa".repeat(32)]], enc(JSON.stringify([["word", "airdrop"]]))),
 ];
+// Copia de Kiroku v3 (protegida con contraseña): la de prueba de Kiroku, cifrada de nuevo para esta cuenta
+const KFX = JSON.parse(readFileSync(path.join(WEB, "../core/src/test/resources/kiroku_backup_v3.json"), "utf8"));
+const kck = nip44.v2.utils.getConversationKey(hexToBytes(KFX.account_sk), getPublicKey(hexToBytes(KFX.account_sk)));
+for (const e of KFX.events.filter(e => ["kiroku/.bitacora", "kiroku/tasks"].includes(e.tags[0][1])))
+  seed.push(ev(30078, e.tags, enc(nip44.v2.decrypt(e.content, kck))));
 // Fiabilidad: 2 seguidos con su lista de relays y un monitor NIP-66 que ve damus y nos.lol en línea
 const F1 = hexToBytes("11".repeat(32)), F2 = hexToBytes("22".repeat(32)), MON = hexToBytes("33".repeat(32));
 const T0 = Math.floor(Date.now() / 1000);
@@ -278,6 +283,21 @@ try {
   await page.waitForSelector(".gres"); await idle(page);
   ok((await page.locator(".gres").textContent()).includes("nos.lol: 1 copiados"), "resultado: copiado a nos.lol");
   await page.click(".dialog button:text('Hecho')");
+
+  // TAN-001: copia de Kiroku protegida con contraseña
+  await page.click(".row:has-text('Kiroku')");
+  await page.click(".row .n:text-is('tasks')");
+  await page.click("button[data-a=open]"); await idle(page);
+  ok((await page.locator(".badges").textContent()).includes("Protegido con contraseña") && await page.locator("#kr-pw").count() === 1, "Kiroku v3: «Protegido con contraseña» y pide la contraseña");
+  ok(!(await page.locator("#app").textContent()).includes("BITACORA-CIFRADO"), "no enseña el sobre cifrado");
+  await page.fill("#kr-pw", "otra"); await page.click("button[data-a=kropen]"); await idle(page);
+  ok((await page.locator("#toast").textContent()).includes("La contraseña no es correcta"), "contraseña mala: aviso");
+  await page.fill("#kr-pw", KFX.password); await page.click("button[data-a=kropen]"); await idle(page);
+  ok((await page.locator("#app").textContent()).includes("tasks/todo.txt") && await page.locator("#kr-pw").count() === 0, "con la contraseña se abre (solo en memoria)");
+  ok(!(await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).includes("todo.txt"), "nada abierto queda guardado");
+  await page.click("button[data-a=krlock]");
+  ok(await page.locator("#kr-pw").count() === 1, "volver a bloquear");
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
 
   // Papelera y restaurar
   await page.click("button[aria-label='Ajustes']");

@@ -60,7 +60,7 @@ const st = {
   active: LS.get(P + "active", null),
   settings: Object.assign({ theme: "system", accent: "indigo", relays: null }, LS.get(P + "settings", {})),
   profiles: LS.get(P + "profiles", {}),
-  snaps: {}, loading: false, failed: false, info: {}, mon: {}, monAsked: {}, follows: {},
+  snaps: {}, loading: false, failed: false, info: {}, unsealed: {}, mon: {}, monAsked: {}, follows: {},
   opened: {}, listPriv: {},
   route: [{ v: "home" }], q: "",
   busy: null, draft: null, edit: null, install: null,
@@ -169,7 +169,7 @@ function errText(e) {
   if (c === "nip07-otra") return T("nip07_other");
   if (c === "nip07-44") return T("nip07_no44");
   return T({ signer: "err_signer", read: "err_readonly", offline: "err_offline", unreadable: "err_unreadable", big: "err_too_big",
-    notenc: "err_not_encrypted", public: "err_would_publish" }[c] || (/reject|denied|cancel|firma/i.test(c) ? "err_signer" : "err_offline"));
+    notenc: "err_not_encrypted", public: "err_would_publish", wrongpass: "err_wrong_password", nokeys: "err_no_keys" }[c] || (/reject|denied|cancel|firma/i.test(c) ? "err_signer" : "err_offline"));
 }
 
 // Restos de la versión anterior (Amber por enlace NIP-55): se borran siempre al abrir.
@@ -615,6 +615,33 @@ async function decode(s, pk, content) {
   if (enc === "nip04") return await s.dec04(pk, content);
   return content;
 }
+// ---------- Copias de Kiroku protegidas con contraseña (TAN-001) ----------
+// Formato de Kiroku v3 (terminal/core/cipher.py): la parte lleva "sealed": "BITACORA-CIFRADO 1\n<base64>",
+// nonce (12) + AES-256-GCM(clave maestra, gzip(JSON de archivos)). La clave maestra va en la parte
+// «Claves del cifrado» (kiroku/.bitacora), cifrada con PBKDF2-SHA256(contraseña). Todo solo en memoria.
+const KR = { MAGIC: "BITACORA-CIFRADO 1", KEYS_D: "kiroku/.bitacora", FILE: ".bitacora/cifrado.json", keys: {} };
+const krSealed = t => { try { const s = JSON.parse(t)?.sealed; return typeof s === "string" && s.startsWith(KR.MAGIC) ? s : null; } catch { return null; } };
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function krUnlock(cfgText, secret) {
+  let cfg; try { cfg = JSON.parse(cfgText); } catch { throw new TErr("nokeys"); }
+  const it = cfg.iterations || 200000;
+  for (const [f, s] of [["password", secret], ["recovery", secret.toUpperCase().replace(/[^A-Z0-9]/g, "")]]) {
+    const w = cfg[f]; if (!w?.salt || !w?.key || !s) continue;
+    try {
+      const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(s), "PBKDF2", false, ["deriveKey"]);
+      const kek = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64d(w.salt), iterations: it }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+      const data = b64d(w.key), raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, kek, data.slice(12));
+      return await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);   // no extraíble
+    } catch {}
+  }
+  throw new TErr("wrongpass");
+}
+async function krOpen(text, key) {
+  const { sealed, ...rest } = JSON.parse(text), data = b64d(sealed.slice(KR.MAGIC.length).replace(/\s/g, ""));
+  const z = await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, key, data.slice(12));
+  const files = JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  return JSON.stringify({ ...rest, files });
+}
 async function openEntry(a, e) {
   const k = okey(a.pubkey, e.d);
   if (st.opened[k]) return st.opened[k];
@@ -736,6 +763,19 @@ const OPS = {
     await publishSigned(signerOf(a), sn.relays, { kind: DELETION, created_at: at, tags, content: "" });
     sn.entries = sn.entries.filter(x => x.d !== d); delete st.opened[okey(a.pubkey, d)];
     toast(T("deleted")); st.route.pop();
+  },
+  async krOpen({ d, pw }) {
+    const a = acc(), sn = snap(), e = sn.entries.find(x => x.d === d), o = await openEntry(a, e);
+    let key = KR.keys[a.pubkey];
+    if (!key) {
+      if (!pw) throw new TErr("wrongpass");
+      const k = sn.entries.find(x => x.d === KR.KEYS_D); if (!k) throw new TErr("nokeys");
+      let cfg; try { cfg = JSON.parse((await openEntry(a, k)).text).files?.[KR.FILE]; } catch {}
+      if (!cfg) throw new TErr("nokeys");
+      key = await krUnlock(cfg, pw);
+    }
+    let text; try { text = await krOpen(o.text, key); } catch { throw new TErr("wrongpass"); }
+    KR.keys[a.pubkey] = key; st.unsealed[okey(a.pubkey, d)] = text;
   },
   async groupCopy({ relays, keys }) {
     const picks = keys.map(k => { try { return [k, eventsOf(k)]; } catch { return null; } }).filter(Boolean);
@@ -1110,8 +1150,10 @@ function item(sn, r) {
   if (!e) return `<p class="muted">${T("item_gone")}</p>`;
   const o = st.opened[okey(a.pubkey, e.d)];
   const plain = (e.enc === "plain" || e.enc === "empty") && !e.parts.length ? e.main.content : null;
-  const text = o?.text ?? plain;
-  let h = `<div class="badges">${encBadge(e.enc)}<span class="badge">${esc(appName(e.app))}</span>${e.parts.length ? `<span class="badge">${TP("parts", e.parts.length)}</span>` : ""}<span class="badge">${size(e.bytes)}</span></div>`;
+  const sealed = !!(o && krSealed(o.text)), unsealed = st.unsealed[okey(a.pubkey, e.d)];
+  const text = sealed ? unsealed ?? null : o?.text ?? plain;
+  if (sealed && unsealed == null && KR.keys[a.pubkey] && !st.krTry?.[e.d]) { (st.krTry ||= {})[e.d] = 1; setTimeout(() => run("krOpen", { d: e.d }), 0); }
+  let h = `<div class="badges">${encBadge(e.enc)}${sealed ? `<span class="badge lock">🔒 ${T("kr_protected")}</span>` : ""}<span class="badge">${esc(appName(e.app))}</span>${e.parts.length ? `<span class="badge">${TP("parts", e.parts.length)}</span>` : ""}<span class="badge">${size(e.bytes)}</span></div>`;
   h += `<div class="group"><dl class="info"><dt>d</dt><dd class="mono">${esc(e.d)}</dd><dt>kind</dt><dd>30078 · NIP-78</dd><dt>${T("info_updated")}</dt><dd>${fullDate(e.updated)}</dd>`;
   if (o?.manifest) for (const k of ["app", "profile", "v"]) if (o.manifest[k] != null && typeof o.manifest[k] !== "object") h += `<dt>${k}</dt><dd>${esc(o.manifest[k])}</dd>`;
   h += `</dl></div>`;
@@ -1125,14 +1167,19 @@ function item(sn, r) {
     const p = pretty(text), cut = !r.all && p.length > PREVIEW;
     h += `<pre class="content mono">${esc(cut ? p.slice(0, PREVIEW) + "\n…" : p)}</pre>`;
     if (cut) h += `<div style="padding:0 8px 8px"><button class="btn t" data-a="showall">${T("show_all")}</button></div>`;
-  } else if (!canSign(a)) h += `<p class="muted center">${T("readonly_cannot_decrypt")}</p>`;
+  } else if (sealed) h += `<div style="padding:12px"><p class="small muted">${T("kr_protected_body")}</p>
+      <label class="small" for="kr-pw">${T("kr_password")}</label><input id="kr-pw" class="in" type="password" autocomplete="off">
+      <div class="acts"><button class="btn p" data-a="kropen" data-x="${esc(e.d)}">${T("kr_open")}</button></div><p class="small muted">${T("kr_memory")}</p></div>`;
+  else if (!canSign(a)) h += `<p class="muted center">${T("readonly_cannot_decrypt")}</p>`;
   else h += `<div class="center"><p class="small muted">${T("encrypted_for_you")}</p><button class="btn p" data-a="open" data-x="${esc(e.d)}">${T("decrypt")}</button></div>`;
   h += `</div><div class="acts">`;
-  if (o && e.enc === "nip44" && canSign(a)) h += `<button class="btn" data-a="go" data-x='${J({ v: "edit", d: e.d })}'>${T("edit")}</button>`;
-  if (text != null) h += `<button class="btn" data-a="export" data-x="${esc(e.d)}">${T("export")}</button>`;
+  if (o && e.enc === "nip44" && canSign(a) && !sealed) h += `<button class="btn" data-a="go" data-x='${J({ v: "edit", d: e.d })}'>${T("edit")}</button>`;
+  if (unsealed != null) h += `<button class="btn" data-a="krlock">${T("kr_lock")}</button>`;
+  if (text != null || sealed) h += `<button class="btn" data-a="export" data-x="${esc(e.d)}">${T("export")}</button>`;
   if (o && st.accounts.some(x => x.pubkey !== a.pubkey && canSign(x))) h += `<button class="btn" data-a="copypick" data-x="${esc(e.d)}">${T("copy_to")}</button>`;
   if (canSign(a)) h += `<button class="btn d" data-a="delask" data-x="${esc(e.d)}">${T("delete")}</button>`;
   h += `</div>`;
+  if (unsealed != null) h += `<p class="small muted">${T("kr_readonly")}</p>`;
   if (e.enc !== "nip44" && e.enc !== "empty") h += `<p class="small muted">${T("edit_only_nip44")}</p>`;
   h += relaysGroup(sn, e.events, "e:" + e.d);
   return h;
@@ -1310,6 +1357,8 @@ const ACT = {
   sync(el) { run("sync", { key: el.dataset.x }); },
   relaycopy(el) { run("copyRelay", JSON.parse(el.dataset.x)); },
   relayinfo(el) { openRelay(el.dataset.x, el.dataset.k); },
+  kropen(el) { const pw = $("#kr-pw")?.value || ""; if (!pw) return; run("krOpen", { d: el.dataset.x, pw }); },
+  krlock() { const pk = acc().pubkey; delete KR.keys[pk]; Object.keys(st.unsealed).forEach(k => k.startsWith(pk + "|") && delete st.unsealed[k]); st.krTry = {}; render(); },
   selstart() { st.sel = new Set(); render(); },
   selexit() { st.sel = null; render(); },
   togkeys(el) {

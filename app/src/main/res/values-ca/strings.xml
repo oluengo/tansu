@@ -330,6 +330,15 @@
     <string name="about_releases">Totes les versions</string>
     <string name="about_releases_sub">APK i novetats a GitHub</string>
     <string name="about_link_copied">Enllaç copiat</string>
+    <string name="kr_protected">Protegit amb contrasenya</string>
+    <string name="kr_protected_body">Aquesta còpia de Kiroku porta la seva pròpia contrasenya a més de NIP-44. Sense ella només es veuen la mida, la data i els relays.</string>
+    <string name="kr_password">Contrasenya de Kiroku (o clau de recanvi)</string>
+    <string name="kr_open">Obre</string>
+    <string name="kr_memory">S\'obre només en memòria: la contrasenya no es desa.</string>
+    <string name="kr_lock">Torna a bloquejar</string>
+    <string name="kr_readonly">Oberta amb la contrasenya, només lectura.</string>
+    <string name="err_wrong_password">La contrasenya no és correcta.</string>
+    <string name="err_no_keys">No hi ha la part «Claus del xifratge» (kiroku/.bitacora) en aquest compte: fes abans la còpia des de Kiroku.</string>
     <string name="credits_title">Crèdits</string>
     <string name="credits_nostrich">Icona de Nostr: Purple Nostrich de SovrynMatt</string>
     <string name="credits_nostrich_sub">Lliure i de codi obert; vectoritzat per a la icona de Tansu</string>
