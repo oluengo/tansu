@@ -128,7 +128,7 @@ const LOGO=()=>`<svg viewBox="0 0 108 108"><rect width="108" height="108" rx="24
 /* ---------- demo data ---------- */
 const now=Date.now(), d=(h)=>now-h*3600e3;
 const KINDS={10000:'Silenciados',10001:'Fijados',10002:'Relays (NIP-65)',10003:'Marcadores',10006:'Relays bloqueados',10007:'Relays de búsqueda',10015:'Intereses',10030:'Emojis',10050:'Relays de MD',10063:'Servidores Blossom',30000:'Grupo de seguidos',30002:'Conjunto de relays',30003:'Carpeta de marcadores',30004:'Curación',30015:'Conjunto de intereses',30078:'Datos de app'};
-const APPS={wavestr:{name:'Wavestr',color:'#7b4fd6'},usus:{name:'Usus',color:'#2e8a5a'},mado:{name:'Mado',color:'#b5651d'}};
+const APPS={wavestr:{name:'Wavestr',color:'#7b4fd6'},usus:{name:'Usus',color:'#2e8a5a'},kiroku:{name:'Kiroku',color:'#b5651d'}};
 let uid=1; const ev=o=>Object.assign({id:'ev'+(uid++),relays:4,dirty:false,unlocked:false},o);
 const accounts=[
  {id:'a1',name:'Oscar',handle:'oscar@oluengo.github.io',npub:'npub1osc…8k2q',color:'#3d4fa8',signer:'Amber (NIP-55)',events:[
@@ -144,7 +144,7 @@ const accounts=[
   ev({kind:30078,cat:'app',app:'wavestr',d:'wavestr/settings',title:'Ajustes',updated:d(48),json:{theme:'auto',accent:'violet',lang:'es',quality:'auto',screenOffAudio:true}}),
   ev({kind:30078,cat:'app',app:'usus',d:'usus/backup',title:'Copia de seguridad',updated:d(20),enc:'NIP-44',json:{app:'usus',version:'3.5.2',exported:'2026-11-06',sessions:124,routines:[{name:'Empuje',steps:['Flexiones inclinadas','Flexiones','Fondos en banco']},{name:'Tirón',steps:['Remo australiano','Dominadas negativas']}],habits:['Movilidad 10 min','Paseo']}}),
   ev({kind:30078,cat:'app',app:'usus',d:'usus/backup-2026-10-30',title:'Copia de seguridad (30 oct)',updated:d(190),enc:'NIP-44',json:{app:'usus',version:'3.5.1',sessions:118}}),
-  ev({kind:30078,cat:'app',app:'mado',d:'mado/config',title:'Configuración del blog',updated:d(300),json:{title:'Blog de Oscar',relays:['wss://nos.lol'],theme:'light'}}),
+  ev({kind:30078,cat:'app',app:'kiroku',d:'kiroku/_config',title:'Ajustes de Kiroku',updated:d(300),json:{theme:'auto',relays:['wss://nos.lol']}}),
   ev({kind:30078,cat:'app',app:null,d:'com.ejemplo.cliente/settings',title:'com.ejemplo.cliente/settings',updated:d(2000),json:{zapAmount:21,autoplay:false}}),
  ]},
  {id:'a2',name:'Pruebas',handle:'cuenta de pruebas',npub:'npub1tst…4f0z',color:'#b07a4a',signer:'Bunker (NIP-46)',events:[

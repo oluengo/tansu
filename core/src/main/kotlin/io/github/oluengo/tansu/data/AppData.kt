@@ -47,7 +47,6 @@ object AppData {
     val KNOWN = mapOf(
         "wavestr" to "Wavestr",
         "usus" to "Usus",
-        "mado" to "Mado",
         "kiroku" to "Kiroku",
         "bitacora" to "Bitácora",
     )

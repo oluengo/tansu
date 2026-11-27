@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Tansu and Mado are independent: Mado is no longer a known app in Tansu (its public settings are managed only from Mado's admin). (TAN-002)
 - About: new "Install and updates" section with Zapstore, Obtainium (copies the repository link and opens Obtainium's "Add app") and all versions on GitHub, as in Usus.
 
 ## [0.3.8]

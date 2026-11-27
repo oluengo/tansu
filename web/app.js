@@ -38,7 +38,7 @@ const BUILTIN = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.ne
 const INDEXERS = ["wss://purplepag.es"];
 const APP_DATA = 30078, DELETION = 5, RELAY_LIST = 10002;
 const PART_SIZE = 40000;
-const KNOWN = { wavestr: "Wavestr", usus: "Usus", mado: "Mado", kiroku: "Kiroku", bitacora: "Bitácora" };
+const KNOWN = { wavestr: "Wavestr", usus: "Usus", kiroku: "Kiroku", bitacora: "Bitácora" };
 const LIST_KINDS = {
   10000: "mute", 10001: "pins", 10003: "bookmarks", 10004: "communities", 10005: "chats", 10006: "blocked_relays",
   10007: "search_relays", 10009: "groups", 10015: "interests", 10030: "emojis", 10050: "dm_relays", 10063: "blossom",

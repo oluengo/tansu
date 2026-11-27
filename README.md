@@ -17,7 +17,7 @@
 
 ## What it does
 
-- **A folder per app:** Wavestr, Usus, Mado… grouped automatically by the `d` tag prefix (`wavestr/favorites`, `usus/backup`).
+- **A folder per app:** Wavestr, Usus, Kiroku… grouped automatically by the `d` tag prefix (`wavestr/favorites`, `usus/backup`).
 - **Several accounts** (Amber, browser extension, bunker or npub) and quick switching.
 - **Backups in parts** (Usus format: index + compressed parts) are shown as a single file.
 - **Decrypt, view and edit** (validated JSON), **export to a file**, **copy to another account** (re-encrypted for it) and **delete** (NIP-09).
