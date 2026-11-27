@@ -158,6 +158,39 @@ class Vault(private val pool: RelayPool) {
         return Opened(text, manifest)
     }
 
+    /**
+     * La versión que tiene [relay] de un dato, sin descifrar: la entrada NIP-78 con sus partes, o la lista NIP-51.
+     * Para comparar antes de sobrescribirla (TAN-005). Lista vacía si el relay no la tiene o no responde.
+     */
+    suspend fun versionAt(relay: String, pubkey: String, events: List<Event>): List<Event> {
+        val main = events.last()
+        val d = main.tag("d")
+        val got = if (main.kind == Kinds.APP_DATA && d != null) {
+            pool.query(listOf(relay), listOf(Filter(kinds = listOf(Kinds.APP_DATA), authors = listOf(pubkey), tags = mapOf("d" to listOf(d) + (0 until 300).map { "$d/$it" }))), timeoutMs = 8_000)
+        } else {
+            pool.query(listOf(relay), listOf(Filter(kinds = listOf(main.kind), authors = listOf(pubkey), tags = d?.let { mapOf("d" to listOf(it)) } ?: emptyMap(), limit = 5)), timeoutMs = 8_000)
+        }
+        val mine = got.filter { it.pubkey == pubkey && EventSigning.verify(it) }
+        // Como en Entry.events: las partes primero y la entrada principal al final
+        return if (main.kind == Kinds.APP_DATA) mine.sortedBy { if (it.tag("d") == d) 1 else 0 } else listOfNotNull(mine.maxByOrNull { it.createdAt })
+    }
+
+    /**
+     * Un dato como texto para comparar versiones: las entradas, descifradas (y, si son de Kiroku v3 y se da
+     * [kirokuKey], abiertas); las listas, como JSON con sus elementos públicos y privados. Solo en memoria.
+     */
+    suspend fun comparable(events: List<Event>, crypto: AccountCrypto, kirokuKey: ByteArray? = null): String {
+        val main = events.last()
+        if (main.kind == Kinds.APP_DATA) {
+            val e = AppData.group(events).firstOrNull { it.d == main.tag("d") } ?: throw VaultException(VaultException.Reason.UNREADABLE)
+            val t = open(e, crypto).text
+            return if (kirokuKey != null && KirokuSeal.isSealed(t)) runCatching { KirokuSeal.opened(t, kirokuKey) }.getOrDefault(t) else t
+        }
+        val priv = if (main.content.isBlank()) emptyList() else Lists.parsePrivate(decode(main.content, crypto)) ?: emptyList()
+        fun arr(l: List<List<String>>) = kotlinx.serialization.json.JsonArray(l.map { t -> kotlinx.serialization.json.JsonArray(t.map(::JsonPrimitive)) })
+        return JsonObject(mapOf("public" to arr(main.tags.filter { it.firstOrNull() != "d" }), "private" to arr(priv))).toString()
+    }
+
     suspend fun decode(content: String, crypto: AccountCrypto): String = when (detectEncoding(content)) {
         Encoding.NIP44 -> crypto.nip44Decrypt(content, crypto.pubkey) ?: throw VaultException(VaultException.Reason.NEEDS_SIGNER)
         Encoding.NIP04 -> crypto.nip04Decrypt(content, crypto.pubkey) ?: throw VaultException(VaultException.Reason.NEEDS_SIGNER)

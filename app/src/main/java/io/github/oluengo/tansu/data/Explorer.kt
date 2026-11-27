@@ -411,6 +411,21 @@ class Explorer(
     /** Al quitar una cuenta se olvida lo que había en memoria. */
     fun forget(pubkey: String) { cache.remove(pubkey); kirokuKeys.remove(pubkey) }
 
+    // ---------- Comparar versiones entre relays (TAN-005) ----------
+
+    /** La versión antigua que tiene un relay y la actual, como texto (descifrado solo en memoria). */
+    data class Comparison(val older: String, val current: String, val olderAt: Long)
+
+    suspend fun compareAt(relay: String, events: List<Event>): Result<Comparison> = attempt {
+        val a = account()
+        if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
+        val crypto = signer.crypto(a)
+        val old = vault.versionAt(relay, a.pubkey, events)
+        if (old.isEmpty()) throw VaultException(VaultException.Reason.OFFLINE)
+        val k = kirokuKeys[a.pubkey]
+        Comparison(vault.comparable(old, crypto, k), vault.comparable(events, crypto, k), old.last().createdAt)
+    }
+
     // ---------- Copias de Kiroku protegidas con contraseña (TAN-001) ----------
 
     /** Clave maestra de Kiroku por cuenta, tras escribir la contraseña. Solo en memoria. */

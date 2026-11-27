@@ -341,6 +341,16 @@ window.TANSU_I18N = {
 "kr_readonly": "Opened with the password, read-only.",
 "err_wrong_password": "Wrong password.",
 "err_no_keys": "The “Encryption keys” part (kiroku/.bitacora) is not in this account: back it up from Kiroku first.",
+"cmp_action": "Compare with the current one",
+"cmp_older": "Version on %1$s (%2$s)",
+"cmp_none": "No differences in the content.",
+"cmp_added": "added",
+"cmp_removed": "removed",
+"cmp_changed": "changed",
+"cmp_overwrite": "Overwrite with the current one",
+"cmp_legend": "− only in the old one · + only in the current one",
+"cmp_not_json": "It is not JSON: see the Code view.",
+"cmp_loading": "Reading the version on that relay…",
 "credits_title": "Credits",
 "credits_nostrich": "Nostr icon: Purple Nostrich by SovrynMatt",
 "credits_nostrich_sub": "Free and open source; vectorized for the Tansu icon",
@@ -724,6 +734,16 @@ window.TANSU_I18N = {
 "kr_readonly": "Abierta con la contraseña, solo lectura.",
 "err_wrong_password": "La contraseña no es correcta.",
 "err_no_keys": "No está la parte «Claves del cifrado» (kiroku/.bitacora) en esta cuenta: haz antes la copia desde Kiroku.",
+"cmp_action": "Comparar con la actual",
+"cmp_older": "Versión de %1$s (%2$s)",
+"cmp_none": "Sin diferencias en el contenido.",
+"cmp_added": "añadido",
+"cmp_removed": "quitado",
+"cmp_changed": "cambia",
+"cmp_overwrite": "Sobrescribir con la actual",
+"cmp_legend": "− solo en la antigua · + solo en la actual",
+"cmp_not_json": "No es JSON: mira la vista Código.",
+"cmp_loading": "Leyendo la versión de ese relay…",
 "credits_title": "Créditos",
 "credits_nostrich": "Icono de Nostr: Purple Nostrich de SovrynMatt",
 "credits_nostrich_sub": "Libre y de código abierto; vectorizado para el icono de Tansu",
@@ -1107,6 +1127,16 @@ window.TANSU_I18N = {
 "kr_readonly": "Oberta amb la contrasenya, només lectura.",
 "err_wrong_password": "La contrasenya no és correcta.",
 "err_no_keys": "No hi ha la part «Claus del xifratge» (kiroku/.bitacora) en aquest compte: fes abans la còpia des de Kiroku.",
+"cmp_action": "Compara amb l'actual",
+"cmp_older": "Versió de %1$s (%2$s)",
+"cmp_none": "Sense diferències al contingut.",
+"cmp_added": "afegit",
+"cmp_removed": "tret",
+"cmp_changed": "canvia",
+"cmp_overwrite": "Sobreescriu amb l'actual",
+"cmp_legend": "− només a l'antiga · + només a l'actual",
+"cmp_not_json": "No és JSON: mira la vista Codi.",
+"cmp_loading": "Llegint la versió d'aquest relay…",
 "credits_title": "Crèdits",
 "credits_nostrich": "Icona de Nostr: Purple Nostrich de SovrynMatt",
 "credits_nostrich_sub": "Lliure i de codi obert; vectoritzat per a la icona de Tansu",
@@ -1229,6 +1259,14 @@ window.TANSU_I18N = {
 "Copied %d item.",
 "Copied %d items."
 ],
+"cmp_count": [
+"%d change",
+"%d changes"
+],
+"cmp_same_lines": [
+"%d equal line",
+"%d equal lines"
+],
 "relays_count": [
 "%d Tansu relay",
 "%d Tansu relays"
@@ -1319,6 +1357,14 @@ window.TANSU_I18N = {
 "Copiado %d dato.",
 "Copiados %d datos."
 ],
+"cmp_count": [
+"%d cambio",
+"%d cambios"
+],
+"cmp_same_lines": [
+"%d línea igual",
+"%d líneas iguales"
+],
 "relays_count": [
 "%d relay de Tansu",
 "%d relays de Tansu"
@@ -1408,6 +1454,14 @@ window.TANSU_I18N = {
 "g_acc_done": [
 "Copiada %d dada.",
 "Copiades %d dades."
+],
+"cmp_count": [
+"%d canvi",
+"%d canvis"
+],
+"cmp_same_lines": [
+"%d línia igual",
+"%d línies iguals"
 ],
 "relays_count": [
 "%d relay de Tansu",

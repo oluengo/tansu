@@ -186,3 +186,7 @@ div.row .chev{padding:10px 14px;font-size:20px}
 .gwarn{background:var(--lock-soft);color:var(--lock);border-radius:12px;padding:10px 12px;font-size:12.5px;margin-top:10px}.gwarn.d{background:var(--danger-soft,#FBE9E8);color:var(--danger)}
 .gres div{padding:4px 0;font-size:14px}.gres .warn{color:var(--lock)}
 .btn.dfill{background:var(--danger);border-color:var(--danger);color:#fff}
+/* Comparar versiones */
+.dfield{background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:12.5px}.dfield .dh{display:flex;gap:8px;justify-content:space-between;font-weight:600}
+.dk{font-size:11px}.dk.added{color:#2E8A5A}.dk.removed{color:var(--danger)}.dk.changed{color:var(--lock)}
+.dminus{color:var(--danger)}.dplus{color:#2E8A5A}.diff{white-space:pre}

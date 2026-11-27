@@ -339,6 +339,16 @@
     <string name="kr_readonly">Opened with the password, read-only.</string>
     <string name="err_wrong_password">Wrong password.</string>
     <string name="err_no_keys">The “Encryption keys” part (kiroku/.bitacora) is not in this account: back it up from Kiroku first.</string>
+    <string name="cmp_action">Compare with the current one</string>
+    <string name="cmp_older">Version on %1$s (%2$s)</string>
+    <string name="cmp_none">No differences in the content.</string>
+    <string name="cmp_added">added</string>
+    <string name="cmp_removed">removed</string>
+    <string name="cmp_changed">changed</string>
+    <string name="cmp_overwrite">Overwrite with the current one</string>
+    <string name="cmp_legend">− only in the old one · + only in the current one</string>
+    <string name="cmp_not_json">It is not JSON: see the Code view.</string>
+    <string name="cmp_loading">Reading the version on that relay…</string>
     <string name="credits_title">Credits</string>
     <string name="credits_nostrich">Nostr icon: Purple Nostrich by SovrynMatt</string>
     <string name="credits_nostrich_sub">Free and open source; vectorized for the Tansu icon</string>
@@ -440,6 +450,14 @@
     <plurals name="g_acc_done">
         <item quantity="one">Copied %d item.</item>
         <item quantity="other">Copied %d items.</item>
+    </plurals>
+    <plurals name="cmp_count">
+        <item quantity="one">%d change</item>
+        <item quantity="other">%d changes</item>
+    </plurals>
+    <plurals name="cmp_same_lines">
+        <item quantity="one">%d equal line</item>
+        <item quantity="other">%d equal lines</item>
     </plurals>
     <plurals name="relays_count">
         <item quantity="one">%d Tansu relay</item>

@@ -112,7 +112,7 @@ import kotlinx.serialization.json.Json
 
 private val Pretty = Json { prettyPrint = true }
 
-private fun pretty(text: String): String =
+internal fun pretty(text: String): String =
     runCatching { Pretty.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), NostrJson.parseToJsonElement(text)) }.getOrDefault(text)
 
 @Composable
@@ -393,6 +393,7 @@ private fun RelayCopiesGroup(c: AppContainer, events: List<Event>, label: String
     var askDelete by remember { mutableStateOf<String?>(null) }
     var askOther by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<String?>(null) }
+    var compare by remember { mutableStateOf<String?>(null) }
     val copies = snap.copies(events)
     val canSign = acc.current?.canSign == true
 
@@ -427,6 +428,7 @@ private fun RelayCopiesGroup(c: AppContainer, events: List<Event>, label: String
                     else Spacer(Modifier.size(36.dp))
                 }
                 DropdownMenu(expanded = menuFor == cp.relay, onDismissRequest = { menuFor = null }) {
+                    if (cp.state == RelayCopy.State.OLDER && canSign) DropdownMenuItem(text = { Text(stringResource(R.string.cmp_action)) }, onClick = { menuFor = null; compare = cp.relay })
                     if (cp.needsSync) DropdownMenuItem(text = { Text(stringResource(R.string.relay_copy_here)) }, onClick = { menuFor = null; copyTo(cp.relay) })
                     if (hasIt && canSign) DropdownMenuItem(text = { Text(stringResource(R.string.relay_delete_here), color = Ts.colors.danger) }, onClick = { menuFor = null; askDelete = cp.relay })
                 }
@@ -494,6 +496,7 @@ private fun RelayCopiesGroup(c: AppContainer, events: List<Event>, label: String
         )
     }
     sheet?.let { RelayInfoSheet(c, it, current = events) { sheet = null } }
+    compare?.let { CompareSheet(c, it, events) { compare = null } }
     if (busy) BusyDialog(c)
 }
 

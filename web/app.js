@@ -460,7 +460,7 @@ function relaysGroup(sn, events, key) {
     : x.state === "missing" ? `<span class="badge plain">✕ ${T("relay_missing")}</span>`
     : `<span class="badge">${T("relay_unknown")}</span>`;
   const signer = canSign(acc());
-  const acts = x => x.state === "unknown" ? "" : (needsSync(x) ? `<button class="btn t small" data-a="relaycopy" data-x='${J({ key, relay: x.relay })}'>${T("relay_copy_here")}</button>` : "")
+  const acts = x => x.state === "unknown" ? "" : (x.state === "older" && signer ? `<button class="btn t small" data-a="cmpopen" data-x='${J({ key, relay: x.relay })}'>${T("cmp_action")}</button>` : "") + (needsSync(x) ? `<button class="btn t small" data-a="relaycopy" data-x='${J({ key, relay: x.relay })}'>${T("relay_copy_here")}</button>` : "")
     + (signer && ["current", "older", "partial"].includes(x.state) ? `<button class="btn t small danger" data-a="relaydelask" data-x='${J({ key, relay: x.relay })}'>${T("delete")}</button>` : "");
   const warn = x => warnings(x.relay, events).map(w => `<div class="warn small">⚠ ${esc(w)}</div>`).join("");
   return `<div class="group"><b>${T("relays_where")}</b>${c.map(x => `<div class="tagrow"><button class="v mono rlink" data-a="relayinfo" data-x="${esc(x.relay)}" data-k="${esc(key)}">${esc(host(x.relay))}</button>${lab(x)}${acts(x)}</div>${warn(x)}`).join("")}
@@ -642,9 +642,9 @@ async function krOpen(text, key) {
   const files = JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
   return JSON.stringify({ ...rest, files });
 }
-async function openEntry(a, e) {
+async function openEntry(a, e, nocache) {
   const k = okey(a.pubkey, e.d);
-  if (st.opened[k]) return st.opened[k];
+  if (st.opened[k] && !nocache) return st.opened[k];
   const s = e.enc === "plain" || e.enc === "empty" ? null : signerOf(a);
   const first = s ? await decode(s, a.pubkey, e.main.content) : e.main.content;
   let o;
@@ -656,8 +656,77 @@ async function openEntry(a, e) {
     let z = ""; for (const p of e.parts.slice(0, n)) z += await decode(signerOf(a), a.pubkey, p.content);
     try { o = { text: await gunB64(z), manifest: m }; } catch { throw new TErr("unreadable"); }
   }
-  st.opened[k] = o;
+  if (!nocache) st.opened[k] = o;
   return o;
+}
+
+// ---------- Comparar versiones entre relays (TAN-005) ----------
+/** La versión que tiene [r] de un dato (entrada con sus partes, o lista), sin descifrar. */
+async function versionAt(r, pk, events) {
+  const main = events[events.length - 1], d = tag(main, "d");
+  const f = main.kind === APP_DATA && d ? { kinds: [APP_DATA], authors: [pk], "#d": [d, ...Array.from({ length: 300 }, (_, i) => `${d}/${i}`)] }
+    : { kinds: [main.kind], authors: [pk], ...(d ? { "#d": [d] } : {}), limit: 5 };
+  const got = (await N.query([r], [f], 8000)).filter(e => e.pubkey === pk && N.verify(e));
+  if (main.kind === APP_DATA) return got;
+  const last = got.sort((a, b) => b.created_at - a.created_at)[0]; return last ? [last] : [];
+}
+/** Un dato como texto para comparar: entradas descifradas (y abiertas si son de Kiroku y hay clave); listas, público + privado. */
+async function comparable(a, events) {
+  const main = events[events.length - 1];
+  if (main.kind === APP_DATA) {
+    const e = group(events).find(x => x.d === tag(main, "d")) || group(events)[0]; if (!e) throw new TErr("unreadable");
+    const t = (await openEntry(a, e, true)).text, k = KR.keys[a.pubkey];
+    if (k && krSealed(t)) { try { return await krOpen(t, k); } catch {} }
+    return t;
+  }
+  let priv = [];
+  if (main.content.trim()) { try { priv = JSON.parse(await decode(signerOf(a), a.pubkey, main.content)); } catch { priv = []; } }
+  return JSON.stringify({ public: main.tags.filter(t => t[0] !== "d"), private: priv });
+}
+const Diff = {
+  fields(x, y) {
+    let a, b; try { a = JSON.parse(x); b = JSON.parse(y); } catch { return null; }
+    if (typeof a !== "object" || typeof b !== "object" || !a || !b) return null;
+    const flat = (v, p, o) => { if (v && typeof v === "object") { const ks = Array.isArray(v) ? v.map((_, i) => i) : Object.keys(v); if (!ks.length) o[p || "·"] = Array.isArray(v) ? "[]" : "{}"; ks.forEach(k => flat(v[k], Array.isArray(v) ? `${p}[${k}]` : p ? `${p}.${k}` : k, o)); } else o[p || "·"] = typeof v === "string" ? v : JSON.stringify(v); return o; };
+    const fa = flat(a, "", {}), fb = flat(b, "", {}), out = [];
+    for (const k in fa) if (!(k in fb)) out.push({ path: k, kind: "removed", before: fa[k] }); else if (fa[k] !== fb[k]) out.push({ path: k, kind: "changed", before: fa[k], after: fb[k] });
+    for (const k in fb) if (!(k in fa)) out.push({ path: k, kind: "added", after: fb[k] });
+    return out;
+  },
+  /** Por líneas (LCS), con 2 de contexto; "…" = líneas iguales omitidas. Igual que Diff.lines en Android. */
+  lines(x, y, ctx = 2, max = 4000) {
+    const a = x.split("\n"), b = y.split("\n");
+    let pre = 0; while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+    let suf = 0; while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+    const ma = a.slice(pre, a.length - suf), mb = b.slice(pre, b.length - suf), mid = [];
+    if (ma.length * mb.length <= max * max) {
+      const n = ma.length, m = mb.length, dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+      for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = ma[i] === mb[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      let i = 0, j = 0;
+      while (i < n && j < m) { if (ma[i] === mb[j]) { mid.push([" ", ma[i]]); i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) mid.push(["-", ma[i++]]); else mid.push(["+", mb[j++]]); }
+      while (i < n) mid.push(["-", ma[i++]]); while (j < m) mid.push(["+", mb[j++]]);
+    } else { ma.forEach(l => mid.push(["-", l])); mb.forEach(l => mid.push(["+", l])); }
+    const all = [...a.slice(0, pre).map(l => [" ", l]), ...mid, ...a.slice(a.length - suf).map(l => [" ", l])];
+    const keep = new Array(all.length).fill(false);
+    all.forEach(([op], k) => { if (op !== " ") for (let q = Math.max(0, k - ctx); q <= Math.min(all.length - 1, k + ctx); q++) keep[q] = true; });
+    const out = []; let skip = 0;
+    all.forEach((l, k) => { if (keep[k]) { if (skip) { out.push(["…", skip]); skip = 0; } out.push(l); } else skip++; });
+    if (skip && out.length) out.push(["…", skip]);
+    return out;
+  },
+};
+function compareSheet() {
+  const c = st.cmp;
+  if (!c.older) return sheet(`<h3>${T("cmp_action")}</h3><p class="muted">${T("cmp_loading")}</p>`);
+  const fields = Diff.fields(c.older, c.current), lines = Diff.lines(pretty(c.older), pretty(c.current));
+  const n = fields ? fields.length : lines.filter(l => l[0] === "-" || l[0] === "+").length;
+  let h = `<h3>${T("cmp_action")}</h3><p class="small muted">${T("cmp_older", host(c.relay), fullDate(c.at))}</p>
+    <div class="seg">${["visual", "code"].map(m => `<button class="${c.view === m ? "on" : ""}" data-a="cmpview" data-x="${m}">${T(m === "visual" ? "view_visual" : "view_code")}</button>`).join("")}</div>
+    <p><b>${n ? TP("cmp_count", n) : T("cmp_none")}</b></p>`;
+  if (c.view === "visual") h += !fields ? `<p class="small muted">${T("cmp_not_json")}</p>` : fields.map(f => `<div class="dfield"><div class="dh"><span class="mono">${esc(f.path)}</span><span class="dk ${f.kind}">${T("cmp_" + f.kind)}</span></div>${f.before != null ? `<div class="mono dminus">− ${esc(String(f.before).slice(0, 300))}</div>` : ""}${f.after != null ? `<div class="mono dplus">+ ${esc(String(f.after).slice(0, 300))}</div>` : ""}</div>`).join("");
+  else h += `<p class="small muted">${T("cmp_legend")}</p><pre class="content mono diff">${lines.slice(0, 1500).map(([op, t]) => op === "…" ? `<span class="muted">⋯ ${TP("cmp_same_lines", t)}</span>` : `<span class="${op === "-" ? "dminus" : op === "+" ? "dplus" : ""}">${esc(op + " " + t)}</span>`).join("\n")}</pre>`;
+  h += `<div class="stack"><button class="btn block p" data-a="cmpover">${T("cmp_overwrite")}</button></div>`;
+  sheet(h);
 }
 async function writeEntry(a, relays, d, text, manifest, oldParts, at) {
   const s = signerOf(a), me = a.pubkey;
@@ -1357,6 +1426,18 @@ const ACT = {
   sync(el) { run("sync", { key: el.dataset.x }); },
   relaycopy(el) { run("copyRelay", JSON.parse(el.dataset.x)); },
   relayinfo(el) { openRelay(el.dataset.x, el.dataset.k); },
+  async cmpopen(el) {
+    const { key, relay } = JSON.parse(el.dataset.x), a = acc(), events = eventsOf(key);
+    st.cmp = { key, relay, view: LS.get(P + "view", "visual") === "code" ? "code" : "visual" }; compareSheet();
+    try {
+      const old = await versionAt(relay, a.pubkey, events); if (!old.length) throw new TErr("offline");
+      const [older, current] = [await comparable(a, old), await comparable(a, events)];
+      if (!st.cmp || st.cmp.relay !== relay) return;
+      Object.assign(st.cmp, { older, current, at: old[old.length - 1].created_at }); compareSheet();
+    } catch (e) { st.cmp = null; closeLayer(); toast(errText(e)); }
+  },
+  cmpview(el) { st.cmp.view = el.dataset.x; compareSheet(); },
+  cmpover() { const c = st.cmp; st.cmp = null; closeLayer(); run("copyRelay", { key: c.key, relay: c.relay }); },
   kropen(el) { const pw = $("#kr-pw")?.value || ""; if (!pw) return; run("krOpen", { d: el.dataset.x, pw }); },
   krlock() { const pk = acc().pubkey; delete KR.keys[pk]; Object.keys(st.unsealed).forEach(k => k.startsWith(pk + "|") && delete st.unsealed[k]); st.krTry = {}; render(); },
   selstart() { st.sel = new Set(); render(); },

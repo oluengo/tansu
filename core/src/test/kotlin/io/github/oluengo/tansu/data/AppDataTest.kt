@@ -57,6 +57,15 @@ class AppDataTest {
         assertFalse(list.first().chunked)
     }
 
+    @Test fun comparaVersiones() = runTest {
+        val viejo = ev("wavestr/favorites", crypto.nip44Encrypt("""{"tema":"claro"}""", crypto.pubkey), at = 50)
+        val nuevo = ev("wavestr/favorites", crypto.nip44Encrypt("""{"tema":"oscuro"}""", crypto.pubkey), at = 100)
+        val a = vault.comparable(listOf(viejo), crypto); val b = vault.comparable(listOf(nuevo), crypto)
+        assertEquals(listOf(Diff.Field("tema", Diff.Kind.CHANGED, "claro", "oscuro")), Diff.fields(a, b))
+        val lista = EventSigning.sign(10000, listOf(listOf("p", "ab")), crypto.nip44Encrypt("""[["p","cd"]]""", crypto.pubkey), sk, 100)
+        assertEquals("""{"public":[["p","ab"]],"private":[["p","cd"]]}""", vault.comparable(listOf(lista), crypto))
+    }
+
     @Test fun detectaElCifrado() {
         val nip44 = Nip44.encrypt("hola", Nip44.conversationKey(sk, crypto.pubkey.hexToBytes()))
         assertEquals(Encoding.NIP44, detectEncoding(nip44))

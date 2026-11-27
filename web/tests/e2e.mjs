@@ -284,6 +284,22 @@ try {
   ok((await page.locator(".gres").textContent()).includes("nos.lol: 1 copiados"), "resultado: copiado a nos.lol");
   await page.click(".dialog button:text('Hecho')");
 
+  // TAN-005: nos.lol con una versión antigua de favoritos → comparar y sobrescribir
+  const oldFav = ev(30078, [["d", "wavestr/favorites"]], enc(JSON.stringify({ stations: ["vieja"], tema: "claro" })), 1_600_000_000);
+  await page.evaluate(o => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://nos.lol"] = (s["wss://nos.lol"] || []).filter(e => !(e.kind === 30078 && e.tags[0][1] === "wavestr/favorites")).concat([o]); localStorage.setItem("__relays", JSON.stringify(s)); }, oldFav);
+  await page.click("button[data-a=refresh]"); await page.waitForTimeout(800);
+  await page.click(".row:has-text('Wavestr')"); await page.click(".row .n:text-is('favorites')");
+  await page.click("button[data-a=cmpopen]");
+  await page.waitForSelector(".sheet .seg"); await page.waitForTimeout(200);
+  const cs = await page.locator(".sheet").textContent();
+  ok(cs.includes("Versión de nos.lol") && /\d+ cambios?/.test(cs) && cs.includes("vieja"), "comparar: versión de nos.lol y qué cambia (Visual)");
+  await page.click(".sheet .seg button:text('Código')");
+  ok(await page.locator(".sheet .diff .dminus").count() > 0 && await page.locator(".sheet .diff .dplus").count() > 0, "comparar: vista Código con − y +");
+  await page.screenshot({ path: "/tmp/web-compare.png" });
+  await page.click(".sheet button:has-text('Sobrescribir con la actual')"); await idle(page);
+  ok(await page.evaluate(id => (JSON.parse(localStorage.getItem("__relays"))["wss://nos.lol"] || []).some(e => e.tags[0]?.[1] === "wavestr/favorites" && e.id !== id && e.created_at > 1_600_000_000), oldFav.id), "sobrescrita con la actual");
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
+
   // TAN-001: copia de Kiroku protegida con contraseña
   await page.click(".row:has-text('Kiroku')");
   await page.click(".row .n:text-is('tasks')");
