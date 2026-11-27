@@ -284,6 +284,24 @@ try {
   ok((await page.locator(".gres").textContent()).includes("nos.lol: 1 copiados"), "resultado: copiado a nos.lol");
   await page.click(".dialog button:text('Hecho')");
 
+  // TAN-003: usus/backup solo en damus → en riesgo; elegirlo y copiarlo
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://nos.lol"] = (s["wss://nos.lol"] || []).filter(e => !(e.kind === 30078 && e.tags[0][1].startsWith("usus/backup"))); localStorage.setItem("__relays", JSON.stringify(s)); });
+  await page.click("button[data-a=refresh]"); await page.waitForTimeout(800);
+  ok(await page.locator(".riskbar").count() === 1, "inicio: aviso de datos en riesgo");
+  await page.click(".riskbar");
+  const rk = await page.locator("#app").textContent();
+  ok(rk.includes("usus/backup") && rk.includes("solo en relay.damus.io"), "en riesgo: usus/backup, solo en damus");
+  await page.click("button:has-text('Elegir y copiar…')");
+  ok(await page.locator(".gbar").count() === 1 && (await page.locator(".top h1").textContent()).trim() === "0 elegidos", "elegir: nada marcado de entrada");
+  await page.click(".row:has-text('usus/backup')");
+  await page.click(".gbar button:has-text('Copiar a relays')");
+  ok(await page.locator(".grow.on:has-text('nos.lol')").count() === 1, "copiar: nos.lol marcado");
+  await page.click(".pk-bar button:has-text('Copiar a 1 relay')");
+  await page.waitForSelector(".gres"); await idle(page);
+  await page.click(".dialog button:text('Hecho')");
+  ok(!(await page.locator("#app").textContent()).includes("solo en relay.damus.io") || !(await page.locator("#app").textContent()).includes("usus/backup"), "usus/backup ya no está en riesgo");
+  await page.click("button[aria-label='Volver']");
+
   // TAN-005: nos.lol con una versión antigua de favoritos → comparar y sobrescribir
   const oldFav = ev(30078, [["d", "wavestr/favorites"]], enc(JSON.stringify({ stations: ["vieja"], tema: "claro" })), 1_600_000_000);
   await page.evaluate(o => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://nos.lol"] = (s["wss://nos.lol"] || []).filter(e => !(e.kind === 30078 && e.tags[0][1] === "wavestr/favorites")).concat([o]); localStorage.setItem("__relays", JSON.stringify(s)); }, oldFav);
@@ -320,12 +338,14 @@ try {
   await page.click("text=Papelera");
   ok(await page.locator("text=otra/ajustes").count() === 1, "copia local en la papelera");
   ok(await page.locator(".row", { hasText: "otra/ajustes" }).locator("button:text('Restaurar')").isDisabled(), "lo que estaba sin cifrar no se vuelve a publicar");
+  const ususPub = async () => (await page.evaluate(() => window.__published)).filter(e => e.kind === 30078 && e.tags[0][1].startsWith("usus/backup")).length;
+  const ususBefore = await ususPub();
   await page.locator(".row", { hasText: "usus/backup" }).first().locator("button:text('Restaurar')").click();
   ok(await page.locator(".dialog").count() === 1, "pide confirmar restaurar");
   await page.click(".dialog button:text('Restaurar')");
   await idle(page);
   pub = await page.evaluate(() => window.__published);
-  ok(pub.filter(e => e.kind === 30078 && e.tags[0][1].startsWith("usus/backup")).length === parts.length + 1, "copia anterior de Usus restaurada (todas sus partes)");
+  ok(await ususPub() - ususBefore === parts.length + 1, "copia anterior de Usus restaurada (todas sus partes)");
 
   // Acerca de: créditos y apoyo; tema oscuro
   await page.click("button[aria-label='Volver']");

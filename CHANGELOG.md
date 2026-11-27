@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Items at risk: a warning on the home screen opens the list of items that are only on one relay, only on relays rated 1–2★, or that a relay has lost (and still lacks), each with its reason. "Choose and copy…" enters selection (nothing preselected) and copies the chosen ones where they are missing, as in group operations. (TAN-003)
 - Compare versions between relays: when a relay has an older copy of an item or list, "Compare with the current one" shows what changes, in the Visual view (field by field: added, removed, changed) and in the Code view (line by line), before "Overwrite with the current one". Decrypted only in memory. (TAN-005)
 - Kiroku backups protected with a password (Kiroku v3: its own AES-256-GCM layer on top of NIP-44) are recognised and marked "Protected with a password". Type the Kiroku password (or recovery key) to open them: the key is derived from the account's "Encryption keys" part (`kiroku/.bitacora`) and kept only in memory; "Lock again" forgets it. Without the password you still see size, date and relays. Opened copies are read-only and are exported as they are (still protected). (TAN-001)
 - Tansu and Mado are independent: Mado is no longer a known app in Tansu (its public settings are managed only from Mado's admin). (TAN-002)

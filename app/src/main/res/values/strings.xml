@@ -349,6 +349,13 @@
     <string name="cmp_legend">− only in the old one · + only in the current one</string>
     <string name="cmp_not_json">It is not JSON: see the Code view.</string>
     <string name="cmp_loading">Reading the version on that relay…</string>
+    <string name="risk_title">At risk</string>
+    <string name="risk_intro">Items that could be lost: they are only on one relay, only on relays rated 1–2★, or some relay lost them. Choose which ones to copy where they are missing.</string>
+    <string name="risk_only_one">only on %1$s</string>
+    <string name="risk_low">only on relays rated 1–2★</string>
+    <string name="risk_lost">lost by %1$s</string>
+    <string name="risk_choose">Choose and copy…</string>
+    <string name="risk_none">Nothing at risk right now.</string>
     <string name="credits_title">Credits</string>
     <string name="credits_nostrich">Nostr icon: Purple Nostrich by SovrynMatt</string>
     <string name="credits_nostrich_sub">Free and open source; vectorized for the Tansu icon</string>
@@ -458,6 +465,10 @@
     <plurals name="cmp_same_lines">
         <item quantity="one">%d equal line</item>
         <item quantity="other">%d equal lines</item>
+    </plurals>
+    <plurals name="risk_banner">
+        <item quantity="one">%d item at risk</item>
+        <item quantity="other">%d items at risk</item>
     </plurals>
     <plurals name="relays_count">
         <item quantity="one">%d Tansu relay</item>

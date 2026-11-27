@@ -63,6 +63,7 @@ sealed interface Route {
     data class ListItem(val address: String) : Route
     data object Settings : Route
     data object Relays : Route
+    data object Risk : Route
 }
 
 @Composable

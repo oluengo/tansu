@@ -72,6 +72,13 @@ class RelayStats(private val file: File, private val now: () -> Long = { System.
         if (kept == 0) null else l.size to kept
     }
 
+    /** Relay → direcciones de la cuenta que perdió (últimos [LOST_DAYS] días). */
+    fun lost(pubkey: String): Map<String, Set<String>> = synchronized(lock) {
+        load()
+        val cut = now() - LOST_DAYS * 86_400
+        lost.mapValues { (_, m) -> m.filter { (a, at) -> a.split(':').getOrNull(1) == pubkey && at > cut }.keys }.filterValues { it.isNotEmpty() }
+    }
+
     private fun load() {
         if (loaded) return
         loaded = true

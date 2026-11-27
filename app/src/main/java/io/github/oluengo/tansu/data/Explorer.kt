@@ -411,6 +411,16 @@ class Explorer(
     /** Al quitar una cuenta se olvida lo que había en memoria. */
     fun forget(pubkey: String) { cache.remove(pubkey); kirokuKeys.remove(pubkey) }
 
+    // ---------- Datos en riesgo (TAN-003) ----------
+
+    /** Lo que solo está en un relay, solo en relays de 1–2★ o que algún relay ha perdido. */
+    fun risk(listLabel: (Event) -> String): List<Risk.Item> {
+        val st = _state.value
+        val snap = st.snapshot ?: return emptyList()
+        val pk = st.pubkey ?: return emptyList()
+        return Risk.of(snap, { rating(it)?.stars }, stats.lost(pk), listLabel)
+    }
+
     // ---------- Comparar versiones entre relays (TAN-005) ----------
 
     /** La versión antigua que tiene un relay y la actual, como texto (descifrado solo en memoria). */

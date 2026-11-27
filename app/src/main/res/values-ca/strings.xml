@@ -349,6 +349,13 @@
     <string name="cmp_legend">− només a l\'antiga · + només a l\'actual</string>
     <string name="cmp_not_json">No és JSON: mira la vista Codi.</string>
     <string name="cmp_loading">Llegint la versió d\'aquest relay…</string>
+    <string name="risk_title">En risc</string>
+    <string name="risk_intro">Dades que es podrien perdre: són en un sol relay, només en relays d\'1–2★, o algun relay les ha perdut. Tria quines copiar on faltin.</string>
+    <string name="risk_only_one">només a %1$s</string>
+    <string name="risk_low">només en relays d\'1–2★</string>
+    <string name="risk_lost">l\'ha perdut %1$s</string>
+    <string name="risk_choose">Tria i copia…</string>
+    <string name="risk_none">Ara no hi ha res en risc.</string>
     <string name="credits_title">Crèdits</string>
     <string name="credits_nostrich">Icona de Nostr: Purple Nostrich de SovrynMatt</string>
     <string name="credits_nostrich_sub">Lliure i de codi obert; vectoritzat per a la icona de Tansu</string>
@@ -458,6 +465,10 @@
     <plurals name="cmp_same_lines">
         <item quantity="one">%d línia igual</item>
         <item quantity="other">%d línies iguals</item>
+    </plurals>
+    <plurals name="risk_banner">
+        <item quantity="one">%d dada en risc</item>
+        <item quantity="other">%d dades en risc</item>
     </plurals>
     <plurals name="relays_count">
         <item quantity="one">%d relay de Tansu</item>

@@ -351,6 +351,13 @@ window.TANSU_I18N = {
 "cmp_legend": "− only in the old one · + only in the current one",
 "cmp_not_json": "It is not JSON: see the Code view.",
 "cmp_loading": "Reading the version on that relay…",
+"risk_title": "At risk",
+"risk_intro": "Items that could be lost: they are only on one relay, only on relays rated 1–2★, or some relay lost them. Choose which ones to copy where they are missing.",
+"risk_only_one": "only on %1$s",
+"risk_low": "only on relays rated 1–2★",
+"risk_lost": "lost by %1$s",
+"risk_choose": "Choose and copy…",
+"risk_none": "Nothing at risk right now.",
 "credits_title": "Credits",
 "credits_nostrich": "Nostr icon: Purple Nostrich by SovrynMatt",
 "credits_nostrich_sub": "Free and open source; vectorized for the Tansu icon",
@@ -744,6 +751,13 @@ window.TANSU_I18N = {
 "cmp_legend": "− solo en la antigua · + solo en la actual",
 "cmp_not_json": "No es JSON: mira la vista Código.",
 "cmp_loading": "Leyendo la versión de ese relay…",
+"risk_title": "En riesgo",
+"risk_intro": "Datos que se podrían perder: están en un solo relay, solo en relays de 1–2★, o algún relay los ha perdido. Elige cuáles copiar a donde falten.",
+"risk_only_one": "solo en %1$s",
+"risk_low": "solo en relays de 1–2★",
+"risk_lost": "lo perdió %1$s",
+"risk_choose": "Elegir y copiar…",
+"risk_none": "Ahora no hay nada en riesgo.",
 "credits_title": "Créditos",
 "credits_nostrich": "Icono de Nostr: Purple Nostrich de SovrynMatt",
 "credits_nostrich_sub": "Libre y de código abierto; vectorizado para el icono de Tansu",
@@ -1137,6 +1151,13 @@ window.TANSU_I18N = {
 "cmp_legend": "− només a l'antiga · + només a l'actual",
 "cmp_not_json": "No és JSON: mira la vista Codi.",
 "cmp_loading": "Llegint la versió d'aquest relay…",
+"risk_title": "En risc",
+"risk_intro": "Dades que es podrien perdre: són en un sol relay, només en relays d'1–2★, o algun relay les ha perdut. Tria quines copiar on faltin.",
+"risk_only_one": "només a %1$s",
+"risk_low": "només en relays d'1–2★",
+"risk_lost": "l'ha perdut %1$s",
+"risk_choose": "Tria i copia…",
+"risk_none": "Ara no hi ha res en risc.",
 "credits_title": "Crèdits",
 "credits_nostrich": "Icona de Nostr: Purple Nostrich de SovrynMatt",
 "credits_nostrich_sub": "Lliure i de codi obert; vectoritzat per a la icona de Tansu",
@@ -1267,6 +1288,10 @@ window.TANSU_I18N = {
 "%d equal line",
 "%d equal lines"
 ],
+"risk_banner": [
+"%d item at risk",
+"%d items at risk"
+],
 "relays_count": [
 "%d Tansu relay",
 "%d Tansu relays"
@@ -1365,6 +1390,10 @@ window.TANSU_I18N = {
 "%d línea igual",
 "%d líneas iguales"
 ],
+"risk_banner": [
+"%d dato en riesgo",
+"%d datos en riesgo"
+],
 "relays_count": [
 "%d relay de Tansu",
 "%d relays de Tansu"
@@ -1462,6 +1491,10 @@ window.TANSU_I18N = {
 "cmp_same_lines": [
 "%d línia igual",
 "%d línies iguals"
+],
+"risk_banner": [
+"%d dada en risc",
+"%d dades en risc"
 ],
 "relays_count": [
 "%d relay de Tansu",

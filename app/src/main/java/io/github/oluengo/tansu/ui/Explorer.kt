@@ -89,6 +89,7 @@ import io.github.oluengo.tansu.data.Entry
 import io.github.oluengo.tansu.data.Explorer
 import io.github.oluengo.tansu.data.Lists
 import io.github.oluengo.tansu.data.RelayCopy
+import io.github.oluengo.tansu.data.Risk
 import io.github.oluengo.tansu.data.Snapshot
 import io.github.oluengo.tansu.data.Vault
 import io.github.oluengo.tansu.data.detectEncoding
@@ -124,11 +125,12 @@ fun ExplorerScreen(
     val acc by c.accounts.state.collectAsStateWithLifecycle()
     val profiles by c.profiles.state.collectAsStateWithLifecycle()
     val account = acc.current ?: return
+    val ctx = LocalContext.current
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
     LaunchedEffect(account.pubkey) { selecting = false; selKeys = emptyList() }
     val sel = Selection(selecting, selKeys.toSet()) { on, k -> selecting = on; selKeys = k.toList() }
-    val selRoute = route == Route.Home || route is Route.Folder || route == Route.Lists
+    val selRoute = route == Route.Home || route is Route.Folder || route == Route.Lists || route == Route.Risk
     androidx.activity.compose.BackHandler(enabled = selecting && route == Route.Home) { sel.exit() }
 
     Column(Modifier.fillMaxSize()) {
@@ -136,6 +138,7 @@ fun ExplorerScreen(
         if (selecting && selRoute && snap != null) SelectionTopBar(sel, when (route) {
             is Route.Folder -> snap.entries.filter { it.app == route.app }.map { entryKey(it.d) }
             Route.Lists -> snap.lists.map { listKey(it.address) }
+            Route.Risk -> c.explorer.risk { listTitle(it, ctx) }.map { it.key }
             else -> null
         }, onBack = if (route == Route.Home) null else back)
         else TopBar(route, account, profiles[account.pubkey], st.snapshot, back, onAccounts, onSettings, onSelect = if (selRoute && snap != null) ({ sel.start(emptyList()) }) else null)
@@ -151,6 +154,7 @@ fun ExplorerScreen(
                 is Route.Edit -> snap.entries.firstOrNull { it.d == route.d }?.let { EditScreen(c, it, back) } ?: Gone()
                 is Route.ListItem -> snap.lists.firstOrNull { it.address == route.address }?.let { ListScreen(c, account, it) } ?: Gone()
                 Route.Relays -> RelaysScreen(c, snap, st.refreshing)
+                Route.Risk -> RiskScreen(c, snap, st.refreshing, go, sel)
                 Route.Settings -> Unit
             }
         }
@@ -200,6 +204,7 @@ private fun title(route: Route, snap: Snapshot?): String = when (route) {
     is Route.Item -> snap?.entries?.firstOrNull { it.d == route.d }?.name ?: route.d
     is Route.Edit -> stringResource(R.string.edit)
     Route.Relays -> stringResource(R.string.ri_all)
+    Route.Risk -> stringResource(R.string.risk_title)
     is Route.ListItem -> snap?.lists?.firstOrNull { it.address == route.address }?.let { listTitle(it) } ?: ""
     else -> stringResource(R.string.app_name)
 }
@@ -275,6 +280,21 @@ private fun Home(c: AppContainer, snap: Snapshot, refreshing: Boolean, go: (Rout
                     Icons.AutoMirrored.Outlined.List,
                     sel = sel, keys = snap.lists.map { listKey(it.address) },
                 ) { go(Route.Lists) }
+            }
+            // Aviso de datos en riesgo (TAN-003)
+            if (!sel.active) {
+                val risky = c.explorer.risk { listTitle(it, ctx) }.size
+                if (risky > 0) item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp))
+                            .background(Ts.colors.lockSoft).clickable { go(Route.Risk) }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("⚠", color = Ts.colors.lock)
+                        Text(ctx.resources.getQuantityString(R.plurals.risk_banner, risky, risky), color = Ts.colors.lock, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = Ts.colors.lock)
+                    }
+                }
             }
             if (sel.active) item { Text(stringResource(R.string.sel_hint_home), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
             item {
@@ -550,6 +570,36 @@ private fun ListRow(e: Event, sel: Selection? = null, onClick: () -> Unit) {
             )
         }
         if (Lists.hasPrivate(e)) EncodingBadge(detectEncoding(e.content))
+    }
+}
+
+/** Datos en riesgo (TAN-003): cada uno con el motivo; se eligen y se copian con la barra de selección. */
+@Composable
+private fun RiskScreen(c: AppContainer, snap: Snapshot, refreshing: Boolean, go: (Route) -> Unit, sel: Selection) {
+    val ctx = LocalContext.current
+    val st by c.explorer.state.collectAsStateWithLifecycle()
+    val items = remember(st) { c.explorer.risk { listTitle(it, ctx) } }
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { c.explorer.refresh() }, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
+            item {
+                Text(stringResource(R.string.risk_intro), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                if (!sel.active && items.isNotEmpty()) OutlinedButton(onClick = { sel.start(emptyList()) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(stringResource(R.string.risk_choose)) }
+            }
+            if (items.isEmpty()) item { EmptyNote(stringResource(R.string.risk_none), Modifier.padding(horizontal = 12.dp)) }
+            items(items, key = { it.key }) { it ->
+                val reasons = buildList {
+                    if (Risk.Why.ONLY_ONE in it.why) add(stringResource(R.string.risk_only_one, short(it.holders.first())))
+                    if (Risk.Why.LOW_RATED in it.why) add(stringResource(R.string.risk_low))
+                    if (Risk.Why.LOST in it.why) add(stringResource(R.string.risk_lost, it.lostBy.joinToString(", ") { r -> short(r) }))
+                }.joinToString(" · ")
+                Column {
+                    val e = snap.entries.firstOrNull { x -> entryKey(x.d) == it.key }
+                    if (e != null) EntryRow(e, showApp = true, copies = copiesSummary(snap, e.events), sel = sel) { go(Route.Item(e.d)) }
+                    else snap.lists.firstOrNull { x -> listKey(x.address) == it.key }?.let { l -> ListRow(l, sel) { go(Route.ListItem(l.address)) } }
+                    Text("⚠ $reasons", color = Ts.colors.lock, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 16.dp, end = 12.dp, bottom = 6.dp))
+                }
+            }
+        }
     }
 }
 

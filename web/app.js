@@ -389,6 +389,37 @@ function relays(sn, r) {
     return `<button class="group rcard" data-a="relayinfo" data-x="${esc(u)}"><div class="rhead"><span class="t"><b>${esc(i?.name || host(u))}</b>${i?.name && i.name !== host(u) ? `<div class="mono small muted">${esc(host(u))}</div>` : ""}</span>${starsHtml(ratingOf(signalsOf(u))?.stars)}</div>${summaryLine(signalsOf(u))}<div style="margin-top:6px">${relayChips(u, sn)}</div><div class="small muted">${esc(roleOf(sn, u))}</div>${s ? `<div class="small">${T("ri_stats", ...s)}</div>` : ""}${rej ? `<div class="warn small">⚠ ${esc(T("ri_w_reject", rej.slice(0, 120)))}</div>` : ""}</button>`; }).join("");
   return h + `<div class="stack" style="padding:0 4px"><button class="btn block" data-a="addrelaydlg">+ ${T("ri_add_relay")}</button></div>`;
 }
+// ---------- Datos en riesgo (TAN-003) ----------
+/** Solo en un relay, solo en relays de 1–2★, o que algún relay perdió (y sigue sin tener). Solo relays que respondieron. */
+function riskOf(sn) {
+  const pk = sn.pubkey, lost = Stats.get().lost || {}, out = [];
+  const items = [...sn.entries.map(e => ["e:" + e.d, e.events]), ...sn.lists.map(l => ["l:" + address(l), [l]])];
+  for (const [key, ev] of items) {
+    const cs = copiesOf(sn, ev).filter(c => sn.reached.has(c.relay));
+    const holders = cs.filter(c => c.state !== "missing" && c.state !== "unknown").map(c => c.relay);
+    if (!holders.length) continue;
+    const addrs = new Set(ev.map(address));
+    const lostBy = cs.filter(c => c.state === "missing" && Object.keys(lost[c.relay] || {}).some(a => addrs.has(a) && a.split(":")[1] === pk)).map(c => c.relay);
+    const why = [];
+    if (holders.length === 1) why.push(T("risk_only_one", host(holders[0])));
+    if (holders.every(r => (ratingOf(signalsOf(r))?.stars ?? 3) <= 2)) why.push(T("risk_low"));
+    if (lostBy.length) why.push(T("risk_lost", lostBy.map(host).join(", ")));
+    if (why.length) out.push({ key, why });
+  }
+  return out;
+}
+function risk(sn) {
+  const items = riskOf(sn);
+  let h = `<p class="small muted" style="padding:4px 10px">${T("risk_intro")}</p>`;
+  if (!selOn() && items.length) h += `<div class="stack" style="padding:0 6px"><button class="btn block" data-a="selstart">${T("risk_choose")}</button></div>`;
+  if (!items.length) return h + `<p class="muted" style="padding:10px">${T("risk_none")}</p>`;
+  for (const x of items) {
+    const e = x.key.startsWith("e:") ? sn.entries.find(y => "e:" + y.d === x.key) : null, l = e ? null : sn.lists.find(y => "l:" + address(y) === x.key);
+    h += (e ? entryRow(e, true) : l ? listRow(l) : "") + `<div class="small riskwhy">⚠ ${esc(x.why.join(" · "))}</div>`;
+  }
+  return h;
+}
+
 // ---------- Operaciones en grupo ----------
 const hasAtRelay = (r, ev) => { const sn = snap(); if (!sn?.reached.has(r)) return null; return copiesOf({ ...sn, relays: [r] }, ev)[0].state !== "missing"; };
 const missingAtRelay = (r, ev) => { const sn = snap(); if (!sn?.reached.has(r)) return true; return needsSync(copiesOf({ ...sn, relays: [r] }, ev)[0]); };
@@ -1127,7 +1158,7 @@ function render() {
   if (r.v === "settings") h += settings(r.sec);
   else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
   else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
-  else h += ({ home, folder, lists, item, edit, list, relays }[r.v] || home)(sn, r);
+  else h += ({ home, folder, lists, item, edit, list, relays, risk }[r.v] || home)(sn, r);
   if (sn && selOn() && SEL_VIEWS.includes(r.v)) h += groupBar(sn);
   const focus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
   app.innerHTML = h;
@@ -1140,9 +1171,10 @@ function renderBusy() {
   if (!b) { b = document.createElement("div"); b.id = "busy"; b.className = "shade mid"; document.body.appendChild(b); }
   b.innerHTML = `<div class="dialog"><div class="busy"><div class="spin"></div><div>${esc(st.busy)}</div></div></div>`;
 }
-const SEL_VIEWS = ["home", "folder", "lists"];
+const SEL_VIEWS = ["home", "folder", "lists", "risk"];
 function folderKeys(r) {
   const sn = snap(); if (!sn) return null;
+  if (r.v === "risk") return riskOf(sn).map(x => x.key);
   return r.v === "folder" ? sn.entries.filter(e => e.app === r.app).map(e => "e:" + e.d) : r.v === "lists" ? sn.lists.map(e => "l:" + address(e)) : null;
 }
 function topBar(r) {
@@ -1166,6 +1198,7 @@ function title(r) {
   if (r.v === "item") return sn?.entries.find(e => e.d === r.d)?.name || r.d;
   if (r.v === "edit") return T("edit");
   if (r.v === "relays") return T("ri_all");
+  if (r.v === "risk") return T("risk_title");
   if (r.v === "list") { const e = sn?.lists.find(x => address(x) === r.addr); return e ? listTitle(e) : ""; }
   if (r.v === "settings") return r.sec ? T({ accounts: "accounts", appearance: "settings_appearance", relays: "settings_relays", trash: "trash", about: "settings_about" }[r.sec]) : T("settings");
   return "Tansu";
@@ -1208,6 +1241,7 @@ function home(sn) {
   for (const [app, l] of Object.entries(groups)) h += folderRow(appName(app), TP("items", l.length) + " · " + ago(Math.max(...l.map(x => x.updated))), { v: "folder", app }, "📁", l.map(x => "e:" + x.d));
   h += `<div class="sec">${T("drawer_lists")}</div>` + folderRow(T("folder_lists"), TP("items", sn.lists.length), { v: "lists" }, "☰", sn.lists.map(x => "l:" + address(x)));
   if (selOn()) h += `<p class="small muted" style="padding:8px 10px">${T("sel_hint_home")}</p>`;
+  else { const n = riskOf(sn).length; if (n) h += `<button class="riskbar" data-a="go" data-x='{"v":"risk"}'>⚠ <b>${TP("risk_banner", n)}</b><span class="chev">›</span></button>`; }
   h += `<p class="small muted" style="padding:14px 10px"><button class="btn t small" data-a="go" data-x='{"v":"relays"}'>${T("relays_used", sn.relays.length)}</button> · ${T("privacy_short")} · <button class="btn t small" data-a="refresh">↻ ${T("retry")}</button></p>`;
   return h;
 }

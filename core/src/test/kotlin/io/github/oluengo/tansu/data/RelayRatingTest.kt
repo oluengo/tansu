@@ -52,6 +52,28 @@ class RelayRatingTest {
         assertEquals(2, c["wss://nos.lol"]); assertEquals(1, c["wss://relay.damus.io"]); assertNull(c["wss://old.example.com"])
     }
 
+    @Test fun enRiesgo() {
+        val pk = "p".repeat(64)
+        fun e(d: String) = Event("id-$d", pk, 10, 30078, listOf(listOf("d", d)), "x")
+        val a = e("app/a"); val b = e("app/b"); val c = e("app/c"); val d = e("app/d")
+        val entries = AppData.group(listOf(a, b, c, d))
+        val idx = mapOf(
+            "wss://1" to mapOf(a.address to ("id-app/a" to 10L), b.address to ("id-app/b" to 10L), c.address to ("id-app/c" to 10L), d.address to ("id-app/d" to 10L)),
+            "wss://2" to mapOf(a.address to ("id-app/a" to 10L), c.address to ("id-app/c" to 10L)),
+            "wss://3" to mapOf(a.address to ("id-app/a" to 10L)),
+        )
+        val snap = Snapshot(pk, listOf("wss://1", "wss://2", "wss://3"), entries, emptyList(), 0, idx.keys, idx)
+        val stars = mapOf("wss://1" to 5, "wss://2" to 2, "wss://3" to 1)
+        // b y d solo en 1; c en 1 (5★) y 2; d además lo perdió 3
+        val r = Risk.of(snap, { stars[it] }, mapOf("wss://3" to setOf(d.address))).associateBy { it.key }
+        assertEquals(setOf("e:app/b", "e:app/d"), r.keys)
+        assertEquals(setOf(Risk.Why.ONLY_ONE, Risk.Why.LOST), r.getValue("e:app/d").why)
+        // Si 1 baja a 2★, c queda solo en relays de 1–2★ y a no (está también en… 3, 1★: también)
+        val r2 = Risk.of(snap, { if (it == "wss://1") 2 else stars[it] }, emptyMap()).associateBy { it.key }
+        assertEquals(setOf(Risk.Why.LOW_RATED), r2.getValue("e:app/c").why)
+        assertTrue(Risk.Why.LOW_RATED in r2.getValue("e:app/a").why)
+    }
+
     @Test fun perdidas() {
         val f = File.createTempFile("stats", ".json"); f.delete()
         var t = 1_000L
