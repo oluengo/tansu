@@ -411,6 +411,76 @@ class Explorer(
     /** Al quitar una cuenta se olvida lo que había en memoria. */
     fun forget(pubkey: String) { cache.remove(pubkey); kirokuKeys.remove(pubkey) }
 
+    // ---------- Búsqueda en todas las cuentas y carpetas (TAN-004) ----------
+
+    /** Un resultado: cuenta, clave ("e:<d>" o "l:<dirección>"), nombre, app y, si fue en el contenido, un trozo. */
+    data class Hit(val pubkey: String, val key: String, val label: String, val app: String, val snippet: String?)
+
+    /** Por qué una cuenta no se buscó entera: no cargó, solo lectura (solo nombres) o el firmante no descifró. */
+    enum class SearchNote { OFFLINE, READ_ONLY, SIGNER }
+
+    data class SearchState(
+        val query: String = "", val content: Boolean = false, val running: Boolean = false,
+        val current: String? = null, val done: Int = 0, val total: Int = 0,
+        val hits: List<Hit> = emptyList(), val notes: Map<String, SearchNote> = emptyMap(),
+    )
+
+    private val _search = MutableStateFlow(SearchState())
+    val search: StateFlow<SearchState> = _search.asStateFlow()
+    /** Textos descifrados para buscar (cuenta|clave → texto). Solo en memoria; se vacía al salir de la búsqueda. */
+    private val contentCache = HashMap<String, String>()
+    private var searchJob: Job? = null
+
+    /**
+     * Busca [query] por nombre en todas las cuentas y carpetas y, con [content], también dentro de cada dato
+     * (descifrándolo con el firmante de su cuenta). Nada se guarda: ni textos ni índice.
+     */
+    fun searchAll(query: String, content: Boolean, listLabel: (Event) -> String, appLabel: (String) -> String) {
+        searchJob?.cancel()
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) { _search.value = SearchState(); return }
+        val list = accounts.state.value.list
+        _search.value = SearchState(query, content, running = true, total = list.size)
+        searchJob = scope.launch {
+            val hits = ArrayList<Hit>()
+            val notes = LinkedHashMap<String, SearchNote>()
+            for ((i, a) in list.withIndex()) {
+                _search.update { it.copy(current = a.pubkey, done = i) }
+                val snap = cache[a.pubkey] ?: try { vault.load(a.pubkey).also { cache[a.pubkey] = it } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                if (snap == null) { notes[a.pubkey] = SearchNote.OFFLINE; continue }
+                if (content && !a.canSign) notes[a.pubkey] = SearchNote.READ_ONLY
+                var decrypt = content && a.canSign
+                val crypto = if (decrypt) signer.crypto(a) else null
+                val items = snap.entries.map { e -> Triple("e:${e.d}", e.d, e.app) to e.events } + snap.lists.map { l -> Triple("l:${l.address}", listLabel(l), "") to listOf(l) }
+                for ((meta, events) in items) {
+                    val (key, label, app) = meta
+                    if (needle in label.lowercase() || (app.isNotEmpty() && needle in appLabel(app).lowercase())) { hits += Hit(a.pubkey, key, label, app, null); continue }
+                    if (!decrypt || crypto == null) continue
+                    val ck = a.pubkey + "|" + key
+                    val text = contentCache[ck] ?: try {
+                        vault.comparable(events, crypto, kirokuKeys[a.pubkey]).also { contentCache[ck] = it }
+                    } catch (e: CancellationException) { throw e } catch (e: VaultException) {
+                        if (e.reason == VaultException.Reason.NEEDS_SIGNER) { notes[a.pubkey] = SearchNote.SIGNER; decrypt = false }
+                        null
+                    } catch (_: Exception) { null }
+                    val at = text?.lowercase()?.indexOf(needle) ?: -1
+                    if (text != null && at >= 0) {
+                        val from = maxOf(0, at - 30); val to = minOf(text.length, at + needle.length + 50)
+                        hits += Hit(a.pubkey, key, label, app, (if (from > 0) "…" else "") + text.substring(from, to).replace('\n', ' ') + if (to < text.length) "…" else "")
+                    }
+                }
+                _search.update { it.copy(hits = hits.toList(), notes = notes.toMap()) }
+            }
+            _search.update { it.copy(running = false, current = null, done = list.size, hits = hits.toList(), notes = notes.toMap()) }
+        }
+    }
+
+    /** La última carga de una cuenta, si la hay (sin red). */
+    fun cached(pubkey: String): Snapshot? = cache[pubkey]
+
+    /** Al salir de la búsqueda: se olvidan los textos descifrados y los resultados. */
+    fun clearSearch() { searchJob?.cancel(); contentCache.clear(); _search.value = SearchState() }
+
     // ---------- Datos en riesgo (TAN-003) ----------
 
     /** Lo que solo está en un relay, solo en relays de 1–2★ o que algún relay ha perdido. */

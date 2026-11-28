@@ -120,6 +120,7 @@ internal fun pretty(text: String): String =
 fun ExplorerScreen(
     c: AppContainer, route: Route, go: (Route) -> Unit, back: () -> Unit,
     onAccounts: () -> Unit, onSettings: () -> Unit,
+    openIn: (String, Route) -> Unit = { _, r -> go(r) },
 ) {
     val st by c.explorer.state.collectAsStateWithLifecycle()
     val acc by c.accounts.state.collectAsStateWithLifecycle()
@@ -155,6 +156,7 @@ fun ExplorerScreen(
                 is Route.ListItem -> snap.lists.firstOrNull { it.address == route.address }?.let { ListScreen(c, account, it) } ?: Gone()
                 Route.Relays -> RelaysScreen(c, snap, st.refreshing)
                 Route.Risk -> RiskScreen(c, snap, st.refreshing, go, sel)
+                is Route.Search -> SearchScreen(c, route.q, openIn)
                 Route.Settings -> Unit
             }
         }
@@ -205,6 +207,7 @@ private fun title(route: Route, snap: Snapshot?): String = when (route) {
     is Route.Edit -> stringResource(R.string.edit)
     Route.Relays -> stringResource(R.string.ri_all)
     Route.Risk -> stringResource(R.string.risk_title)
+    is Route.Search -> stringResource(R.string.sa_title)
     is Route.ListItem -> snap?.lists?.firstOrNull { it.address == route.address }?.let { listTitle(it) } ?: ""
     else -> stringResource(R.string.app_name)
 }
@@ -261,6 +264,8 @@ private fun Home(c: AppContainer, snap: Snapshot, refreshing: Boolean, go: (Rout
                 items(es, key = { "e:" + it.d }) { EntryRow(it, showApp = true, copies = copiesSummary(snap, it.events), sel = sel) { go(Route.Item(it.d)) } }
                 items(ls, key = { "l:" + it.address }) { ListRow(it, sel) { go(Route.ListItem(it.address)) } }
                 if (es.isEmpty() && ls.isEmpty()) item { EmptyNote(stringResource(R.string.search_none), Modifier.padding(horizontal = 12.dp)) }
+                // TAN-004: en todas las cuentas y dentro del contenido
+                item { TextButton(onClick = { go(Route.Search(q)) }, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.sa_open)) } }
                 return@LazyColumn
             }
             item { Section(stringResource(R.string.drawer_apps)) }
@@ -312,7 +317,7 @@ private fun Home(c: AppContainer, snap: Snapshot, refreshing: Boolean, go: (Rout
 }
 
 @Composable
-private fun Section(text: String) {
+internal fun Section(text: String) {
     Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = Ts.colors.muted, modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 4.dp))
 }
 

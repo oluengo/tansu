@@ -389,6 +389,56 @@ function relays(sn, r) {
     return `<button class="group rcard" data-a="relayinfo" data-x="${esc(u)}"><div class="rhead"><span class="t"><b>${esc(i?.name || host(u))}</b>${i?.name && i.name !== host(u) ? `<div class="mono small muted">${esc(host(u))}</div>` : ""}</span>${starsHtml(ratingOf(signalsOf(u))?.stars)}</div>${summaryLine(signalsOf(u))}<div style="margin-top:6px">${relayChips(u, sn)}</div><div class="small muted">${esc(roleOf(sn, u))}</div>${s ? `<div class="small">${T("ri_stats", ...s)}</div>` : ""}${rej ? `<div class="warn small">⚠ ${esc(T("ri_w_reject", rej.slice(0, 120)))}</div>` : ""}</button>`; }).join("");
   return h + `<div class="stack" style="padding:0 4px"><button class="btn block" data-a="addrelaydlg">+ ${T("ri_add_relay")}</button></div>`;
 }
+// ---------- Buscar en todas las cuentas y carpetas (TAN-004) ----------
+// Por nombre y, si se pide, dentro del contenido (descifrado con el firmante de cada cuenta). Solo en memoria:
+// st.scache (cuenta|clave → texto) se vacía al salir de esta pantalla; nunca se guarda un índice.
+st.scache = {};
+async function searchAll(q, content) {
+  const needle = q.trim().toLowerCase(); if (!needle) return;
+  if (st.sa) st.sa.cancel = true;
+  const sa = st.sa = { q, content, running: true, hits: [], notes: {}, done: 0, total: st.accounts.length, cur: null };
+  render();
+  for (const [i, a] of st.accounts.entries()) {
+    if (sa.cancel) return;
+    sa.cur = a.pubkey; sa.done = i; render();
+    let sn = st.snaps[a.pubkey];
+    if (!sn) { try { sn = st.snaps[a.pubkey] = await load(a.pubkey); } catch { sa.notes[a.pubkey] = "sa_note_offline"; continue; } }
+    let dec = content && canSign(a);
+    if (content && !canSign(a)) sa.notes[a.pubkey] = "sa_note_readonly";
+    const items = [...sn.entries.map(e => ["e:" + e.d, e.d, e.app, e.events]), ...sn.lists.map(l => ["l:" + address(l), listTitle(l), "", [l]])];
+    for (const [key, label, app, ev] of items) {
+      if (sa.cancel) return;
+      if (label.toLowerCase().includes(needle) || (app && appName(app).toLowerCase().includes(needle))) { sa.hits.push({ pk: a.pubkey, key, label, app, snippet: null }); continue; }
+      if (!dec) continue;
+      const ck = a.pubkey + "|" + key;
+      let text = st.scache[ck];
+      if (text == null) { try { text = st.scache[ck] = await comparable(a, ev); } catch (e) { if (e?.code !== "unreadable") { sa.notes[a.pubkey] = "sa_note_signer"; dec = false; } continue; } }
+      const at = text.toLowerCase().indexOf(needle);
+      if (at >= 0) { const f = Math.max(0, at - 30), t = Math.min(text.length, at + needle.length + 50); sa.hits.push({ pk: a.pubkey, key, label, app, snippet: (f ? "…" : "") + text.slice(f, t).replace(/\n/g, " ") + (t < text.length ? "…" : "") }); }
+    }
+    if (st.sa === sa) render();
+  }
+  sa.running = false; sa.cur = null; sa.done = sa.total; if (st.sa === sa) render();
+}
+function searchView(sn, r) {
+  const sa = st.sa && st.sa.q === r.q ? st.sa : null, content = r.content ?? sa?.content ?? false;
+  let h = `<label class="search">🔍<input id="sa-q" placeholder="${T("sa_hint")}" value="${esc(r.q || "")}" autocomplete="off"></label>
+    <label class="chk" style="display:flex;gap:8px;align-items:center;padding:6px 10px"><input type="checkbox" id="sa-c" ${content ? "checked" : ""} data-a="sacontent"> ${T("sa_content")}</label>
+    ${content ? `<p class="small muted" style="padding:0 10px">${T("sa_content_note")}</p>` : ""}
+    <div class="stack" style="padding:0 6px"><button class="btn block p" data-a="sago" ${sa?.running ? "disabled" : ""}>${T("sa_go")}</button></div>`;
+  if (sa?.running) { const w = st.accounts.find(a => a.pubkey === sa.cur); h += `<p class="small muted" style="padding:6px 10px">${w ? esc(T("sa_progress", nameOf(w), sa.done + 1, sa.total)) : T("loading")}</p>`; }
+  if (!sa) return h;
+  h += `<div class="sec">${TP("results", sa.hits.length)}</div>`;
+  if (!sa.running && !sa.hits.length) h += `<p class="muted" style="padding:10px">${T("search_none")}</p>`;
+  for (const a of st.accounts) {
+    const hs = sa.hits.filter(x => x.pk === a.pubkey); if (!hs.length && !sa.notes[a.pubkey]) continue;
+    h += `<div class="sahead">${avatar(a)}<b>${esc(nameOf(a))}</b>${sa.notes[a.pubkey] ? `<span class="small muted">${T(sa.notes[a.pubkey])}</span>` : ""}</div>`;
+    h += hs.map(x => `<button class="row" data-a="saopen" data-x='${J({ pk: x.pk, key: x.key })}'><span class="t"><div class="n">${esc(x.label)}</div><div class="m">${esc([x.app ? appName(x.app) : null, x.snippet == null ? T("sa_in_name") : null].filter(Boolean).join(" · "))}</div>${x.snippet ? `<div class="small">${esc(x.snippet)}</div>` : ""}</span></button>`).join("");
+  }
+  if (sa.content) h += `<p class="small muted" style="padding:10px">${T("sa_kiroku")}</p>`;
+  return h;
+}
+
 // ---------- Datos en riesgo (TAN-003) ----------
 /** Solo en un relay, solo en relays de 1–2★, o que algún relay perdió (y sigue sin tener). Solo relays que respondieron. */
 function riskOf(sn) {
@@ -1158,7 +1208,9 @@ function render() {
   if (r.v === "settings") h += settings(r.sec);
   else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
   else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
-  else h += ({ home, folder, lists, item, edit, list, relays, risk }[r.v] || home)(sn, r);
+  else h += ({ home, folder, lists, item, edit, list, relays, risk, search: searchView }[r.v] || home)(sn, r);
+  // Lo descifrado para buscar se olvida al salir de la búsqueda (TAN-004)
+  if (r.v !== "search" && st.sa) { st.sa.cancel = true; st.sa = null; st.scache = {}; }
   if (sn && selOn() && SEL_VIEWS.includes(r.v)) h += groupBar(sn);
   const focus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
   app.innerHTML = h;
@@ -1199,6 +1251,7 @@ function title(r) {
   if (r.v === "edit") return T("edit");
   if (r.v === "relays") return T("ri_all");
   if (r.v === "risk") return T("risk_title");
+  if (r.v === "search") return T("sa_title");
   if (r.v === "list") { const e = sn?.lists.find(x => address(x) === r.addr); return e ? listTitle(e) : ""; }
   if (r.v === "settings") return r.sec ? T({ accounts: "accounts", appearance: "settings_appearance", relays: "settings_relays", trash: "trash", about: "settings_about" }[r.sec]) : T("settings");
   return "Tansu";
@@ -1231,6 +1284,7 @@ function home(sn) {
   if (q) {
     const es = sn.entries.filter(e => e.d.toLowerCase().includes(q)), ls = sn.lists.filter(e => (listTitle(e) + " " + e.kind).toLowerCase().includes(q));
     h += `<div class="sec">${TP("results", es.length + ls.length)}</div>` + es.map(e => entryRow(e, true)).join("") + ls.map(listRow).join("");
+    h += `<button class="btn t" style="margin:6px" data-a="go" data-x='${J({ v: "search", q: st.q })}'>${T("sa_open")}</button>`;
     if (!es.length && !ls.length) h += `<p class="muted" style="padding:10px">${T("search_none")}</p>`;
     return h;
   }
@@ -1474,6 +1528,14 @@ const ACT = {
   cmpover() { const c = st.cmp; st.cmp = null; closeLayer(); run("copyRelay", { key: c.key, relay: c.relay }); },
   kropen(el) { const pw = $("#kr-pw")?.value || ""; if (!pw) return; run("krOpen", { d: el.dataset.x, pw }); },
   krlock() { const pk = acc().pubkey; delete KR.keys[pk]; Object.keys(st.unsealed).forEach(k => k.startsWith(pk + "|") && delete st.unsealed[k]); st.krTry = {}; render(); },
+  sacontent(el) { cur().content = el.checked; render(); },
+  sago() { const q = $("#sa-q").value; cur().q = q; searchAll(q, !!cur().content); },
+  saopen(el) {
+    const { pk, key } = JSON.parse(el.dataset.x), r = key.startsWith("e:") ? { v: "item", d: key.slice(2) } : { v: "list", addr: key.slice(2) };
+    if (pk === st.active) return go(r);
+    const keepSa = st.sa, keepCache = st.scache, s = cur();
+    setActive(pk); st.sa = keepSa; st.scache = keepCache; st.route.push(s, r); render();
+  },
   selstart() { st.sel = new Set(); render(); },
   selexit() { st.sel = null; render(); },
   togkeys(el) {
@@ -1640,6 +1702,7 @@ document.addEventListener("input", ev => {
   if (ev.target.id === "pk-q" && st.pk) { st.pk.q = ev.target.value; pickBody(); }
 });
 document.addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && ev.target.id === "sa-q") { ACT.sago(); return; }
   if (ev.key === "Escape" && $("#layer").innerHTML) { st.pk = null; st.grp = null; closeLayer(); }
   else if (ev.key === "Escape" && st.sel) { st.sel = null; render(); }
   if (ev.key === "Enter" && ev.target.id === "bunker-in") loginBunker();

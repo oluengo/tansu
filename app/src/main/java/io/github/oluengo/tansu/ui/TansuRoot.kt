@@ -64,6 +64,7 @@ sealed interface Route {
     data object Settings : Route
     data object Relays : Route
     data object Risk : Route
+    data class Search(val q: String) : Route
 }
 
 @Composable
@@ -81,8 +82,12 @@ fun TansuRoot(c: AppContainer) {
 private fun Main(c: AppContainer) {
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
     val acc by c.accounts.state.collectAsStateWithLifecycle()
-    // Al cambiar de cuenta se vuelve al inicio (lo abierto era de la otra cuenta).
-    LaunchedEffect(acc.current?.pubkey) { if (stack.lastOrNull() != Route.Settings) { stack.clear(); stack.add(Route.Home) } }
+    // Al cambiar de cuenta se vuelve al inicio (lo abierto era de la otra cuenta), salvo lo pedido desde la búsqueda.
+    var pending by remember { mutableStateOf<List<Route>?>(null) }
+    LaunchedEffect(acc.current?.pubkey) {
+        if (stack.lastOrNull() != Route.Settings) { stack.clear(); stack.add(Route.Home) }
+        pending?.let { stack.addAll(it); pending = null }
+    }
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
     val go: (Route) -> Unit = { stack.add(it) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
@@ -90,7 +95,14 @@ private fun Main(c: AppContainer) {
 
     when (val r = stack.last()) {
         Route.Settings -> SettingsScreen(c, onBack = back, onRelays = { go(Route.Relays) })
-        else -> ExplorerScreen(c, r, go, back, onAccounts = { switcher = true }, onSettings = { go(Route.Settings) })
+        else -> ExplorerScreen(
+            c, r, go, back, onAccounts = { switcher = true }, onSettings = { go(Route.Settings) },
+            // Abrir un resultado de otra cuenta: se cambia de cuenta y se vuelve a la búsqueda con el dato abierto
+            openIn = { pk, route ->
+                if (pk == acc.current?.pubkey) go(route)
+                else { pending = listOfNotNull(stack.lastOrNull { it is Route.Search }, route); c.accounts.setActive(pk) }
+            },
+        )
     }
     if (switcher) AccountSwitcher(c) { switcher = false }
 }

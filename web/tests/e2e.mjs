@@ -302,6 +302,25 @@ try {
   ok(!(await page.locator("#app").textContent()).includes("solo en relay.damus.io") || !(await page.locator("#app").textContent()).includes("usus/backup"), "usus/backup ya no está en riesgo");
   await page.click("button[aria-label='Volver']");
 
+  // TAN-004: buscar en todas las cuentas y dentro del contenido
+  await page.fill("#q", "Japón");
+  ok((await page.locator("#app").textContent()).includes("No hay nada"), "búsqueda normal: no mira dentro del contenido");
+  await page.click("button:has-text('Buscar en todas las cuentas y dentro del contenido…')");
+  await page.click("#sa-c");
+  ok((await page.locator("#app").textContent()).includes("no se guarda ningún índice"), "avisa: solo en memoria");
+  await page.click("button[data-a=sago]");
+  await page.waitForSelector("button[data-a=saopen]", { timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector("button[data-a=sago]")?.disabled);
+  const sr = await page.locator("#app").textContent();
+  ok(sr.includes("favorites") && sr.includes("Japón"), "encuentra «Japón» dentro de favorites, con el trozo");
+  ok(!(await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).includes("Japón"), "nada descifrado queda guardado");
+  await page.fill("#sa-q", "favo"); await page.click("button[data-a=sago]"); await page.waitForFunction(() => !document.querySelector("button[data-a=sago]")?.disabled);
+  ok((await page.locator("#app").textContent()).includes("en el nombre"), "por nombre: «en el nombre»");
+  await page.click("button[data-a=saopen]:has-text('favorites')");
+  ok((await page.locator(".top").textContent()).includes("favorites"), "abre el resultado");
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
+  await page.fill("#q", "");
+
   // TAN-005: nos.lol con una versión antigua de favoritos → comparar y sobrescribir
   const oldFav = ev(30078, [["d", "wavestr/favorites"]], enc(JSON.stringify({ stations: ["vieja"], tema: "claro" })), 1_600_000_000);
   await page.evaluate(o => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://nos.lol"] = (s["wss://nos.lol"] || []).filter(e => !(e.kind === 30078 && e.tags[0][1] === "wavestr/favorites")).concat([o]); localStorage.setItem("__relays", JSON.stringify(s)); }, oldFav);
