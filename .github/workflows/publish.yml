@@ -35,7 +35,9 @@ jobs:
       release: true
     secrets: inherit
 
+  # Without signing secrets "Build" makes a debug APK and publishes nothing: then the web isn't deployed either.
   web:
     needs: release
+    if: needs.release.outputs.signed == 'true'
     uses: ./.github/workflows/pages.yml
     secrets: inherit

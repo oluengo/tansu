@@ -25,6 +25,10 @@ on:
       release:
         type: boolean
         default: false
+    outputs:
+      signed:
+        description: "true if the APK was signed (and so the release was published)"
+        value: ${{ jobs.build.outputs.signed }}
 
 permissions:
   contents: write
