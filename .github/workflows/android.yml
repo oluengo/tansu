@@ -19,6 +19,12 @@ on:
         description: "Publish release (creates the vX.Y.Z tag and the Release with the APK; main only)"
         type: boolean
         default: false
+  # Called from "Publicar" (publish.yml) with release: true.
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
 
 permissions:
   contents: write

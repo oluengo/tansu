@@ -1,0 +1,41 @@
+# "Publicar": one click publishes a Tansu version (Actions › Publicar › Run workflow, branch main).
+# 1. Build (android.yml) with release: tests, signed APK, emulator start test, tag vX.Y.Z (tansuVersion in
+#    app/build.gradle.kts) and the GitHub Release with the APK and the notes from CHANGELOG.md "## [X.Y.Z]".
+#    Obtainium picks it up from there; Zapstore with `zsp publish` (manual, needs the bunker).
+# 2. Web (pages.yml): landing page /tansu/, web app /tansu/app/ and the beta in /tansu/beta/.
+# The web is only deployed if the release worked. Signing secrets: the same as android.yml.
+name: Publicar
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run «Publicar» on the main branch."; exit 1
+
+  release:
+    needs: check
+    uses: ./.github/workflows/android.yml
+    with:
+      release: true
+    secrets: inherit
+
+  web:
+    needs: release
+    uses: ./.github/workflows/pages.yml
+    secrets: inherit
