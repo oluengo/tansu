@@ -29,7 +29,6 @@ const seed = [
   ev(30078, [["d", "wavestr/settings"]], enc(JSON.stringify({ theme: "dark", accent: "violet", buffer: 10, autoAudio: true }))),
   ...parts.map((p, i) => ev(30078, [["d", `usus/backup/${i}`]], enc(p))),
   ev(30078, [["d", "usus/backup"]], enc(JSON.stringify({ v: 1, parts: parts.length, len: z.length, app: "3.9.1", profile: "Alex" }))),
-  ev(30078, [["d", "mado/settings"]], enc(JSON.stringify({ layout: "grid", theme: "ocean", font: "sans" }))),
   ev(10000, [["t", "spam"], ["p", "aa".repeat(32)]], enc(JSON.stringify([["word", "airdrop"], ["t", "giveaway"]]))),
   ev(10003, [["r", "https://nostr.com"]], enc(JSON.stringify([["e", "ee".repeat(32)], ["r", "https://github.com/nostr-protocol/nips"]]))),
 ];
@@ -41,12 +40,14 @@ seed.push(
   finalizeEvent({ kind: 30166, created_at: T0 - 600, tags: [["d", "wss://relay.damus.io/"], ["rtt-open", "150"]], content: "" }, MON),
   finalizeEvent({ kind: 30166, created_at: T0 - 900, tags: [["d", "wss://nos.lol/"], ["rtt-open", "300"]], content: "" }, MON),
 );
+const OLD = ev(30078, [["d", "wavestr/settings"]], enc(JSON.stringify({ theme: "light", accent: "violet", buffer: 5, autoAudio: true })), T0 - 30 * 86400);
 const FAKE = `;(function(){
+  const OLD = ${JSON.stringify(OLD)};
   const real = TansuNostr; const DOWN = ["wss://relay.primal.net"];
   const load = () => JSON.parse(localStorage.getItem("__relays") || "{}"); const save = s => localStorage.setItem("__relays", JSON.stringify(s));
   const dTag = e => (e.tags.find(t => t[0] === "d") || [])[1] || "";
-  const match = (e, f) => (!f.kinds || f.kinds.includes(e.kind)) && (!f.authors || f.authors.includes(e.pubkey));
-  const at = (s, url) => (s[url] ||= JSON.parse(localStorage.getItem("__seed") || "[]").filter(e => !(url === "wss://nos.lol" && dTag(e) === "wavestr/favorites")));
+  const match = (e, f) => (!f.kinds || f.kinds.includes(e.kind)) && (!f.authors || f.authors.includes(e.pubkey)) && (!f.ids || f.ids.includes(e.id)) && (!f["#d"] || f["#d"].includes(dTag(e)));
+  const at = (s, url) => (s[url] ||= JSON.parse(localStorage.getItem("__seed") || "[]").filter(e => !(url === "wss://nos.lol" && dTag(e) === "wavestr/favorites")).map(e => url === "wss://nos.lol" && dTag(e) === "wavestr/settings" ? OLD : e));
   window.TansuNostr = Object.assign({}, real, {
     query: async (relays, filters) => { const s = load(), m = new Map(); for (const u of relays) if (!DOWN.includes(u)) for (const e of at(s, u)) if (filters.some(f => match(e, f))) m.set(e.id, e); save(s); return [...m.values()]; },
     queryEach: async (relays, filters) => { const s = load(); const r = relays.map(u => DOWN.includes(u) ? { url: u, reached: false, events: [] } : { url: u, reached: true, events: at(s, u).filter(e => filters.some(f => match(e, f))) }); save(s); return r; },
@@ -78,4 +79,10 @@ try {
   await page.click("button:text('3 relays')").catch(e => console.log("no relays btn")); await page.waitForSelector(".rcard").catch(() => {}); await page.waitForTimeout(600); await shot("05-relays");
   await page.goBack(); await idle(page);
   await page.click('.row .n:text-is("Lists")').catch(e => console.log("no lists")); await idle(page); await shot("06-lists");
+  await page.goBack(); await idle(page);
+  await page.click("text=/items? at risk/").catch(e => console.log("no risk")); await idle(page); await shot("07-at-risk");
+  await page.goBack(); await idle(page);
+  await page.click('.row .n:text-is("Wavestr")'); await idle(page);
+  await page.click("text=settings"); await idle(page);
+  await page.click("text=Compare with the current one").catch(e => console.log("no compare")); await idle(page); await page.waitForTimeout(400); await shot("08-compare");
 } finally { await browser.close(); srv.kill(); }

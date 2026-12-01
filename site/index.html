@@ -111,10 +111,24 @@ footer a { color: var(--muted); }
 .avail a:hover { opacity: 1; text-decoration: underline; }
 .avail img, .avail svg { width: 1.15rem; height: 1.15rem; border-radius: .28rem; flex: none; }
 .shots { display: grid; gap: 1rem; grid-template-columns: repeat(2, 1fr); }
-@media (min-width: 52rem) { .shots { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 52rem) { .shots { grid-template-columns: repeat(3, 1fr); } }
 .shots figure { margin: 0; }
 .shots img { width: 100%; height: auto; display: block; border-radius: 18px; border: 1px solid var(--line); background: var(--card, #fff); }
 .shots figcaption { margin-top: .55rem; font-size: .9rem; color: var(--muted); text-align: center; }
+.rel { margin-top: 1.2rem; display: grid; gap: 1rem; }
+.rel-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.2rem; }
+.rel-k { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.rel-v { font-size: 1.15rem; font-weight: 700; }
+.rel-v a { color: inherit; }
+.rel-v span { font-weight: 400; font-size: .95rem; color: var(--muted); }
+.rel-dl { margin: 0; display: grid; gap: .7rem; }
+.rel-dl dt { font-size: .82rem; color: var(--muted); margin-bottom: .15rem; }
+.rel-dl dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.rel-dl code { font-size: .78rem; line-height: 1.55; overflow-wrap: anywhere; }
+.rel-copy { font: inherit; font-size: .78rem; background: none; border: 1px solid var(--line); color: inherit; border-radius: 999px; padding: .15rem .7rem; cursor: pointer; }
+.rel-note { margin: 0; font-size: .88rem; color: var(--muted); }
+.rel-files { display: flex; flex-wrap: wrap; gap: .5rem; }
+.rel-files .size { opacity: .7; font-weight: 400; margin-left: .3rem; }
 </style>
 </head>
 <body>
@@ -169,6 +183,10 @@ footer a { color: var(--muted); }
 			<div class="card"><div class="ic">☰</div><h3 data-i="f6_t"></h3><p data-i="f6_p"></p></div>
 			<div class="card"><div class="ic">📡</div><h3 data-i="f7_t"></h3><p data-i="f7_p"></p></div>
 			<div class="card"><div class="ic">★</div><h3 data-i="f8_t"></h3><p data-i="f8_p"></p></div>
+			<div class="card"><div class="ic">⚠</div><h3 data-i="f9_t"></h3><p data-i="f9_p"></p></div>
+			<div class="card"><div class="ic">🔍</div><h3 data-i="f10_t"></h3><p data-i="f10_p"></p></div>
+			<div class="card"><div class="ic">⇄</div><h3 data-i="f11_t"></h3><p data-i="f11_p"></p></div>
+			<div class="card"><div class="ic">🔒</div><h3 data-i="f12_t"></h3><p data-i="f12_p"></p></div>
 		</div>
 	</section>
 
@@ -176,10 +194,12 @@ footer a { color: var(--muted); }
 		<h2 data-i="s_title"></h2>
 		<p class="lead" data-i="s_lead"></p>
 		<div class="shots">
-			<figure><img src="img/shots/01-home.jpg" width="540" height="1170" loading="lazy" alt=""><figcaption data-i="s1"></figcaption></figure>
-			<figure><img src="img/shots/02-relays-per-item.jpg" width="540" height="1170" loading="lazy" alt=""><figcaption data-i="s2"></figcaption></figure>
-			<figure><img src="img/shots/03-visual.jpg" width="540" height="1170" loading="lazy" alt=""><figcaption data-i="s3"></figcaption></figure>
-			<figure><img src="img/shots/04-relay-list.jpg" width="540" height="1170" loading="lazy" alt=""><figcaption data-i="s4"></figcaption></figure>
+			<figure><img src="img/shots/01-home.webp" width="540" height="1170" loading="lazy" alt="Home: app folders, lists and an at-risk warning"><figcaption data-i="s1"></figcaption></figure>
+			<figure><img src="img/shots/02-relays-per-item.webp" width="540" height="1170" loading="lazy" alt="An item with its state on each relay"><figcaption data-i="s2"></figcaption></figure>
+			<figure><img src="img/shots/03-visual.webp" width="540" height="1170" loading="lazy" alt="Decrypted favourites in the visual view"><figcaption data-i="s3"></figcaption></figure>
+			<figure><img src="img/shots/04-relay-list.webp" width="540" height="1170" loading="lazy" alt="Relay list with star ratings"><figcaption data-i="s4"></figcaption></figure>
+			<figure><img src="img/shots/05-at-risk.webp" width="540" height="1170" loading="lazy" alt="At risk: items stored on a single relay"><figcaption data-i="s5"></figcaption></figure>
+			<figure><img src="img/shots/06-compare.webp" width="540" height="1170" loading="lazy" alt="Comparing an older copy on a relay with the current one"><figcaption data-i="s6"></figcaption></figure>
 		</div>
 	</section>
 
@@ -201,7 +221,7 @@ footer a { color: var(--muted); }
 		<div class="grid">
 			<div class="card">
 				<div class="ic">🤖</div><h3 data-i="g_and_t"></h3><ol class="opts" data-i="g_and_p" data-html></ol>
-				<p style="margin-top:1rem" class="acts"><a class="btn p" href="https://zapstore.dev/apps/io.github.oluengo.tansu"><img class="logo" src="img/zapstore.png" alt="">Zapstore</a> <a class="btn" href="https://github.com/ImranR98/Obtainium"><img class="logo" src="img/obtainium.png" alt="">Obtainium</a> <a class="btn" href="https://github.com/oluengo/tansu/releases/latest"><svg class="dlb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i="get_apk"></span></a></p>
+				<p style="margin-top:1rem" class="acts"><a class="btn p" href="https://zapstore.dev/apps/io.github.oluengo.tansu"><img class="logo" src="img/zapstore.png" alt="">Zapstore</a> <a class="btn" href="https://github.com/ImranR98/Obtainium"><img class="logo" src="img/obtainium.png" alt="">Obtainium</a></p>
 				<p class="small" style="margin-top:.6rem"><a href="https://github.com/oluengo/tansu/releases/tag/tansu-beta" data-i="g_and_beta"></a></p>
 			</div>
 			<div class="card">
@@ -209,6 +229,18 @@ footer a { color: var(--muted); }
 				<p style="margin-top:1rem"><a class="btn p" href="app/"><svg class="glb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span data-i="open_web"></span></a></p>
 				<p class="small" style="margin-top:.6rem"><a href="beta/" data-i="g_web_beta"></a></p>
 			</div>
+		</div>
+		<div class="card rel" data-repo="oluengo/tansu">
+			<div class="rel-top">
+				<div><div class="rel-k">Latest release</div><div class="rel-v"><a id="relTag" href="https://github.com/oluengo/tansu/releases/latest">See it on GitHub</a> <span id="relDate"></span></div></div>
+				<a class="btn " id="relApk" href="https://github.com/oluengo/tansu/releases/latest"><svg class="dlb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="relApkLabel">Download APK</span></a>
+			</div>
+			<dl class="rel-dl">
+				<div><dt>Requires</dt><dd>Android 8.0 or later</dd></div>
+				<div><dt>APK SHA-256</dt><dd><code id="relSha">Shown on the release page</code><button class="rel-copy" data-copy="relSha">Copy</button></dd></div>
+				<div><dt>Signing certificate SHA-256</dt><dd><code id="relCert">E3:71:51:7A:B8:5F:4F:82:3C:D5:7D:79:9B:DF:11:72:E3:3D:C9:96:B2:FF:9D:4E:9B:F5:F6:BA:1E:D1:77:99</code><button class="rel-copy" data-copy="relCert">Copy</button></dd></div>
+			</dl>
+			<p class="rel-note">Check the APK with these values, or let <a href="https://github.com/soupslurpr/AppVerifier">AppVerifier</a> compare the certificate for you. Android, and so Obtainium and Zapstore, only installs updates signed with this same certificate. The certificate fingerprint is also in Settings → About.</p>
 		</div>
 		<h3 style="margin:2.2rem 0 .8rem" data-i="h_title"></h3>
 		<ol class="steps">
@@ -272,12 +304,22 @@ const I = {
 	f7_p: { en: "See each item's state on every relay and copy it, already signed and encrypted, to the ones missing it. Or delete it from just one." },
 	f8_t: { en: "Relays you can trust" },
 	f8_p: { en: "Info sheets (NIP-11) and 1–5 stars from monitors, your own history and the people you follow. A relay that lost your data is flagged." },
+	f9_t: { en: "What's at risk" },
+	f9_p: { en: "Items stored on a single relay, only on low-rated relays, or lost by one: listed with the reason, and you choose what to copy where." },
+	f10_t: { en: "Search everything" },
+	f10_p: { en: "By name and inside the content, across all your accounts and folders. Decrypted only in memory; no index is ever stored." },
+	f11_t: { en: "Compare versions" },
+	f11_p: { en: "When a relay holds an older copy, see what changed, field by field or line by line, before overwriting it." },
+	f12_t: { en: "Kiroku backups with a password" },
+	f12_p: { en: "Kiroku's password-protected backups are recognised and open with the password, read-only and only in memory." },
 	s_title: { en: "Take a look" },
 	s_lead: { en: "The web app with sample data; the Android app looks the same. In English, Spanish and Catalan." },
 	s1: { en: "A folder per app" },
 	s2: { en: "Where each item lives" },
 	s3: { en: "Decrypted, in a visual view" },
 	s4: { en: "Relays you can trust" },
+	s5: { en: "What's at risk" },
+	s6: { en: "Compare versions" },
 	p_title: { en: "Private by design" },
 	p1: { en: "Nothing readable is ever published: everything Tansu writes is encrypted (NIP-44) for your own account." },
 	p2: { en: "It never sees your nsec. Amber, a browser extension or a bunker sign and encrypt for it." },
@@ -289,7 +331,7 @@ const I = {
 	g_web_p: { en: "Nothing to install. Sign in with Amber (Android), a NIP-07 extension, a bunker or an npub. You can install it as an app (PWA) if you like." },
 	g_web_beta: { en: "Web beta →" },
 	g_and_t: { en: "Android" },
-	g_and_p: { en: "<li><img class='opt-logo' src='img/zapstore.png' alt=''><b>Zapstore</b>: install Tansu from the Nostr app store. Updates arrive there.</li><li><img class='opt-logo' src='img/obtainium.png' alt=''><b>Obtainium</b>: add <code>github.com/oluengo/tansu</code> to get updates from GitHub.</li><li><svg class='opt-logo dl' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4v11M7 10l5 5 5-5M5 20h14'/></svg><b>APK</b>: download it from the latest release and open it. Allow installing from that source if Android asks.</li>" },
+	g_and_p: { en: "<li><img class='opt-logo' src='img/zapstore.png' alt=''><b>Zapstore</b>: install Tansu from the Nostr app store. Updates arrive there.</li><li><img class='opt-logo' src='img/obtainium.png' alt=''><b>Obtainium</b>: add <code>github.com/oluengo/tansu</code> to get updates from GitHub.</li><li><svg class='opt-logo dl' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4v11M7 10l5 5 5-5M5 20h14'/></svg><b>APK</b>: download it below and open it. Allow installing from that source if Android asks.</li>" },
 	get_apk: { en: "Download APK" },
 	g_and_beta: { en: "Tansu Beta (pre-release) →" },
 	h_title: { en: "How it works" },
@@ -322,6 +364,38 @@ document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click"
 	copied.textContent = ok ? b.textContent.trim() + " " + (I.f_copied[lang] || I.f_copied.en) : b.dataset.copy;
 	clearTimeout(copiedT); copiedT = setTimeout(() => { copied.textContent = ""; }, ok ? 1800 : 8000);
 }));
+</script>
+<script>
+(() => {
+	const box = document.querySelector("[data-repo]"); if (!box) return;
+	const $ = id => document.getElementById(id);
+	const mb = n => (n / 1048576).toFixed(1) + " MB";
+	document.querySelectorAll(".rel-copy").forEach(b => b.addEventListener("click", () => {
+		const t = $(b.dataset.copy).textContent.trim();
+		navigator.clipboard.writeText(t).then(() => { const o = b.textContent; b.textContent = "Copied"; setTimeout(() => b.textContent = o, 1500); }).catch(() => {});
+	}));
+	fetch("https://api.github.com/repos/" + box.dataset.repo + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+		.then(r => r.ok ? r.json() : Promise.reject(r.status))
+		.then(rel => {
+			const pick = re => (rel.assets || []).find(a => re.test(a.name));
+			if ($("relTag")) { $("relTag").textContent = rel.tag_name; $("relTag").href = rel.html_url; }
+			if ($("relDate") && rel.published_at) $("relDate").textContent = "· " + new Date(rel.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+			const apk = pick(/\.apk$/i);
+			if (apk && $("relApk")) {
+				$("relApk").href = apk.browser_download_url;
+				$("relApkLabel").textContent = "Download APK (" + mb(apk.size) + ")";
+				if (apk.digest && $("relSha")) $("relSha").textContent = apk.digest.replace(/^sha256:/, "");
+			}
+			document.querySelectorAll("a[data-asset]").forEach(a => {
+				const f = pick(new RegExp(a.dataset.asset, "i")); if (!f) return;
+				a.href = f.browser_download_url;
+				const s = a.querySelector(".size"); if (s) s.textContent = mb(f.size);
+				const h = a.dataset.sha && $(a.dataset.sha); if (h && f.digest) h.textContent = f.digest.replace(/^sha256:/, "");
+			});
+			document.querySelectorAll("[data-rel-ver]").forEach(e => e.textContent = rel.tag_name);
+		})
+		.catch(() => {});
+})();
 </script>
 </body>
 </html>
