@@ -25,6 +25,10 @@
 - **NIP-51 lists:** view (including the private part) and edit. Anything new always goes to the private, encrypted part.
 - **Where each item lives:** its state on every relay (up to date, older, missing), copy it to the relays missing it or to one you choose, and delete it from a single relay.
 - **Relays:** info sheets (NIP-11), a full list with filters and reliability with 1–5 stars (NIP-66 monitors, your own history, people you follow, speed). A relay that lost your data is flagged.
+- **Protected Kiroku backups:** recognised and opened with your Kiroku password, only in memory (read-only).
+- **Items at risk:** what is only on one relay, only on low-rated relays, or lost by a relay, with "choose and copy".
+- **Search everywhere:** by name in every account and folder and, if you want, inside the decrypted content (never indexed).
+- **Compare versions** between relays (Visual and Code) before overwriting an older copy.
 - Light, dark or automatic theme, accent colour and editable relays.
 
 ## Install

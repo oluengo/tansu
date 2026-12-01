@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0]
 
 - Search everywhere: from the search results, "Search all accounts and inside the content…" looks by name in every account and folder and, if you tick "Also inside the content", inside each item, decrypted with that account's signer. Results are grouped by account and open the item (switching account if needed). Decrypted text lives only in memory and is forgotten when you leave the screen; no index is ever saved. Password-protected Kiroku copies are searched inside only after opening one with the password. (TAN-004)
 - Items at risk: a warning on the home screen opens the list of items that are only on one relay, only on relays rated 1–2★, or that a relay has lost (and still lacks), each with its reason. "Choose and copy…" enters selection (nothing preselected) and copies the chosen ones where they are missing, as in group operations. (TAN-003)

@@ -11,6 +11,8 @@ on:
     branches: [main, beta]
     paths: ["site/**", "web/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
+  # Called from "Publicar" (publish.yml) after the APK release.
+  workflow_call:
 
 permissions:
   contents: read
