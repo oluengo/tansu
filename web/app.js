@@ -44,6 +44,24 @@ const LIST_KINDS = {
   10007: "search_relays", 10009: "groups", 10015: "interests", 10030: "emojis", 10050: "dm_relays", 10063: "blossom",
   30000: "follow_set", 30002: "relay_set", 30003: "bookmark_set", 30004: "curation", 30005: "video_set", 30015: "interest_set", 30030: "emoji_set",
 };
+// Actividad (TAN-006): todo lo firmado por la cuenta, en 5 grupos y sus carpetas (kinds de cada una)
+const AGROUPS = [
+  ["pub", [["notes", [1]], ["articles", [30023, 30024]], ["media", [1063, 20, 21, 22]]]],
+  ["inter", [["reposts", [6, 16]], ["reactions", [7]], ["zaps", [9734]]]],
+  ["priv", [["dms", [4, 1059]]]],
+  ["acct", [["account", [0, 3, 10002, 10050]]]],
+  ["sys", [["deletions", [5]], ["other", null]]],
+];
+const AFOLDERS = Object.fromEntries(AGROUPS.flatMap(([, fs]) => fs));
+const AKNOWN = new Set(AGROUPS.flatMap(([, fs]) => fs.flatMap(([, k]) => k || [])));
+const AICON = { notes: "✎", articles: "❡", media: "▤", reposts: "⟲", reactions: "♥", zaps: "⚡", dms: "✉", account: "◉", deletions: "⌫", other: "?" };
+/** Reemplazables (0, 3, 10000–19999) y direccionables (30000–39999): se identifican por dirección, no por id. */
+const isRepl = k => k === 0 || k === 3 || (k >= 10000 && k < 20000) || (k >= 30000 && k < 40000);
+const folderOf = e => { for (const [k, ks] of Object.entries(AFOLDERS)) if (ks && ks.includes(e.kind)) return k; return "other"; };
+/** Etiquetas de una petición de borrado NIP-09: e de cada evento, a solo de los direccionables/reemplazables, y k. */
+/** Datos de apps o listas sin cifrar: Tansu nunca los reenvía (la actividad pública sí se reenvía tal cual, ya firmada). */
+const noResend = ev => ev.some(e => (e.kind === APP_DATA || LIST_KINDS[e.kind]) && encoding(e.content) === "plain");
+const delTags = events => [...events.flatMap(x => isRepl(x.kind) ? [["e", x.id], ["a", address(x)]] : [["e", x.id]]), ...[...new Set(events.map(x => x.kind))].map(k => ["k", String(k)])];
 const META = new Set(["d", "title", "name", "description", "image", "summary", "alt"]);
 const ACCENTS = {
   indigo: ["#3D4FA8", "#E9ECF8", "#9AA8F0", "#1F2440"], violet: ["#6D28D9", "#EDE6FB", "#A78BFA", "#2A2142"],
@@ -215,7 +233,8 @@ async function load(pk) {
 function copiesOf(sn, events) {
   return sn.relays.map(relay => {
     if (!sn.reached?.has(relay)) return { relay, state: "unknown" };
-    const idx = sn.index?.[relay] || {}, found = events.map(e => [idx[address(e)], e]);
+    const idx = sn.index?.[relay] || {}, ids = sn.act?.at?.[relay];
+    const found = events.map(e => [isRepl(e.kind) ? idx[address(e)] : ids?.has(e.id) ? { id: e.id, at: e.created_at } : undefined, e]);
     if (found.every(([h, e]) => h?.id === e.id)) return { relay, state: "current" };
     if (found.every(([h]) => !h)) return { relay, state: "missing" };
     if (found.every(([h]) => h)) return { relay, state: "older", at: Math.min(...found.map(([h]) => h.at)) };
@@ -329,7 +348,7 @@ function labelOf(ev) { const m = ev[ev.length - 1], e = snap()?.entries.find(x =
 // Pensado para mucho contenido: solo lo que no está al día (o todo), por carpetas plegadas, buscador y resumen fijo.
 function pickItems(sn, r) {
   const i = st.info[r], lim = i?.maxContent ?? i?.maxMessage;
-  const block = ev => ev.some(e => encoding(e.content) === "plain") ? T("pk_w_plain") : lim != null && ev.some(e => e.content.length > lim) ? T("pk_w_big", size(lim)) : null;
+  const block = ev => noResend(ev) ? T("pk_w_plain") : lim != null && ev.some(e => e.content.length > lim) ? T("pk_w_big", size(lim)) : null;
   const mk = (key, label, group, ev, parts) => { const state = copiesOf({ ...sn, relays: [r] }, ev)[0].state;
     return { key, label, group, ev, parts, bytes: ev.reduce((a, e) => a + e.content.length, 0), state, needs: state !== "current", blocked: block(ev) }; };
   return [...sn.entries.map(e => mk("e:" + e.d, e.d, appName(e.app), e.events, e.parts.length)),
@@ -416,6 +435,14 @@ async function searchAll(q, content) {
       const at = text.toLowerCase().indexOf(needle);
       if (at >= 0) { const f = Math.max(0, at - 30), t = Math.min(text.length, at + needle.length + 50); sa.hits.push({ pk: a.pubkey, key, label, app, snippet: (f ? "…" : "") + text.slice(f, t).replace(/\n/g, " ") + (t < text.length ? "…" : "") }); }
     }
+    // Actividad (TAN-006): notas, artículos y archivos, que ya son públicos (de la cuenta abierta, o de otra si ya se leyó)
+    if (a.pubkey === st.active && !sn.act) await loadActivity(a.pubkey);
+    for (const e of st.snaps[a.pubkey]?.act?.events.values() || []) {
+      if (sa.cancel) return;
+      if (![1, 30023, 30024, 1063, 20, 21, 22].includes(e.kind)) continue;
+      const text = evTitle(e) + " · " + e.content, at = text.toLowerCase().indexOf(needle);
+      if (at >= 0) { const f = Math.max(0, at - 30), t = Math.min(text.length, at + needle.length + 50); sa.hits.push({ pk: a.pubkey, key: "v:" + e.id, label: evTitle(e).slice(0, 80), act: true, snippet: (f ? "…" : "") + text.slice(f, t).replace(/\n/g, " ") + (t < text.length ? "…" : "") }); }
+    }
     if (st.sa === sa) render();
   }
   sa.running = false; sa.cur = null; sa.done = sa.total; if (st.sa === sa) render();
@@ -433,7 +460,7 @@ function searchView(sn, r) {
   for (const a of st.accounts) {
     const hs = sa.hits.filter(x => x.pk === a.pubkey); if (!hs.length && !sa.notes[a.pubkey]) continue;
     h += `<div class="sahead">${avatar(a)}<b>${esc(nameOf(a))}</b>${sa.notes[a.pubkey] ? `<span class="small muted">${T(sa.notes[a.pubkey])}</span>` : ""}</div>`;
-    h += hs.map(x => `<button class="row" data-a="saopen" data-x='${J({ pk: x.pk, key: x.key })}'><span class="t"><div class="n">${esc(x.label)}</div><div class="m">${esc([x.app ? appName(x.app) : null, x.snippet == null ? T("sa_in_name") : null].filter(Boolean).join(" · "))}</div>${x.snippet ? `<div class="small">${esc(x.snippet)}</div>` : ""}</span></button>`).join("");
+    h += hs.map(x => `<button class="row" data-a="saopen" data-x='${J({ pk: x.pk, key: x.key })}'><span class="t"><div class="n">${esc(x.label)}</div><div class="m">${esc([x.act ? T("tab_activity") : x.app ? appName(x.app) : null, x.snippet == null ? T("sa_in_name") : null].filter(Boolean).join(" · "))}</div>${x.snippet ? `<div class="small">${esc(x.snippet)}</div>` : ""}</span></button>`).join("");
   }
   if (sa.content) h += `<p class="small muted" style="padding:10px">${T("sa_kiroku")}</p>`;
   return h;
@@ -442,6 +469,7 @@ function searchView(sn, r) {
 // ---------- Datos en riesgo (TAN-003) ----------
 /** Solo en un relay, solo en relays de 1–2★, o que algún relay perdió (y sigue sin tener). Solo relays que respondieron. */
 function riskOf(sn) {
+  if (sn._risk && sn._riskAct === sn.act && sn._riskDone === !!sn.act?.done) return sn._risk;
   const pk = sn.pubkey, lost = Stats.get().lost || {}, out = [];
   const items = [...sn.entries.map(e => ["e:" + e.d, e.events]), ...sn.lists.map(l => ["l:" + address(l), [l]])];
   for (const [key, ev] of items) {
@@ -456,6 +484,17 @@ function riskOf(sn) {
     if (lostBy.length) why.push(T("risk_lost", lostBy.map(host).join(", ")));
     if (why.length) out.push({ key, why });
   }
+  // Actividad (TAN-006): lo que solo está en un relay, solo en relays de 1–2★ o ya en ninguno (solo en caché)
+  if (sn.act?.done) for (const e of sn.act.events.values()) {
+    const key = "v:" + e.id;
+    if (sn.act.cacheOnly.has(e.id)) { out.push({ key, why: [T("risk_cache")] }); continue; }
+    const holders = holdersOf(sn, e); if (!holders.length) continue;
+    const why = [];
+    if (holders.length === 1) why.push(T("risk_only_one", host(holders[0])));
+    if (holders.every(r => (ratingOf(signalsOf(r))?.stars ?? 3) <= 2)) why.push(T("risk_low"));
+    if (why.length) out.push({ key, why });
+  }
+  sn._risk = out; sn._riskAct = sn.act; sn._riskDone = !!sn.act?.done;
   return out;
 }
 function risk(sn) {
@@ -464,10 +503,396 @@ function risk(sn) {
   if (!selOn() && items.length) h += `<div class="stack" style="padding:0 6px"><button class="btn block" data-a="selstart">${T("risk_choose")}</button></div>`;
   if (!items.length) return h + `<p class="muted" style="padding:10px">${T("risk_none")}</p>`;
   for (const x of items) {
-    const e = x.key.startsWith("e:") ? sn.entries.find(y => "e:" + y.d === x.key) : null, l = e ? null : sn.lists.find(y => "l:" + address(y) === x.key);
-    h += (e ? entryRow(e, true) : l ? listRow(l) : "") + `<div class="small riskwhy">⚠ ${esc(x.why.join(" · "))}</div>`;
+    const v = x.key.startsWith("v:") ? actEv(x.key.slice(2)) : null;
+    const e = x.key.startsWith("e:") ? sn.entries.find(y => "e:" + y.d === x.key) : null, l = e || v ? null : sn.lists.find(y => "l:" + address(y) === x.key);
+    h += (v ? evRow(sn, v) : e ? entryRow(e, true) : l ? listRow(l) : "") + `<div class="small riskwhy">⚠ ${esc(x.why.join(" · "))}</div>`;
   }
   return h;
+}
+
+// ---------- Actividad (TAN-006) ----------
+// Todo lo firmado por la cuenta, por carpetas. Se carga al entrar en Actividad, Relés o Herramientas (no al abrir Tansu).
+// Por relay: qué ids tiene (puntos y %). Copia local (IndexedDB) de lo firmado, tal cual, para saber qué ya no está en ningún relay.
+const PAGE = 500, MAX_PAGES = 20, LINK = /https?:\/\/|www\.|t\.me\/|\.onion\b/i;
+const normText = t => String(t || "").toLowerCase().replace(/https?:\/\/\S+/g, "url").replace(/\s+/g, " ").trim();
+/** Lee un filtro de un relay página a página (cada relay con su «until»), hasta que no llegue nada nuevo. */
+async function pageRelay(url, filter) {
+  const got = new Map(); let until = null, reached = false;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const [r] = await N.queryEach([url], [{ ...filter, limit: PAGE, ...(until != null ? { until } : {}) }], 9000);
+    if (!r?.reached) break;
+    reached = true;
+    const fresh = r.events.filter(e => !got.has(e.id));
+    fresh.forEach(e => got.set(e.id, e));
+    if (!fresh.length) break;
+    const oldest = Math.min(...r.events.map(e => e.created_at));
+    until = until === oldest ? oldest - 1 : oldest;
+  }
+  return { url, reached, events: [...got.values()] };
+}
+async function pageEach(relays, filter) { return Promise.all(relays.map(u => pageRelay(u, filter))); }
+const isActKind = k => k !== APP_DATA && (!LIST_KINDS[k] || k === 10050);
+async function loadActivity(pk, force) {
+  const sn = st.snaps[pk]; if (!sn) return;
+  if (sn.act && !force && (sn.act.loading || sn.act.done)) return;
+  const act = sn.act = { loading: true, done: false, events: new Map(), at: {}, reached: new Set(), cacheOnly: new Set(), folders: {}, counts: sn.act?.counts || {}, rep: sn.act?.rep || null };
+  if (st.active === pk) render();
+  const relays = sn.relays, add = (url, e) => { act.events.set(e.id, e); (act.at[url] ||= new Set()).add(e.id); };
+  try {
+    const [mine, wraps, receipts] = await Promise.all([pageEach(relays, { authors: [pk] }), pageEach(relays, { kinds: [1059], "#p": [pk] }), pageEach(relays, { kinds: [9735], "#P": [pk] })]);
+    const ok = new Map(), good = e => { if (!ok.has(e.id)) ok.set(e.id, N.verify(e)); return ok.get(e.id); };
+    for (const r of mine) { if (r.reached) act.reached.add(r.url); for (const e of r.events) if (e.pubkey === pk && isActKind(e.kind) && good(e)) add(r.url, e); }
+    // NIP-17: los sobres (1059) van firmados con una clave de un solo uso; se cuentan los dirigidos a esta cuenta
+    for (const r of wraps) for (const e of r.events) if (e.tags.some(t => t[0] === "p" && t[1] === pk) && good(e)) add(r.url, e);
+    // Zaps enviados: la petición (9734) firmada por la cuenta va dentro del recibo (9735, etiqueta P)
+    for (const r of receipts) for (const rc of r.events) {
+      if (!good(rc)) continue;
+      let z; try { z = JSON.parse(tag(rc, "description") || ""); } catch { continue; }
+      if (z?.kind === 9734 && z.pubkey === pk && good(z)) add(r.url, z);
+    }
+    // Reemplazables (perfil, seguidos, relays…): solo la versión más nueva, y por dirección en el índice de cada relay
+    act.addr = {};
+    for (const [url, ids] of Object.entries(act.at)) {
+      const m = act.addr[url] = {};
+      for (const id of ids) { const e = act.events.get(id); if (!isRepl(e.kind)) continue; const a = address(e), o = m[a]; if (!o || e.created_at > o.at || (e.created_at === o.at && e.id < o.id)) m[a] = { id: e.id, at: e.created_at }; }
+    }
+    mergeAddr(sn);
+    const newest = new Map(); for (const e of act.events.values()) if (isRepl(e.kind)) { const a = address(e), o = newest.get(a); if (!o || e.created_at > o.created_at) newest.set(a, e); }
+    for (const e of [...act.events.values()]) if (isRepl(e.kind) && newest.get(address(e)) !== e) act.events.delete(e.id);
+    // Lo que tenemos guardado y ya no devuelve ningún relay: se pregunta por id (puede que solo no entrase en las páginas)
+    const store = [...act.events.values()].filter(e => !isRepl(e.kind));
+    try { await DB.evPut(pk, store); } catch {}
+    let cached = []; try { cached = (await DB.evAll(pk)).filter(e => !isRepl(e.kind) && !act.events.has(e.id)); } catch {}
+    if (cached.length) {
+      for (let i = 0; i < cached.length; i += 200) {
+        const res = await N.queryEach(relays, [{ ids: cached.slice(i, i + 200).map(e => e.id) }], 8000);
+        for (const r of res) for (const e of r.events) if (good(e)) add(r.url, e);
+      }
+      const deleted = new Set([...act.events.values()].filter(e => e.kind === DELETION).flatMap(e => e.tags.filter(t => t[0] === "e").map(t => t[1])));
+      const gone = cached.filter(e => !act.events.has(e.id));
+      try { await DB.evDel(gone.filter(e => deleted.has(e.id)).map(e => e.id)); } catch {}
+      for (const e of gone) if (!deleted.has(e.id) && N.verify(e)) { act.events.set(e.id, e); act.cacheOnly.add(e.id); }
+    }
+    act.folders = {};
+    for (const e of [...act.events.values()].sort((a, b) => b.created_at - a.created_at)) (act.folders[folderOf(e)] ||= []).push(e);
+    act.done = true;
+  } catch { act.failed = true; }
+  act.loading = false;
+  if (st.active === pk) render();
+}
+/** Las direcciones de la actividad (perfil, seguidos, relays…) van al índice por relay de la instantánea. */
+function mergeAddr(sn) { for (const [url, m] of Object.entries(sn.act?.addr || {})) { const t = sn.index[url] ||= {}; for (const [a, v] of Object.entries(m)) if (!t[a] || v.at > t[a].at) t[a] = v; } }
+/** Tras copiar o borrar en un relay, se apunta ahí mismo (sin volver a leer toda la actividad). */
+function markAt(relay, events, has) {
+  const sn = snap(), act = sn?.act; if (!act) return;
+  for (const e of events) {
+    if (!act.events.has(e.id)) continue;
+    const s = act.at[relay] ||= new Set(); has ? s.add(e.id) : s.delete(e.id);
+    if (has) act.cacheOnly.delete(e.id);
+    if (isRepl(e.kind)) { const m = act.addr[relay] ||= {}; if (has) m[address(e)] = { id: e.id, at: e.created_at }; else delete m[address(e)]; const t = sn.index[relay] ||= {}; if (has) t[address(e)] = { id: e.id, at: e.created_at }; else if (t[address(e)]?.id === e.id) delete t[address(e)]; }
+  }
+  sn._risk = null;
+}
+const actOf = () => snap()?.act;
+const actEv = id => actOf()?.events.get(id);
+/** Relays de la cuenta que tienen el evento (de los que respondieron). */
+const holdersOf = (sn, e) => sn.relays.filter(r => sn.reached.has(r) && copiesOf({ ...sn, relays: [r] }, [e])[0].state !== "missing");
+const isReply = e => e.kind === 1 && e.tags.some(t => t[0] === "e");
+/** Seguidos (kind 3 de la cuenta) y silenciados (10000: público y, si ya se descifró, privado). */
+function followsSet() { const c = (actOf()?.folders.account || []).find(e => e.kind === 3); return new Set((c?.tags || []).filter(t => t[0] === "p").map(t => t[1])); }
+function mutedSet() {
+  const sn = snap(), l = sn?.lists.find(e => e.kind === 10000); if (!l) return new Set();
+  return new Set([...l.tags, ...(st.listPriv[address(l)] || [])].filter(t => t[0] === "p").map(t => t[1]));
+}
+
+// ---------- Respuestas y pistas de spam (dentro de la ficha de cada nota; nunca se marca nada solo) ----------
+async function loadReplies(pk, evs) {
+  const sn = st.snaps[pk], act = sn?.act; if (!act) return;
+  const R = act.rep ||= { by: {}, loaded: new Set(), profiles: {}, old: {}, same: {}, text: {} };
+  const todo = evs.filter(e => !R.loaded.has(e.id) && (e.kind === 1 || e.kind === 30023)); if (!todo.length) return;
+  todo.forEach(e => R.loaded.add(e.id));
+  const notes = todo.filter(e => e.kind === 1), arts = todo.filter(e => e.kind !== 1), got = [];
+  try {
+    for (let i = 0; i < notes.length; i += 100) got.push(...await N.query(sn.relays, [{ kinds: [1], "#e": notes.slice(i, i + 100).map(e => e.id), limit: 3000 }], 8000));
+    for (let i = 0; i < arts.length; i += 100) { const as = arts.slice(i, i + 100).map(address); got.push(...await N.query(sn.relays, [{ kinds: [1, 1111], "#a": as, limit: 3000 }, { kinds: [1111], "#A": as, limit: 3000 }], 8000)); }
+  } catch {}
+  const ids = new Set(todo.map(e => e.id)), addrs = new Map(arts.map(e => [address(e), e.id]));
+  for (const r of got) {
+    const to = new Set();
+    for (const t of r.tags) { if (t[0] === "e" && ids.has(t[1])) to.add(t[1]); if ((t[0] === "a" || t[0] === "A") && addrs.has(t[1])) to.add(addrs.get(t[1])); }
+    if (!to.size || !N.verify(r)) continue;
+    for (const id of to) { const l = R.by[id] ||= []; if (!l.some(x => x.id === r.id)) l.push(r); }
+  }
+  R.text = {}; for (const l of Object.values(R.by)) for (const r of l) { const k = normText(r.content); if (k.length >= 8) R.text[k] = (R.text[k] || 0) + 1; }
+  if (st.active === pk) render();
+  await loadReplyAuthors(pk);
+}
+/** Perfil (kind 0), si la cuenta tiene algo de hace más de 30 días y cuánto repite el mismo texto en sus últimas notas. */
+async function loadReplyAuthors(pk) {
+  const sn = st.snaps[pk], R = sn?.act?.rep; if (!R) return;
+  const fol = followsSet(), who = [...new Set(Object.values(R.by).flat().map(r => r.pubkey))].filter(x => x !== pk && !(x in R.profiles));
+  if (!who.length) return;
+  const rel = [...new Set([...sn.relays, ...INDEXERS])];
+  try {
+    for (let i = 0; i < who.length; i += 100) {
+      const b = who.slice(i, i + 100), evs = await N.query(rel, [{ kinds: [0], authors: b }], 7000);
+      for (const x of b) { const e = evs.filter(y => y.pubkey === x).sort((p, q) => q.created_at - p.created_at)[0]; let o = null; try { o = e ? JSON.parse(e.content || "{}") : null; } catch {}
+        R.profiles[x] = o ? { name: (o.display_name || o.name || "").trim() || null, picture: o.picture || null, about: o.about || "", web: o.website || "" } : null; }
+    }
+    const cut = now() - 30 * 86400, susp = who.filter(x => !fol.has(x));
+    for (let i = 0; i < susp.length; i += 20) {
+      const b = susp.slice(i, i + 20);
+      const [recent, old] = await Promise.all([N.query(sn.relays, [{ kinds: [1], authors: b, limit: 500 }], 7000), N.query(rel, [{ authors: b, until: cut, limit: 60 }], 7000)]);
+      for (const x of b) {
+        R.old[x] = old.some(e => e.pubkey === x);
+        const c = {}; for (const e of recent) if (e.pubkey === x) { const k = normText(e.content); if (k.length >= 8) c[k] = (c[k] || 0) + 1; }
+        R.same[x] = Math.max(0, ...Object.values(c));
+      }
+    }
+  } catch {}
+  if (st.active === pk) render();
+}
+/** Pistas de una respuesta: sin perfil, cuenta nueva, el mismo texto muchas veces, enlaces. */
+function hintsOf(r) {
+  const R = actOf()?.rep, h = []; if (!R) return h;
+  if (R.profiles[r.pubkey] === null) h.push(["noprof"]);
+  if (R.old[r.pubkey] === false) h.push(["new"]);
+  const same = Math.max(R.text[normText(r.content)] || 0, R.same[r.pubkey] || 0);
+  if (same >= 3) h.push(["same", same]);
+  if (LINK.test(r.content) || LINK.test(R.profiles[r.pubkey]?.about || "")) h.push(["link"]);
+  return h;
+}
+/** «Posible spam»: de alguien a quien no sigues y con dos pistas o más (o el mismo texto repetido). Solo una sugerencia. */
+const maybeSpam = (r, fol = followsSet(), me = acc()?.pubkey) => r.pubkey !== me && !fol.has(r.pubkey) && (h => h.length >= 2 || h.some(x => x[0] === "same"))(hintsOf(r));
+const repliesOf = id => actOf()?.rep?.by[id] || null;
+async function loadCounts(e) {
+  const act = actOf(); if (!act || act.counts[e.id]) return;
+  act.counts[e.id] = { loading: true };
+  const f = e.kind === 1 ? { "#e": [e.id] } : { "#a": [address(e)] };
+  try {
+    const got = (await N.query(snap().relays, [{ kinds: [7, 6, 16, 9735], ...f, limit: 3000 }], 8000)).filter(x => x.pubkey !== e.pubkey || x.kind === 9735);
+    let sats = 0; for (const z of got.filter(x => x.kind === 9735)) { try { sats += Math.floor(+(JSON.parse(tag(z, "description") || "{}").tags || []).find(t => t[0] === "amount")?.[1] / 1000 || 0); } catch {} }
+    act.counts[e.id] = { likes: got.filter(x => x.kind === 7).length, reposts: got.filter(x => x.kind === 6 || x.kind === 16).length, zaps: got.filter(x => x.kind === 9735).length, sats };
+  } catch { act.counts[e.id] = {}; }
+  render();
+}
+
+// ---------- Vistas de Actividad ----------
+const firstLine = t => String(t || "").split("\n").map(x => x.trim()).find(Boolean) || "";
+const pTo = e => tag(e, "p");
+function evTitle(e) {
+  const k = e.kind, c = e.content || "";
+  if (k === 1) return firstLine(c) || T("act_t_empty");
+  if (k === 30023 || k === 30024) return tag(e, "title") || tag(e, "d") || T("act_t_article");
+  if (k === 1063) return tag(e, "alt") || tag(e, "summary") || firstLine(c) || T("act_t_file");
+  if (k === 20 || k === 21 || k === 22) return tag(e, "title") || firstLine(c) || T("act_t_media");
+  if (k === 6) return T("act_t_repost");
+  if (k === 16) return T("act_t_repost_k", tag(e, "k") || "?");
+  if (k === 7) return T("act_t_reaction", !c || c === "+" ? "♥" : c.slice(0, 20));
+  if (k === 9734) { const m = +(e.tags.find(t => t[0] === "amount")?.[1] || 0); return T("act_t_zap", m ? Math.floor(m / 1000).toLocaleString(lang) : "?"); }
+  if (k === 4 || k === 1059) return T("act_t_dm");
+  if (k === 0) { let o = {}; try { o = JSON.parse(c); } catch {} return T("act_t_profile", o.display_name || o.name || "—"); }
+  if (k === 3) return T("act_t_follows", e.tags.filter(t => t[0] === "p").length);
+  if (k === 10002) return T("act_t_relays", e.tags.filter(t => t[0] === "r").length);
+  if (k === 10050) return T("act_t_dmrelays", e.tags.filter(t => t[0] === "relay").length);
+  if (k === 5) return T("act_t_deletion", e.tags.filter(t => t[0] === "e" || t[0] === "a").length);
+  return T("act_t_kind", k);
+}
+function evMeta(e) {
+  const p = [fullDate(e.created_at)], to = pTo(e);
+  if (e.kind === 1 && isReply(e)) p.push(to ? T("act_m_reply_to", shortNpub(to)) : T("act_m_reply"));
+  if ((e.kind === 7 || e.kind === 6 || e.kind === 16 || e.kind === 9734) && to) p.push(T("act_m_to", shortNpub(to)));
+  if (e.kind === 4 && to) p.push(T("act_m_to", shortNpub(to)));
+  if (e.kind === 1059) p.push(T("act_m_wrap"));
+  if (e.kind === 30024) p.push(T("act_m_draft"));
+  const R = repliesOf(e.id); if (R?.length) p.push("↳ " + TP("act_replies", R.length));
+  return p.join(" · ");
+}
+function dotsOf(sn, e) {
+  return `<span class="dots">${sn.relays.map(r => { const s = !sn.reached.has(r) ? "u" : copiesOf({ ...sn, relays: [r] }, [e])[0].state === "missing" ? "x" : ""; return `<i class="${s}" title="${esc(host(r))}"></i>`; }).join("")}</span>`;
+}
+function evBadge(sn, e) {
+  const act = sn.act;
+  if (act?.cacheOnly.has(e.id)) return `<span class="badge d">${T("act_b_cache")}</span>`;
+  const fol = followsSet(), sp = (repliesOf(e.id) || []).filter(r => maybeSpam(r, fol)).length;
+  if (sp) return `<span class="badge lock">${T("act_b_spam", sp)}</span>`;
+  const h = holdersOf(sn, e).length, tot = sn.relays.filter(r => sn.reached.has(r)).length;
+  if (h === 1 && tot > 1) return `<span class="badge lock">${T("act_b_one")}</span>`;
+  return `<span class="small muted">${h}/${tot}</span>`;
+}
+const evRow = (sn, e) => { const k = "v:" + e.id;
+  return `<button ${selAttrs(k, { v: "ev", id: e.id })}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="n">${esc(evTitle(e).slice(0, 140))}</div><div class="m">${esc(evMeta(e))}</div>${dotsOf(sn, e)}</span>${evBadge(sn, e)}</button>`; };
+function actLoading(sn) {
+  const a = sn.act;
+  if (!a || a.loading) return `<div class="center"><div class="spin" style="margin:24px auto 10px"></div><p class="small muted">${T("act_loading")}</p></div>`;
+  if (a.failed && !a.done) return `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="actreload">${T("retry")}</button></div>`;
+  return null;
+}
+function activity(sn) {
+  const w = actLoading(sn); if (w) return w;
+  const f = sn.act.folders;
+  let h = `<p class="small muted" style="padding:4px 10px">${T("act_intro")}</p>`;
+  for (const [g, fs] of AGROUPS) {
+    h += `<div class="sec">${T("act_g_" + g)}</div>`;
+    for (const [k] of fs) {
+      const l = f[k] || [], sub = k === "articles" ? T("act_s_articles", l.filter(e => e.kind === 30023).length, l.filter(e => e.kind === 30024).length) : k === "other" ? [...new Set(l.map(e => e.kind))].sort((a, b) => a - b).slice(0, 8).join(", ") : T("act_s_" + k);
+      h += `<button class="row" data-a="go" data-x='${J({ v: "act", k })}'><span class="ico ${g === "pub" || g === "inter" ? "g" : g === "priv" ? "" : "n"}">${AICON[k]}</span><span class="t"><div class="n">${T("act_f_" + k)}</div>${sub ? `<div class="m">${esc(sub)}</div>` : ""}</span><span class="cnt">${l.length.toLocaleString(lang)}</span></button>`;
+    }
+  }
+  if (sn.act.cacheOnly.size) h += `<p class="small muted" style="padding:8px 10px">${TP("act_cache_note", sn.act.cacheOnly.size)}</p>`;
+  return h + `<p class="small muted" style="padding:14px 10px">${T("act_cache_where")} · <button class="btn t small" data-a="actreload">↻ ${T("retry")}</button></p>`;
+}
+const ACT_FILTERS = k => k === "notes" ? ["all", "posts", "replies", "withreplies"] : ["all"];
+function actList(sn, r) {
+  const act = sn.act, all = act?.folders[r.k] || [], f = r.f || "all", q = (r.q || "").trim().toLowerCase();
+  const risky = new Set(riskOf(sn).map(x => x.key));
+  return all.filter(e => (f === "all" || (f === "posts" && !isReply(e)) || (f === "replies" && isReply(e)) || (f === "withreplies" && (repliesOf(e.id) || []).length)
+    || (f === "risk" && risky.has("v:" + e.id)) || (/^\d{4}$/.test(f) && new Date(e.created_at * 1000).getFullYear() === +f))
+    && (!q || (e.kind !== 4 && e.kind !== 1059 && (evTitle(e) + " " + e.content).toLowerCase().includes(q))));
+}
+function actFolder(sn, r) {
+  const w = actLoading(sn); if (w) return w;
+  const all = sn.act.folders[r.k] || [], f = r.f || "all", years = [...new Set(all.map(e => new Date(e.created_at * 1000).getFullYear()))].sort((a, b) => b - a);
+  if ((r.k === "notes" || r.k === "articles") && all.length) setTimeout(() => loadReplies(acc().pubkey, all), 0);
+  const chips = [...ACT_FILTERS(r.k), ...years.map(String), "risk"];
+  let h = r.searching ? `<label class="search">🔍<input id="aq" data-in="aq" placeholder="${T(r.k === "dms" ? "act_q_dms" : "act_q")}" value="${esc(r.q || "")}" autocomplete="off" ${r.k === "dms" ? "disabled" : ""}></label>` : "";
+  h += `<div class="chips filters scroll">${chips.map(c => `<button class="${c === f ? "on" : ""}" data-a="actf" data-x="${c}">${/^\d{4}$/.test(c) ? c : c === "risk" ? "⚠ " + T("act_c_risk") : T("act_c_" + c)}</button>`).join("")}</div>`;
+  if (r.k === "dms") h += `<p class="small muted" style="padding:4px 10px">${T("act_dms_note")}</p>`;
+  if (r.k === "other") h += `<p class="small muted" style="padding:4px 10px">${T("act_other_note")}</p>`;
+  const l = actList(sn, r), LIM = r.lim || 200;
+  if (!l.length) return h + `<p class="muted" style="padding:10px">${T(all.length ? "act_none_filter" : "act_none")}</p>`;
+  if (r.k === "other") { for (const k of [...new Set(l.map(e => e.kind))].sort((a, b) => a - b)) { const ks = l.filter(e => e.kind === k); h += `<div class="sec">kind ${k} · ${ks.length}</div>` + ks.slice(0, LIM).map(e => evRow(sn, e)).join(""); } }
+  else h += l.slice(0, LIM).map(e => evRow(sn, e)).join("");
+  if (l.length > LIM) h += `<button class="btn t" style="margin:8px" data-a="actmore">${T("act_more", l.length - LIM)}</button>`;
+  return h;
+}
+const FTABS = (r, tabs) => `<div class="seg ftabs">${tabs.map(([k, l]) => `<button class="${(r.tab || "content") === k ? "on" : ""}" data-a="ftab" data-x="${k}">${esc(l)}</button>`).join("")}</div>`;
+function relTabLabel(sn, events) { const c = copiesOf(sn, events), cur = c.filter(x => x.state === "current").length, tot = c.filter(x => x.state !== "unknown").length; return `${T("f_relays")} · ${cur}/${tot}`; }
+function evVisual(e) {
+  const k = e.kind, list = (n, l) => l.length ? `<div class="jv">${jvChips(l.slice(0, 300))}${l.length > 300 ? ` <span class="small muted">+${l.length - 300}</span>` : ""}</div>` : `<p class="small muted">${T("none")}</p>`;
+  if (k === 4 || k === 1059) return `<p class="small muted">${T("act_dm_body")}</p>`;
+  if (k === 0) { try { return `<div class="jv">${jvNode(JSON.parse(e.content))}</div>`; } catch { return `<pre class="content">${esc(e.content)}</pre>`; } }
+  if (k === 3) return `<b>${T("act_t_follows", e.tags.filter(t => t[0] === "p").length)}</b>` + list("p", e.tags.filter(t => t[0] === "p").map(t => shortNpub(t[1])));
+  if (k === 10002 || k === 10050) return list("r", e.tags.filter(t => t[0] === "r" || t[0] === "relay").map(t => t[1] + (t[2] ? ` (${t[2]})` : "")));
+  if (k === 5) return `<p>${esc(evTitle(e))}</p>` + list("e", e.tags.filter(t => t[0] === "e" || t[0] === "a").map(t => t[1].length > 30 ? t[1].slice(0, 14) + "…" + t[1].slice(-8) : t[1]));
+  if (k === 9734) return `<p><b>${esc(evTitle(e))}</b></p>${pTo(e) ? `<p class="small">${T("act_m_to", shortNpub(pTo(e)))}</p>` : ""}${e.content ? `<p class="note">${esc(e.content)}</p>` : ""}`;
+  if (k === 7 || k === 6 || k === 16) return `<p class="note">${esc(evTitle(e))}</p>${tag(e, "e") ? `<p class="small muted mono">${esc(T("act_m_to_note", tag(e, "e").slice(0, 16) + "…"))}</p>` : ""}`;
+  if (k === 30023 || k === 30024) return `<h3 style="margin:0 0 6px">${esc(tag(e, "title") || "")}</h3>${tag(e, "summary") ? `<p class="small muted">${esc(tag(e, "summary"))}</p>` : ""}<div class="note">${esc(e.content)}</div>`;
+  return `<div class="note">${esc(e.content || evTitle(e))}</div>`;
+}
+function evItem(sn, r) {
+  const e = actEv(r.id);
+  if (!e) return actLoading(sn) || `<p class="muted">${T("item_gone")}</p>`;
+  const a = acc(), key = "v:" + e.id, hasRep = e.kind === 1 || e.kind === 30023, tab = r.tab || "content";
+  if (hasRep) setTimeout(() => { loadReplies(a.pubkey, [e]); loadCounts(e); }, 0);
+  const R = repliesOf(e.id);
+  let h = FTABS(r, [["content", T("f_content")], ["relays", relTabLabel(sn, [e])], ...(hasRep ? [["replies", `${T("f_replies")}${R ? " · " + R.length : ""}`]] : [])]);
+  if (tab === "relays") return h + relaysGroup(sn, [e], key);
+  if (tab === "replies" && hasRep) return h + repliesView(sn, r, e);
+  const view = LS.get(P + "view", "visual"), c = sn.act.counts[e.id];
+  h += `<div class="group"><div class="small muted">${esc(fullDate(e.created_at))} · ${esc(T("act_f_" + folderOf(e)))} · kind ${e.kind}${sn.act.cacheOnly.has(e.id) ? ` · <span class="danger">${T("act_b_cache")}</span>` : ""}</div>`;
+  if (c && !c.loading && hasRep) h += `<div class="small muted" style="margin-top:4px">♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} sats · ⟲ ${c.reposts || 0} <span class="muted">(${T("act_counts_note")})</span></div>`;
+  h += `<div class="seg mini" style="margin:8px 0">${["visual", "code"].map(m => `<button class="${(m === "visual") === (view !== "code") ? "on" : ""}" data-a="view" data-x="${m}">${T(m === "visual" ? "view_visual" : "view_code")}</button>`).join("")}</div>`;
+  h += view === "code" ? `<pre class="content mono">${esc(JSON.stringify(e, null, 2))}</pre>` : evVisual(e);
+  h += `</div>`;
+  if (sn.act.cacheOnly.has(e.id)) h += `<p class="small muted" style="padding:0 6px">${T("act_cache_body")}</p>`;
+  h += `<div class="acts">${canSign(a) ? `<button class="btn" data-a="evcopy" data-x="${e.id}">${T("act_copy_to")}</button>` : ""}<button class="btn" data-a="evexport" data-x="${e.id}">${T("export")}</button>${canSign(a) ? `<button class="btn d" data-a="evdel" data-x="${e.id}">${T("act_delete")}</button>` : ""}</div>`;
+  if (!canSign(a)) h += `<p class="small muted">${T("act_readonly")}</p>`;
+  return h;
+}
+function repliesView(sn, r, e) {
+  const R = repliesOf(e.id), a = acc(), signer = canSign(a);
+  if (!R) return `<div class="center"><div class="spin" style="margin:20px auto 8px"></div><p class="small muted">${T("rep_loading")}</p></div>`;
+  const fol = followsSet(), muted = mutedSet(), f = r.rf || "all", sel = r.rsel ||= new Set();
+  const spam = R.filter(x => maybeSpam(x, fol)), mine = R.filter(x => fol.has(x.pubkey));
+  const shown = (f === "spam" ? spam : f === "fol" ? mine : R).slice().sort((x, y) => y.created_at - x.created_at);
+  let h = `<div class="chips filters scroll">${[["all", T("rep_all", R.length)], ["spam", T("rep_spam", spam.length)], ["fol", T("rep_fol", mine.length)]].map(([k, l]) => `<button class="${k === f ? "on" : ""}" data-a="repf" data-x="${k}">${esc(l)}</button>`).join("")}</div>`;
+  h += `<p class="small muted" style="padding:2px 10px">${T("rep_intro")}</p>`;
+  if (!shown.length) h += `<p class="muted" style="padding:10px">${T(R.length ? "act_none_filter" : "rep_none")}</p>`;
+  const prof = actOf().rep.profiles;
+  for (const x of shown) {
+    const on = sel.has(x.pubkey), me = x.pubkey === a.pubkey, hints = hintsOf(x);
+    const badges = [fol.has(x.pubkey) ? `<span class="badge acc">${T("rep_b_fol")}</span>` : "", muted.has(x.pubkey) ? `<span class="badge">${T("rep_b_muted")}</span>` : "",
+      ...hints.map(([k, n]) => `<span class="badge lock">${esc(T("rep_h_" + k, n))}</span>`)].join(" ");
+    const who = prof[x.pubkey]?.name ? "@" + prof[x.pubkey].name : shortNpub(x.pubkey);
+    h += `<div class="row${on ? " sel" : ""}">${signer && !me ? `<button class="cbw" data-a="repsel" data-x="${x.pubkey}" aria-label="${esc(who)}">${cbx(on ? "on" : "")}</button>` : `<span class="cbw"></span>`}<span class="t"><div class="n ml">${esc(x.content.slice(0, 280))}</div><div class="m">${esc(who)} · ${esc(ago(x.created_at))}</div>${badges ? `<div class="hints">${badges}</div>` : ""}</span></div>`;
+  }
+  if (signer && sel.size) h += `<div class="stack" style="padding:0 6px"><button class="btn block p" data-a="spamask">${T("rep_is_spam", sel.size)}</button></div>`;
+  if (!signer) h += `<p class="small muted">${T("act_readonly")}</p>`;
+  return h;
+}
+
+// ---------- Relés (pestaña) ----------
+/** % de lo firmado por la cuenta (datos, listas y actividad cargada) que tiene cada relay. */
+function shareOf(sn, r) {
+  if (!sn.reached.has(r)) return null;
+  const items = [...sn.entries.map(e => e.events), ...sn.lists.map(l => [l]), ...(sn.act?.done ? [...sn.act.events.values()].filter(e => !sn.act.cacheOnly.has(e.id)).map(e => [e]) : [])];
+  if (!items.length) return null;
+  const one = { ...sn, relays: [r] };
+  return Math.round(items.filter(ev => copiesOf(one, ev)[0].state === "current").length * 100 / items.length);
+}
+function relaysTab(sn, r) {
+  const f = r.f || "all", all = [...new Set([...sn.relays, ...appRelays()])];
+  const shown = all.filter(u => { const i = st.info[u]; return f === "all" || (f === "paid" && paidOf(i)) || (f === "auth" && i?.auth === true) || (f === "nodel" && delOf(i) === false) || (f === "down" && sn.relays.includes(u) && !sn.reached.has(u)) || (f === "low" && (ratingOf(signalsOf(u))?.stars ?? 5) <= 2); });
+  let h = `<div class="sec">${T("rt_title")}</div><p class="small muted" style="padding:0 10px">${T(sn.act?.done ? "rt_note" : "rt_note_loading")}</p>`;
+  h += `<div class="chips filters scroll">${FILTERS.map(([k, l]) => `<button class="${k === f ? "on" : ""}" data-a="rfilter" data-x="${k}">${T(l)}</button>`).join("")}</div>`;
+  if (!shown.length) h += `<p class="muted" style="padding:10px">${T("ri_empty_filter")}</p>`;
+  h += shown.map(u => {
+    const i = st.info[u], pc = sn.relays.includes(u) ? shareOf(sn, u) : null, g = ratingOf(signalsOf(u)), rej = N.rejections[u];
+    const bits = [pc != null ? pc + " %" : sn.relays.includes(u) ? T("relay_unknown") : T("rt_not_account"), paidOf(i) ? T("ri_paid") : i?.payment === false ? T("ri_free") : null, i?.auth ? T("ri_auth") : null, delOf(i) === false ? T("ri_nodel") : null].filter(Boolean);
+    return `<button class="row rrow rcard" data-a="relayinfo" data-x="${esc(u)}"><span class="t"><div class="n">${esc(i?.name && i.name !== host(u) ? `${i.name} · ${host(u)}` : host(u))}</div>${pc != null ? `<div class="meter"><i style="width:${pc}%"></i></div>` : ""}<div class="m">${esc(bits.join(" · "))}</div>${summaryLine(signalsOf(u))}${rej ? `<div class="warn small">⚠ ${esc(T("ri_w_reject", rej.slice(0, 100)))}</div>` : ""}</span>${starsHtml(g?.stars)}<span class="chev">›</span></button>`;
+  }).join("");
+  const mine = appRelays();
+  h += `<div class="stack" style="padding:0 4px"><button class="btn block" data-a="addrelaydlg">＋ ${T("ri_add_relay")}</button></div>`;
+  h += `<div class="sec">${T("relays_app")}</div><div class="group"><p class="small muted">${T("relays_app_sub")}</p>${mine.map(u => `<div class="tagrow"><div class="v mono">${esc(u)}</div>${mine.length > 1 ? `<button class="icon-btn" data-a="rmrelay" data-x="${esc(u)}" aria-label="${esc(T("relay_remove", u))}">✕</button>` : ""}</div>`).join("")}
+    <div style="display:flex;gap:8px;margin-top:8px"><input id="relay-in" class="in mono" placeholder="wss://relay.example.com" autocapitalize="off"><button class="btn" data-a="addrelay">${T("add")}</button></div><div id="relay-err" class="err"></div>
+    ${st.settings.relays ? `<button class="btn t" data-a="resetrelays">${T("relays_restore")}</button>` : ""}</div>`;
+  return h + `<p class="small muted" style="padding:6px 10px">${T("ri_list_note")}</p>`;
+}
+
+// ---------- Herramientas ----------
+function tools(sn) {
+  const n = riskOf(sn).length, row = (act, ico, cls, t, m, x = "") => `<button class="row" data-a="${act}" ${x ? `data-x='${x}'` : ""}><span class="ico ${cls}">${ico}</span><span class="t"><div class="n">${t}</div>${m ? `<div class="m">${m}</div>` : ""}</span><span class="chev">›</span></button>`;
+  let h = !sn.act?.done ? `<p class="small muted" style="padding:4px 10px">${sn.act?.loading ? T("act_loading") : ""}</p>` : "";
+  h += `<button class="row${n ? " warnrow" : ""}" data-a="go" data-x='{"v":"risk"}'><span class="ico w">⚠</span><span class="t"><div class="n">${T("tl_risk", n)}</div><div class="m">${T("tl_risk_sub")}</div></span><span class="chev">›</span></button>`;
+  h += `<div class="sec">${T("tl_copy")}</div>` + row("exportall", "⇩", "", T("tl_export"), T("tl_export_sub")) + (canSign(acc()) ? row("importdlg", "⇧", "", T("tl_import"), T("tl_import_sub")) : "");
+  h += `<div class="sec">${T("tl_clean")}</div>` + (canSign(acc()) ? row("agedlg", "⌛", "g", T("tl_age"), T("tl_age_sub")) + row("resendask", "⌫", "g", T("tl_resend"), T("tl_resend_sub")) : "")
+    + row("go", "🗑", "g", T("trash"), TP("trash_count", trashCache.length), '{"v":"trash"}');
+  if (!canSign(acc())) h += `<p class="small muted" style="padding:8px 10px">${T("act_readonly")}</p>`;
+  return h;
+}
+function trashView() {
+  let h = `<p class="small muted">${T("trash_note")} ${T("web_storage_note")}</p>`;
+  if (!trashCache.length) return h + `<p class="muted">${T("trash_empty")}</p>`;
+  const ok = t => canSign(st.accounts.find(a => a.pubkey === t.pubkey)) && t.events.every(e => !(e.kind === APP_DATA || LIST_KINDS[e.kind]) || encoding(e.content) !== "plain");
+  h += `<div class="group" style="padding:4px 12px">${trashCache.map((t, i) => { const o = st.accounts.find(a => a.pubkey === t.pubkey); return `${i ? '<hr class="divider">' : ""}<div class="row"><span class="t"><div class="n mono">${esc(t.d)}</div><div class="m">${esc((o ? nameOf(o) : shortNpub(t.pubkey)) + " · " + ago(Math.floor(t.at / 1000)))}</div></span><button class="btn t" data-a="restoreask" data-x="${esc(t.id)}" ${ok(t) ? "" : "disabled"}>${T("restore")}</button><button class="icon-btn" data-a="rmtrash" data-x="${esc(t.id)}" aria-label="${T("remove")}">✕</button></div>`; }).join("")}</div>`;
+  return h + `<button class="btn" data-a="cleartrash">${T("trash_clear")}</button>`;
+}
+/** Todo lo firmado de la cuenta, una línea por evento, tal cual (también lo que solo está en caché). */
+function allSigned(sn) {
+  const m = new Map(); for (const e of [...sn.entries.flatMap(x => x.events), ...sn.lists, ...(sn.act ? sn.act.events.values() : [])]) m.set(e.id, e);
+  return [...m.values()].sort((a, b) => a.created_at - b.created_at);
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type })), l = document.createElement("a");
+  l.href = url; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+const jsonl = evs => evs.map(e => JSON.stringify({ id: e.id, pubkey: e.pubkey, created_at: e.created_at, kind: e.kind, tags: e.tags, content: e.content, sig: e.sig })).join("\n") + "\n";
+const stamp = () => new Date().toISOString().slice(0, 10);
+/** Lee un archivo .jsonl (o un .json con una lista) y se queda con los eventos firmados por esta cuenta que verifican. */
+function parseImport(text, pk) {
+  let raw = [];
+  const t = text.trim();
+  if (t.startsWith("[")) { try { raw = JSON.parse(t); } catch { raw = []; } }
+  else raw = t.split("\n").map(l => { try { return JSON.parse(l); } catch { return null; } });
+  const out = new Map(); let bad = 0, other = 0;
+  for (const e of raw) {
+    if (!e || typeof e !== "object" || typeof e.id !== "string") { bad++; continue; }
+    if (!N.verify(e)) { bad++; continue; }
+    if (e.pubkey !== pk && !(e.kind === 1059 && e.tags.some(x => x[0] === "p" && x[1] === pk))) { other++; continue; }
+    out.set(e.id, e);
+  }
+  return { events: [...out.values()], bad, other };
 }
 
 // ---------- Operaciones en grupo ----------
@@ -478,28 +903,31 @@ function orphansOf(relays, picks) {
   const sn = snap(); if (!sn) return [];
   return picks.filter(([, ev]) => !copiesOf(sn, ev).some(c => !relays.includes(c.relay) && c.state !== "missing" && c.state !== "unknown"));
 }
-const labelOfKey = (k, ev) => k.startsWith("e:") ? k.slice(2) : listTitle(ev[0]);
+const labelOfKey = (k, ev) => k.startsWith("v:") ? evTitle(ev[0]).slice(0, 60) : k.startsWith("e:") ? k.slice(2) : listTitle(ev[0]);
 function groupBar(sn) {
   const n = st.sel.size, a = acc(), others = st.accounts.some(x => x.pubkey !== a.pubkey && canSign(x));
   const hasEntries = [...st.sel].some(k => k.startsWith("e:"));
   const b = (act, icon, label, on, cls = "") => `<button data-a="${act}" class="${cls}" ${on ? "" : "disabled"}><span class="i">${icon}</span>${label}</button>`;
+  if (cur().v === "act" || [...st.sel].some(k => k.startsWith("v:")))
+    return `<div class="gbar">${b("gcopy", "⇪", T("g_copy"), n && canSign(a))}${b("gdel", "⇣", T("g_delete"), n && canSign(a), "d")}${b("gexport", "⇩", T("export"), n)}${b("gmore", "⋯", T("g_more"), true)}</div>`;
   return `<div class="gbar">${b("gcopy", "⇪", T("g_copy"), n)}${b("gdel", "⇣", T("g_delete"), n && canSign(a), "d")}${b("gacc", "👤", T("g_account"), hasEntries && others)}${b("gmore", "⋯", T("g_more"), true)}</div>`;
 }
 const grpRelays = () => [...new Set([...snap().relays, ...appRelays(), ...st.grp.extra])];
-function grpOpen(kind, preset) {
-  st.grp = { kind, extra: [], chosen: new Set() };
-  const picks = [...st.sel].map(k => { try { return [k, eventsOf(k)]; } catch { return null; } }).filter(Boolean);
+const grpKeys = () => st.grp?.keys || [...(st.sel || [])];
+function grpOpen(kind, preset, keys) {
+  st.grp = { kind, extra: [], chosen: new Set(), keys };
+  const picks = grpKeys().map(k => { try { return [k, eventsOf(k)]; } catch { return null; } }).filter(Boolean);
   if (preset) st.grp.chosen = new Set(preset);
   else if (kind === "copy") {
-    const ok = picks.filter(([, ev]) => !ev.some(e => encoding(e.content) === "plain"));
+    const ok = picks.filter(([, ev]) => !noResend(ev));
     grpRelays().forEach(r => { if (snap().reached.has(r) && ok.some(([, ev]) => missingAtRelay(r, ev)) && (ratingOf(signalsOf(r))?.stars ?? 3) >= 3) st.grp.chosen.add(r); });
   }
   grpRender();
 }
 function grpRender() {
   const g = st.grp, del = g.kind === "delete", sn = snap();
-  const picks = [...st.sel].map(k => { try { return [k, eventsOf(k)]; } catch { return null; } }).filter(Boolean);
-  const ok = picks.filter(([, ev]) => !ev.some(e => encoding(e.content) === "plain")), plain = picks.length - ok.length;
+  const picks = grpKeys().map(k => { try { return [k, eventsOf(k)]; } catch { return null; } }).filter(Boolean);
+  const ok = picks.filter(([, ev]) => !noResend(ev)), plain = picks.length - ok.length;
   const relays = grpRelays();
   const count = r => del ? picks.filter(([, ev]) => hasAtRelay(r, ev) !== false).length : ok.filter(([, ev]) => missingAtRelay(r, ev)).length;
   const counts = Object.fromEntries(relays.map(r => [r, count(r)]));
@@ -551,7 +979,11 @@ function relaysGroup(sn, events, key) {
 async function refresh() {
   const a = acc(); if (!a) return;
   st.loading = true; st.failed = false; render();
-  try { st.snaps[a.pubkey] = await load(a.pubkey); Stats.record(st.snaps[a.pubkey]); } catch { if (!st.snaps[a.pubkey]) st.failed = true; }
+  try {
+    const old = st.snaps[a.pubkey], sn = await load(a.pubkey);
+    if (old?.act) { sn.act = old.act; mergeAddr(sn); }
+    st.snaps[a.pubkey] = sn; Stats.record(sn);
+  } catch { if (!st.snaps[a.pubkey]) st.failed = true; }
   st.loading = false; render();
   const sn0 = snap();
   if (sn0) { askMonitors([...new Set([...sn0.relays, ...appRelays()])]); if (!(a.pubkey in st.follows)) loadFollows(a.pubkey, sn0.relays); }
@@ -832,7 +1264,7 @@ async function writeEntry(a, relays, d, text, manifest, oldParts, at) {
 /** Eventos de una entrada ("e:<d>") o lista ("l:<dirección>") de la cuenta activa. */
 function eventsOf(key) {
   const sn = snap(); if (!sn) throw new TErr("offline");
-  const ev = key.startsWith("e:") ? sn.entries.find(x => x.d === key.slice(2))?.events : [sn.lists.find(x => address(x) === key.slice(2))].filter(Boolean);
+  const ev = key.startsWith("v:") ? [actEv(key.slice(2))].filter(Boolean) : key.startsWith("e:") ? sn.entries.find(x => x.d === key.slice(2))?.events : [sn.lists.find(x => address(x) === key.slice(2))].filter(Boolean);
   if (!ev?.length) throw new TErr("unreadable");
   return ev;
 }
@@ -842,12 +1274,16 @@ const DB = {
   db: null,
   open() {
     return this.db ||= new Promise((ok, ko) => {
-      const r = indexedDB.open(P + "db", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("trash", { keyPath: "id" });
+      // v2: «events» = copia de la actividad firmada de cada cuenta (tal cual; lo privado sigue cifrado), para «solo en caché»
+      const r = indexedDB.open(P + "db", 2);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("trash")) d.createObjectStore("trash", { keyPath: "id" }); if (!d.objectStoreNames.contains("events")) d.createObjectStore("events", { keyPath: "id" }); };
       r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
     });
   },
-  async tx(mode, f) { const db = await this.open(); return new Promise((ok, ko) => { const t = db.transaction("trash", mode), s = t.objectStore("trash"), r = f(s); t.oncomplete = () => ok(r?.result); t.onerror = () => ko(t.error); }); },
+  async tx(mode, f, store = "trash") { const db = await this.open(); return new Promise((ok, ko) => { const t = db.transaction(store, mode), s = t.objectStore(store), r = f(s); t.oncomplete = () => ok(r?.result); t.onerror = () => ko(t.error); }); },
+  evAll(pk) { return this.tx("readonly", s => s.getAll(), "events").then(l => (l || []).filter(x => x.pk === pk).map(x => x.ev)); },
+  evPut(pk, evs) { return this.tx("readwrite", s => { let r; for (const ev of evs) r = s.put({ id: ev.id, pk, ev }); return r; }, "events"); },
+  evDel(ids) { return this.tx("readwrite", s => { let r; for (const id of ids) r = s.delete(id); return r; }, "events"); },
   all() { return this.tx("readonly", s => s.getAll()).then(l => (l || []).sort((a, b) => b.at - a.at)); },
   put(item) { return this.tx("readwrite", s => s.put(item)); },
   del(id) { return this.tx("readwrite", s => s.delete(id)); },
@@ -909,7 +1345,7 @@ const OPS = {
   async del({ d, at, tid }) {
     const a = acc(), sn = snap(), e = sn?.entries.find(x => x.d === d); if (!e) throw new TErr("unreadable");
     await toTrash(a.pubkey, d, e.events, tid);
-    const tags = [...e.events.flatMap(x => [["e", x.id], ["a", address(x)]]), ["k", String(APP_DATA)]];
+    const tags = delTags(e.events);
     await publishSigned(signerOf(a), sn.relays, { kind: DELETION, created_at: at, tags, content: "" });
     sn.entries = sn.entries.filter(x => x.d !== d); delete st.opened[okey(a.pubkey, d)];
     toast(T("deleted")); st.route.pop();
@@ -929,7 +1365,7 @@ const OPS = {
   },
   async groupCopy({ relays, keys }) {
     const picks = keys.map(k => { try { return [k, eventsOf(k)]; } catch { return null; } }).filter(Boolean);
-    const ok = picks.filter(([, ev]) => !ev.some(e => encoding(e.content) === "plain"));
+    const ok = picks.filter(([, ev]) => !noResend(ev));
     const jobs = relays.map(r => [r, ok.filter(([, ev]) => missingAtRelay(r, ev))]);
     const total = Math.max(1, jobs.reduce((a, [, l]) => a + l.length, 0)); let step = 0;
     const out = [];
@@ -938,7 +1374,7 @@ const OPS = {
       for (const [, ev] of todo) {
         st.busy = T("busy_step", ++step, total); renderBusy();
         let good = true; for (const e of ev) if (await N.publish([r], e) === 0) { good = false; break; }
-        if (good) done++;
+        if (good) { done++; markAt(r, ev, true); }
       }
       out.push({ relay: r, done, failed: todo.length - done, reason: done < todo.length ? N.rejections[r] : null, skipped: picks.length - ok.length });
     }
@@ -956,12 +1392,13 @@ const OPS = {
       for (let i = 0; i < todo.length; i += 50) {
         const chunk = todo.slice(i, i + 50), events = chunk.flatMap(([, ev]) => ev);
         st.busy = T("busy_step", ++step, total); renderBusy();
-        const tags = [...events.flatMap(x => [["e", x.id], ["a", address(x)]]), ...[...new Set(events.map(x => x.kind))].map(k => ["k", String(k)])];
-        try { await publishSigned(signerOf(a), [r], { kind: DELETION, created_at: at, tags, content: "" }); done += chunk.length; } catch {}
+        const tags = delTags(events);
+        try { const dv = await publishSigned(signerOf(a), [r], { kind: DELETION, created_at: at, tags, content: "" }); done += chunk.length; markAt(r, events, false); if (snap().relays.some(x => !relays.includes(x))) partialDel.add(dv.id); } catch {}
       }
       Stats.forget(a.pubkey, todo.flatMap(([, ev]) => ev.map(address)), r);
       sent.push([r, todo, done]);
     }
+    forgetIfGone(picks.flatMap(([, ev]) => ev));
     await refresh();
     const after = snap();
     groupResult(true, sent.map(([r, todo, done]) => {
@@ -986,23 +1423,25 @@ const OPS = {
   },
   async copyItems({ relay, keys }) {
     const todo = keys.map(k => { try { return eventsOf(k); } catch { return null; } }).filter(Boolean); let n = 0;
-    for (const ev of todo) { if (ev.some(e => encoding(e.content) === "plain")) continue; let ok = true; for (const e of ev) if (await N.publish([relay], e) === 0) { ok = false; break; } if (ok) n++; }
+    for (const ev of todo) { if (noResend(ev)) continue; let ok = true; for (const e of ev) if (await N.publish([relay], e) === 0) { ok = false; break; } if (ok) { n++; markAt(relay, ev, true); } }
     if (todo.length && !n) throw new TErr("offline");
     toast(TP("ri_synced_here", n)); await refresh();
   },
   async copyRelay({ key, relay }) {
     const events = eventsOf(key);
-    if (events.some(e => encoding(e.content) === "plain")) throw new TErr("notenc");
+    if (noResend(events)) throw new TErr("notenc");
     for (const e of events) if (await N.publish([relay], e) === 0) throw new TErr("offline");
+    markAt(relay, events, true);
     toast(T("relay_copied_to", relay.replace(/^wss:\/\//, "")) + (snap().relays.includes(relay) ? "" : " " + T("relay_copied_hint")), 5000);
     refresh();
   },
   async delRelay({ key, relay, at, tid }) {
     const a = acc(), events = eventsOf(key);
-    const label = key.startsWith("e:") ? key.slice(2) : (tag(events[0], "title") || tag(events[0], "d") || "kind " + events[0].kind);
+    const label = key.startsWith("v:") ? labelOfKey(key, events) : key.startsWith("e:") ? key.slice(2) : (tag(events[0], "title") || tag(events[0], "d") || "kind " + events[0].kind);
     await toTrash(a.pubkey, label, events, tid);
-    const tags = [...events.flatMap(x => [["e", x.id], ["a", address(x)]]), ...[...new Set(events.map(x => x.kind))].map(k => ["k", String(k)])];
-    await publishSigned(signerOf(a), [relay], { kind: DELETION, created_at: at, tags, content: "" });
+    const dv = await publishSigned(signerOf(a), [relay], { kind: DELETION, created_at: at, tags: delTags(events), content: "" });
+    if (snap().relays.some(r => r !== relay)) partialDel.add(dv.id);
+    markAt(relay, events, false); forgetIfGone(events);
     Stats.forget(a.pubkey, events.map(address), relay);
     toast(T("relay_deleted", relay.replace(/^wss:\/\//, "")));
     refresh();
@@ -1013,12 +1452,13 @@ const OPS = {
     const targets = copiesOf(sn, events).filter(needsSync).map(c => c.relay);
     let okRelays = new Set(targets);
     for (const e of events) {
-      if (encoding(e.content) === "plain") throw new TErr("notenc");
+      if (noResend([e])) throw new TErr("notenc");
       const accepted = new Set();
       for (const r of targets) if (await N.publish([r], e) > 0) accepted.add(r);
       okRelays = new Set([...okRelays].filter(r => accepted.has(r)));
     }
     if (!okRelays.size) throw new TErr("offline");
+    okRelays.forEach(r => markAt(r, events, true));
     toast(T("relays_synced", okRelays.size));
     refresh();
   },
@@ -1027,6 +1467,15 @@ const OPS = {
     const a = st.accounts.find(x => x.pubkey === item.pubkey); if (!canSign(a)) throw new TErr("read");
     const s = signerOf(a), relays = await relaysFor(a.pubkey);
     let i = 0;
+    if (item.events.every(e => !(e.kind === APP_DATA || LIST_KINDS[e.kind]))) {
+      let n = 0; for (const e of item.events) { st.busy = T("busy_step", ++i, item.events.length); renderBusy(); if (await N.publish(relays, e) > 0) n++; }
+      if (!n) throw new TErr("offline");
+      try { await DB.evPut(a.pubkey, item.events); } catch {}
+      await DB.del(id); await loadTrash(); if (st.snaps[a.pubkey]?.act) st.snaps[a.pubkey].act.done = false;
+      toast(n < item.events.length ? T("restored_some", n, item.events.length) : T("restored"));
+      if (a.pubkey === acc()?.pubkey) { await refresh(); loadActivity(a.pubkey, true); }
+      return;
+    }
     for (const e of item.events) {
       st.busy = T("busy_step", ++i, item.events.length); render();
       if (encoding(e.content) === "plain") throw new TErr("notenc");
@@ -1037,6 +1486,73 @@ const OPS = {
     if (a.pubkey === acc()?.pubkey) refresh();
   },
 };
+Object.assign(OPS, {
+  /** «Es spam»: silencia esas cuentas en la lista de silenciados (10000, parte privada, conservando lo que tenga); denunciar (NIP-56) solo si se pide. */
+  async spam({ pks, ids, mute, report, at, tid }) {
+    const a = acc(), sn = snap(), s = signerOf(a);
+    if (mute) {
+      const old = sn.lists.find(e => e.kind === 10000);
+      let priv = [];
+      if (old?.content) { priv = parsePrivate(await decode(s, a.pubkey, old.content)); if (!priv) throw new TErr("unreadable"); }
+      const have = new Set([...(old?.tags || []), ...priv].filter(t => t[0] === "p").map(t => t[1]));
+      const add = pks.filter(x => !have.has(x)).map(x => ["p", x]);
+      if (add.length) {
+        if (old) await toTrash(a.pubkey, listTitle(old), [old], tid);
+        const next = [...priv, ...add], plain = JSON.stringify(next);
+        if (new TextEncoder().encode(plain).length > 65000) throw new TErr("big");
+        const content = await s.enc44(a.pubkey, plain);
+        if (encoding(content) !== "nip44") throw new TErr("notenc");
+        const saved = await publishSigned(s, sn.relays, { kind: 10000, created_at: Math.max(at, (old?.created_at || 0) + 1), tags: old ? old.tags : [], content });
+        sn.lists = old ? sn.lists.map(x => x === old ? saved : x) : [...sn.lists, saved];
+        st.listPriv[address(saved)] = next;
+      }
+    }
+    if (report) for (const x of pks) await publishSigned(s, sn.relays, { kind: 1984, created_at: at, tags: [["p", x, "spam"], ...ids.filter(i => i.pk === x).map(i => ["e", i.id, "spam"])], content: "" });
+    toast(T(report ? (mute ? "spam_done_both" : "spam_done_report") : "spam_done_mute", pks.length));
+  },
+  /** Volver a subir desde un archivo: cada evento tal cual (ya firmado) a los relays elegidos. */
+  async importEvents({ relays }) {
+    const evs = st.imp?.events || []; let i = 0; const per = Object.fromEntries(relays.map(r => [r, 0]));
+    for (const e of evs) { st.busy = T("busy_step", ++i, evs.length); renderBusy(); for (const r of relays) if (await N.publish([r], e) > 0) per[r]++; }
+    st.imp = null;
+    await refresh(); loadActivity(acc().pubkey, true);
+    setTimeout(() => dialog(`<h3>${T("imp_result")}</h3><div class="gres">${relays.map(r => `<div class="${per[r] < evs.length ? "warn" : ""}">${per[r] < evs.length ? "⚠" : "✓"} ${esc(T("imp_r", host(r), per[r], evs.length))}</div>`).join("")}</div><div class="acts"><button class="btn p" data-a="close">${T("g_done")}</button></div>`), 0);
+  },
+  /** Reenviar mis borrados: cada petición de borrado (kind 5), tal cual, a los relays de la cuenta que no la tienen. */
+  async resend() {
+    const sn = snap(), skip = partialDel.get(), dels = (sn.act?.folders.deletions || []).filter(e => !skip.has(e.id)), out = [];
+    const relays = sn.relays.filter(r => sn.reached.has(r)); let step = 0;
+    const total = Math.max(1, relays.reduce((x, r) => x + dels.filter(e => !holdersOf(sn, e).includes(r)).length, 0));
+    for (const r of relays) {
+      const todo = dels.filter(e => !holdersOf(sn, e).includes(r)); let done = 0;
+      for (const e of todo) { st.busy = T("busy_step", ++step, total); renderBusy(); if (await N.publish([r], e) > 0) { done++; markAt(r, [e], true); } }
+      out.push({ relay: r, done, failed: todo.length - done, reason: done < todo.length ? N.rejections[r] : null });
+    }
+    groupResult(false, out);
+  },
+});
+function importSheet() {
+  const m = st.imp, sn = snap(), relays = [...new Set([...sn.relays, ...appRelays()])], byK = {};
+  for (const e of m.events) byK[folderOf(e)] = (byK[folderOf(e)] || 0) + 1;
+  sheet(`<div class="pk"><div class="pk-body" style="padding-top:14px"><h3 style="margin:0">${T("tl_import")}</h3>
+    <p class="small">${TP("imp_found", m.events.length)}${m.other ? " · " + TP("imp_other", m.other) : ""}${m.bad ? " · " + TP("imp_bad", m.bad) : ""}</p>
+    <div class="chips">${Object.entries(byK).map(([k, n]) => `<span class="badge">${esc(T("act_f_" + k))} · ${n}</span>`).join("")}</div>
+    <div class="sec">${T("imp_where")}</div><div class="grows">${relays.map(r => `<button class="grow${m.chosen.has(r) ? " on" : ""}" data-a="imprel" data-x="${esc(r)}">${cbx(m.chosen.has(r) ? "on" : "")}<span class="t"><div class="n mono">${esc(host(r))}</div></span>${starsHtml(ratingOf(signalsOf(r))?.stars)}</button>`).join("")}</div>
+    <p class="small muted">${T("imp_note")}</p></div>
+    <div class="pk-bar"><button class="btn block p" data-a="impgo" ${m.chosen.size ? "" : "disabled"}>${T("imp_go", m.events.length, TP("g_relays", m.chosen.size))}</button></div></div>`);
+  $(".sheet").classList.add("tall");
+}
+/** Peticiones de borrado que se mandaron a propósito solo a algunos relays («Borrar de aquí»): «Reenviar mis borrados» no las extiende. */
+const partialDel = { get: () => new Set(LS.get(P + "partialdel", [])), add(id) { const s = this.get(); s.add(id); LS.set(P + "partialdel", [...s].slice(-2000)); } };
+/** Lo borrado con Tansu que ya no queda en ningún relay sale de la actividad y de la copia local (la papelera lo guarda). */
+function forgetIfGone(events) {
+  const sn = snap(), act = sn?.act; if (!act) return;
+  const gone = events.filter(e => act.events.has(e.id) && !isRepl(e.kind) && !holdersOf(sn, e).length);
+  if (!gone.length) return;
+  for (const e of gone) { act.events.delete(e.id); act.cacheOnly.delete(e.id); const f = act.folders[folderOf(e)]; if (f) act.folders[folderOf(e)] = f.filter(x => x.id !== e.id); }
+  DB.evDel(gone.map(e => e.id)).catch(() => {});
+  sn._risk = null;
+}
 async function run(name, args = {}) {
   st.busy = T("busy_signer"); render();
   try {
@@ -1208,10 +1724,14 @@ function render() {
   if (r.v === "settings") h += settings(r.sec);
   else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
   else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
-  else h += ({ home, folder, lists, item, edit, list, relays, risk, search: searchView }[r.v] || home)(sn, r);
+  else if (r.v === "trash") h += trashView();
+  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, tools }[r.v] || home)(sn, r);
+  // La actividad se lee al entrar en Actividad, Relés o Herramientas (o en lo que cuelga de ellas)
+  if (sn && !sn.act && ["activity", "relays", "tools"].includes(st.route[0].v)) setTimeout(() => loadActivity(sn.pubkey), 0);
   // Lo descifrado para buscar se olvida al salir de la búsqueda (TAN-004)
   if (r.v !== "search" && st.sa) { st.sa.cancel = true; st.sa = null; st.scache = {}; }
   if (sn && selOn() && SEL_VIEWS.includes(r.v)) h += groupBar(sn);
+  else if (sn) h += navBar(sn);
   const focus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
   app.innerHTML = h;
   if (focus) { const el = document.getElementById(focus); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} } }
@@ -1223,10 +1743,17 @@ function renderBusy() {
   if (!b) { b = document.createElement("div"); b.id = "busy"; b.className = "shade mid"; document.body.appendChild(b); }
   b.innerHTML = `<div class="dialog"><div class="busy"><div class="spin"></div><div>${esc(st.busy)}</div></div></div>`;
 }
-const SEL_VIEWS = ["home", "folder", "lists", "risk"];
+const SEL_VIEWS = ["home", "folder", "lists", "risk", "act"];
+// Abajo, siempre: Datos · Actividad · Relés · Herramientas (punto si hay algo en riesgo)
+const TABS = [["home", "▣", "tab_data"], ["activity", "✎", "tab_activity"], ["relays", "◎", "tab_relays"], ["tools", "⚒", "tab_tools"]];
+function navBar(sn) {
+  const at = st.route[0].v, dot = riskOf(sn).length > 0;
+  return `<nav class="bnav">${TABS.map(([v, i, l]) => `<button class="${at === v ? "on" : ""}" data-a="tab" data-x="${v}"><i>${i}${v === "tools" && dot ? '<b class="dot" aria-label="⚠"></b>' : ""}</i>${T(l)}</button>`).join("")}</nav>`;
+}
 function folderKeys(r) {
   const sn = snap(); if (!sn) return null;
   if (r.v === "risk") return riskOf(sn).map(x => x.key);
+  if (r.v === "act") return actList(sn, r).map(e => "v:" + e.id);
   return r.v === "folder" ? sn.entries.filter(e => e.app === r.app).map(e => "e:" + e.d) : r.v === "lists" ? sn.lists.map(e => "l:" + address(e)) : null;
 }
 function topBar(r) {
@@ -1234,14 +1761,16 @@ function topBar(r) {
     const keys = folderKeys(r), all = keys?.length && keys.every(k => st.sel.has(k));
     return `<div class="top selbar">${r.v !== "home" ? `<button class="icon-btn" data-a="back" aria-label="${T("back")}">←</button>` : ""}<button class="icon-btn" data-a="selexit" aria-label="${T("sel_exit")}">✕</button><h1>${TP("sel_count", st.sel.size)}</h1>${keys?.length ? `<button class="btn t" data-a="togkeys" data-x='${J(keys)}'>${T(all ? "sel_none" : "sel_all")}</button>` : ""}</div>`;
   }
-  const a = acc();
-  const left = r.v === "home"
-    ? `${LOGO}<h1>${BETA ? "Tansu Beta" : "Tansu"}</h1>`
-    : `<button class="icon-btn" data-a="back" aria-label="${T("back")}">←</button><h1>${esc(title(r))}</h1>`;
-  const chip = `<button class="chip" data-a="accounts">${avatar(a)}${r.v === "home" ? `<span>${esc(nameOf(a))}</span>` : ""}</button>`;
-  const gear = r.v === "home" ? `<button class="icon-btn" data-a="go" data-x='{"v":"settings"}' aria-label="${T("settings")}">⚙</button>` : "";
-  const selb = SEL_VIEWS.includes(r.v) && snap() ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☑</button>` : "";
-  return `<div class="top">${left}${selb}${r.v === "settings" ? "" : chip}${gear}</div>`;
+  const a = acc(), root = st.route.length === 1;
+  // Arriba, siempre: la cuenta (tocar para cambiar), buscar en todo y ⋮ (ajustes). Dentro: volver y el título.
+  if (root) {
+    const extra = r.v === "relays" ? `<button class="icon-btn" data-a="addrelaydlg" aria-label="${T("ri_add_relay")}">＋</button>` : r.v === "tools" ? "" : `<button class="icon-btn" data-a="go" data-x='{"v":"search"}' aria-label="${T("sa_title")}">⌕</button>`;
+    const selb = SEL_VIEWS.includes(r.v) && snap() && r.v === "home" ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☑</button>` : "";
+    return `<div class="top"><button class="chip acc" data-a="accounts">${avatar(a)}<span>${esc(nameOf(a))}</span> ▾</button><span class="sp"></span>${selb}${extra}<button class="icon-btn" data-a="go" data-x='{"v":"settings"}' aria-label="${T("settings")}">⋮</button></div>`;
+  }
+  const findb = r.v === "act" ? `<button class="icon-btn" data-a="actsearch" aria-label="${T("act_q")}">⌕</button>` : "";
+  const selb = SEL_VIEWS.includes(r.v) && snap() ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☐</button>` : "";
+  return `<div class="top"><button class="icon-btn" data-a="back" aria-label="${T("back")}">←</button><h1>${esc(title(r))}</h1>${findb}${selb}</div>`;
 }
 function title(r) {
   const sn = snap();
@@ -1249,11 +1778,16 @@ function title(r) {
   if (r.v === "lists") return T("folder_lists");
   if (r.v === "item") return sn?.entries.find(e => e.d === r.d)?.name || r.d;
   if (r.v === "edit") return T("edit");
-  if (r.v === "relays") return T("ri_all");
+  if (r.v === "relays") return T("tab_relays");
+  if (r.v === "activity") return T("tab_activity");
+  if (r.v === "tools") return T("tab_tools");
+  if (r.v === "act") return T("act_f_" + r.k);
+  if (r.v === "ev") { const e = actEv(r.id); return e ? T("act_f_" + folderOf(e)) : ""; }
+  if (r.v === "trash") return T("trash");
   if (r.v === "risk") return T("risk_title");
   if (r.v === "search") return T("sa_title");
   if (r.v === "list") { const e = sn?.lists.find(x => address(x) === r.addr); return e ? listTitle(e) : ""; }
-  if (r.v === "settings") return r.sec ? T({ accounts: "accounts", appearance: "settings_appearance", relays: "settings_relays", trash: "trash", about: "settings_about" }[r.sec]) : T("settings");
+  if (r.v === "settings") return r.sec ? T({ accounts: "accounts", appearance: "settings_appearance", about: "settings_about" }[r.sec]) : T("settings");
   return "Tansu";
 }
 const J = o => esc(JSON.stringify(o));
@@ -1278,16 +1812,7 @@ const listRow = e =>
   `<button ${selAttrs("l:" + address(e), { v: "list", addr: address(e) })}>${selOn() ? cbx(st.sel.has("l:" + address(e)) ? "on" : "") : ""}<span class="ico">☰</span><span class="t"><div class="n">${esc(listTitle(e))}</div><div class="m">${esc(`kind ${e.kind} · ${TP("public_items", publicItems(e).length)} · ${ago(e.created_at)}`)}</div></span>${e.content ? encBadge(encoding(e.content)) : ""}</button>`;
 
 function home(sn) {
-  let h = `<label class="search">🔍<input id="q" data-in="q" placeholder="${T("search_hint")}" value="${esc(st.q)}" autocomplete="off">${st.q ? `<button class="btn t" data-a="clearq">✕</button>` : ""}</label>`;
-  if (st.loading) h += `<div class="small muted" style="padding:4px 10px">${T("loading")}</div>`;
-  const q = st.q.trim().toLowerCase();
-  if (q) {
-    const es = sn.entries.filter(e => e.d.toLowerCase().includes(q)), ls = sn.lists.filter(e => (listTitle(e) + " " + e.kind).toLowerCase().includes(q));
-    h += `<div class="sec">${TP("results", es.length + ls.length)}</div>` + es.map(e => entryRow(e, true)).join("") + ls.map(listRow).join("");
-    h += `<button class="btn t" style="margin:6px" data-a="go" data-x='${J({ v: "search", q: st.q })}'>${T("sa_open")}</button>`;
-    if (!es.length && !ls.length) h += `<p class="muted" style="padding:10px">${T("search_none")}</p>`;
-    return h;
-  }
+  let h = st.loading ? `<div class="small muted" style="padding:4px 10px">${T("loading")}</div>` : "";
   const groups = {};
   for (const e of sn.entries) (groups[e.app] ||= []).push(e);
   h += `<div class="sec">${T("drawer_apps")}</div>`;
@@ -1295,8 +1820,7 @@ function home(sn) {
   for (const [app, l] of Object.entries(groups)) h += folderRow(appName(app), TP("items", l.length) + " · " + ago(Math.max(...l.map(x => x.updated))), { v: "folder", app }, "📁", l.map(x => "e:" + x.d));
   h += `<div class="sec">${T("drawer_lists")}</div>` + folderRow(T("folder_lists"), TP("items", sn.lists.length), { v: "lists" }, "☰", sn.lists.map(x => "l:" + address(x)));
   if (selOn()) h += `<p class="small muted" style="padding:8px 10px">${T("sel_hint_home")}</p>`;
-  else { const n = riskOf(sn).length; if (n) h += `<button class="riskbar" data-a="go" data-x='{"v":"risk"}'>⚠ <b>${TP("risk_banner", n)}</b><span class="chev">›</span></button>`; }
-  h += `<p class="small muted" style="padding:14px 10px"><button class="btn t small" data-a="go" data-x='{"v":"relays"}'>${T("relays_used", sn.relays.length)}</button> · ${T("privacy_short")} · <button class="btn t small" data-a="refresh">↻ ${T("retry")}</button></p>`;
+  h += `<p class="small muted" style="padding:14px 10px">${T("privacy_short")} · <button class="btn t small" data-a="refresh">↻ ${T("retry")}</button></p>`;
   return h;
 }
 const folder = (sn, r) => { const l = sn.entries.filter(e => e.app === r.app); return l.length ? l.map(e => entryRow(e)).join("") : `<p class="muted">${T("folder_empty")}</p>`; };
@@ -1310,7 +1834,10 @@ function item(sn, r) {
   const sealed = !!(o && krSealed(o.text)), unsealed = st.unsealed[okey(a.pubkey, e.d)];
   const text = sealed ? unsealed ?? null : o?.text ?? plain;
   if (sealed && unsealed == null && KR.keys[a.pubkey] && !st.krTry?.[e.d]) { (st.krTry ||= {})[e.d] = 1; setTimeout(() => run("krOpen", { d: e.d }), 0); }
-  let h = `<div class="badges">${encBadge(e.enc)}${sealed ? `<span class="badge lock">🔒 ${T("kr_protected")}</span>` : ""}<span class="badge">${esc(appName(e.app))}</span>${e.parts.length ? `<span class="badge">${TP("parts", e.parts.length)}</span>` : ""}<span class="badge">${size(e.bytes)}</span></div>`;
+  // La misma ficha para todo (TAN-006): Contenido · Relés
+  const tabs = FTABS(r, [["content", T("f_content")], ["relays", relTabLabel(sn, e.events)]]);
+  if (r.tab === "relays") return tabs + relaysGroup(sn, e.events, "e:" + e.d);
+  let h = tabs + `<div class="badges">${encBadge(e.enc)}${sealed ? `<span class="badge lock">🔒 ${T("kr_protected")}</span>` : ""}<span class="badge">${esc(appName(e.app))}</span>${e.parts.length ? `<span class="badge">${TP("parts", e.parts.length)}</span>` : ""}<span class="badge">${size(e.bytes)}</span></div>`;
   h += `<div class="group"><dl class="info"><dt>d</dt><dd class="mono">${esc(e.d)}</dd><dt>kind</dt><dd>30078 · NIP-78</dd><dt>${T("info_updated")}</dt><dd>${fullDate(e.updated)}</dd>`;
   if (o?.manifest) for (const k of ["app", "profile", "v"]) if (o.manifest[k] != null && typeof o.manifest[k] !== "object") h += `<dt>${k}</dt><dd>${esc(o.manifest[k])}</dd>`;
   h += `</dl></div>`;
@@ -1338,7 +1865,6 @@ function item(sn, r) {
   h += `</div>`;
   if (unsealed != null) h += `<p class="small muted">${T("kr_readonly")}</p>`;
   if (e.enc !== "nip44" && e.enc !== "empty") h += `<p class="small muted">${T("edit_only_nip44")}</p>`;
-  h += relaysGroup(sn, e.events, "e:" + e.d);
   return h;
 }
 function edit(sn, r) {
@@ -1355,7 +1881,9 @@ function list(sn, r) {
   const a = acc(), e = sn.lists.find(x => address(x) === r.addr);
   if (!e) return `<p class="muted">${T("item_gone")}</p>`;
   const priv = st.listPriv[r.addr], pub = publicItems(e);
-  let h = `<div class="group"><dl class="info"><dt>kind</dt><dd>${e.kind}</dd>${tag(e, "d") ? `<dt>d</dt><dd class="mono">${esc(tag(e, "d"))}</dd>` : ""}<dt>${T("info_updated")}</dt><dd>${fullDate(e.created_at)}</dd></dl></div>`;
+  const tabs = st.draft?.addr === r.addr ? "" : FTABS(r, [["content", T("f_content")], ["relays", relTabLabel(sn, [e])]]);
+  if (r.tab === "relays" && tabs) return tabs + relaysGroup(sn, [e], "l:" + r.addr);
+  let h = tabs + `<div class="group"><dl class="info"><dt>kind</dt><dd>${e.kind}</dd>${tag(e, "d") ? `<dt>d</dt><dd class="mono">${esc(tag(e, "d"))}</dd>` : ""}<dt>${T("info_updated")}</dt><dd>${fullDate(e.created_at)}</dd></dl></div>`;
   const d = st.draft?.addr === r.addr ? st.draft : null;
   if (!d) {
     h += `<div class="group"><b>${T("list_public", pub.length)}</b>${pub.length ? pub.map(t => tagRow(t)).join("") : `<div class="small muted">${T("none")}</div>`}</div>`;
@@ -1368,7 +1896,6 @@ function list(sn, r) {
     }
     if (canSign(a)) h += `<div class="acts"><button class="btn" data-a="listedit" data-x="${esc(r.addr)}">${T("edit")}</button></div>`;
     h += `<p class="small muted">${T("lists_edit_note")}</p>`;
-    h += relaysGroup(sn, [e], "l:" + r.addr);
     return h;
   }
   h += `<p class="small muted">${T("lists_edit_rules")}</p>`;
@@ -1387,7 +1914,7 @@ function list(sn, r) {
 // ---------- Ajustes ----------
 function settings(sec) {
   if (!sec) {
-    const blocks = [["accounts"], ["appearance", "relays"], ["trash"], ["about"]];
+    const blocks = [["accounts"], ["appearance"], ["about"]];
     const icon = { accounts: "👥", appearance: "🎨", relays: "🛰", trash: "🗑", about: "ℹ" };
     const sum = {
       accounts: TP("accounts_count", st.accounts.length),
@@ -1531,7 +2058,7 @@ const ACT = {
   sacontent(el) { cur().content = el.checked; render(); },
   sago() { const q = $("#sa-q").value; cur().q = q; searchAll(q, !!cur().content); },
   saopen(el) {
-    const { pk, key } = JSON.parse(el.dataset.x), r = key.startsWith("e:") ? { v: "item", d: key.slice(2) } : { v: "list", addr: key.slice(2) };
+    const { pk, key } = JSON.parse(el.dataset.x), r = key.startsWith("v:") ? { v: "ev", id: key.slice(2) } : key.startsWith("e:") ? { v: "item", d: key.slice(2) } : { v: "list", addr: key.slice(2) };
     if (pk === st.active) return go(r);
     const keepSa = st.sa, keepCache = st.scache, s = cur();
     setActive(pk); st.sa = keepSa; st.scache = keepCache; st.route.push(s, r); render();
@@ -1545,6 +2072,13 @@ const ACT = {
   gcopy() { grpOpen("copy"); },
   gdel() { grpOpen("delete"); },
   gmore() {
+    if (cur().v === "act") {
+      const keys = folderKeys(cur()) || [];
+      return sheet(`<h3>${T("g_more")}</h3><p class="small muted">${T("act_sel_note")}</p>
+        <button class="row" data-a="gbefore"><span class="t"><div class="n">${T("act_sel_before")}</div></span></button>
+        <button class="row" data-a="gfolder"><span class="t"><div class="n">${T("act_sel_folder", keys.length)}</div></span></button>
+        <button class="row" data-a="gonly1"><span class="t"><div class="n">${T("act_sel_one")}</div></span></button>`);
+    }
     sheet(`<h3>${T("g_more")}</h3><button class="row" data-a="gall"><span class="t"><div class="n">${T("g_select_everything")}</div></span></button>${canSign(acc()) ? `<button class="row" data-a="gdelall" ${st.sel.size ? "" : "disabled"}><span class="t"><div class="n danger">${T("g_delete_all")}</div></span></button>` : ""}`);
   },
   gall() { const sn = snap(); st.sel = new Set([...sn.entries.map(e => "e:" + e.d), ...sn.lists.map(e => "l:" + address(e))]); closeLayer(); render(); },
@@ -1558,7 +2092,7 @@ const ACT = {
   grpadd() { const r = normRelay($("#addr-in").value); if (!r) { $("#addr-err").textContent = T("relay_invalid"); return; } const g = st.grp; if (!g.extra.includes(r)) g.extra.push(r); g.chosen.add(r); askMonitors([r]); grpRender(); },
   grpback() { grpRender(); },
   grpgo() {
-    const g = st.grp, relays = grpRelays().filter(r => g.chosen.has(r)), keys = [...st.sel];
+    const g = st.grp, relays = grpRelays().filter(r => g.chosen.has(r)), keys = grpKeys();
     if (g.kind === "copy") { st.grp = null; closeLayer(); run("groupCopy", { relays, keys }); return; }
     confirmDlg(TP("g_del_title", keys.length), T("g_del_body", relays.map(host).join(", ")), T("delete"), () => { st.grp = null; run("groupDelete", { relays, keys }); }, true);
   },
@@ -1571,6 +2105,71 @@ const ACT = {
     confirmDlg(T("copy_confirm_title", nameOf(t)), TP("g_acc_body", n), T("copy"), () => run("groupAccount", { keys: [...st.sel], target: t.pubkey }));
   },
   gdone() { st.sel = null; closeLayer(); render(); },
+  // ---------- TAN-006 ----------
+  tab(el) { st.sel = null; st.route = [{ v: el.dataset.x }]; history.replaceState({ n: 1 }, ""); render(); scrollTo(0, 0); },
+  actreload() { loadActivity(acc().pubkey, true); },
+  actf(el) { cur().f = el.dataset.x; render(); },
+  actsearch() { const r = cur(); r.searching = !r.searching; if (!r.searching) r.q = ""; render(); $("#aq")?.focus(); },
+  actmore() { cur().lim = (cur().lim || 200) + 200; render(); },
+  ftab(el) { cur().tab = el.dataset.x; render(); },
+  evcopy(el) { grpOpen("copy", null, ["v:" + el.dataset.x]); },
+  evdel(el) { const e = actEv(el.dataset.x); grpOpen("delete", holdersOf(snap(), e), ["v:" + e.id]); },
+  evexport(el) { const e = actEv(el.dataset.x); download(`nostr-${e.kind}-${e.id.slice(0, 12)}.json`, JSON.stringify(e, null, 2), "application/json"); toast(T("exported")); },
+  gexport() { const evs = [...st.sel].flatMap(k => { try { return eventsOf(k); } catch { return []; } }); download(`tansu-${stamp()}-${evs.length}.jsonl`, jsonl(evs), "application/x-ndjson"); toast(TP("act_exported", evs.length)); },
+  gbefore() {
+    dialog(`<h3>${T("act_sel_before")}</h3><input id="bf-d" class="in" type="date" value="${new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10)}"><p class="small muted">${T("act_sel_note")}</p>
+      <div class="acts"><button class="btn" data-a="close">${T("cancel")}</button><button class="btn p" data-a="gbeforego">${T("act_sel_choose")}</button></div>`);
+  },
+  gbeforego() { const d = Date.parse($("#bf-d").value) / 1000; if (!d) return; actList(snap(), cur()).filter(e => e.created_at < d).forEach(e => st.sel.add("v:" + e.id)); closeLayer(); render(); },
+  gfolder() { (folderKeys(cur()) || []).forEach(k => st.sel.add(k)); closeLayer(); render(); },
+  gonly1() { const sn = snap(); actList(sn, cur()).filter(e => holdersOf(sn, e).length === 1).forEach(e => st.sel.add("v:" + e.id)); closeLayer(); render(); },
+  repf(el) { cur().rf = el.dataset.x; render(); },
+  repsel(el) { const s = cur().rsel ||= new Set(), k = el.dataset.x; s.has(k) ? s.delete(k) : s.add(k); render(); },
+  spamask() {
+    const n = cur().rsel?.size || 0; if (!n) return;
+    dialog(`<h3>${TP("spam_title", n)}</h3>
+      <label class="chk"><input type="checkbox" id="sp-mute" checked> ${T("spam_mute")}</label>
+      <label class="chk"><input type="checkbox" id="sp-report"> ${T("spam_report")}</label>
+      <p class="small muted">${T("spam_report_note")}</p><p class="small muted">${T("spam_cant_delete")}</p><p class="small muted">${T("spam_not_kiroku")}</p>
+      <div class="acts"><button class="btn" data-a="close">${T("cancel")}</button><button class="btn p" data-a="spamgo">${T("spam_done")}</button></div>`);
+  },
+  spamgo() {
+    const r = cur(), mute = $("#sp-mute").checked, report = $("#sp-report").checked; if (!mute && !report) return;
+    const pks = [...r.rsel], ids = (repliesOf(r.id) || []).filter(x => r.rsel.has(x.pubkey)).map(x => ({ pk: x.pubkey, id: x.id }));
+    closeLayer(); run("spam", { pks, ids, mute, report }).then(ok => { if (ok) { r.rsel = new Set(); render(); } });
+  },
+  async exportall() {
+    const sn = snap(), a = acc();
+    if (!sn.act?.done) { await loadActivity(a.pubkey); }
+    const evs = allSigned(snap()); download(`tansu-${shortNpub(a.pubkey).replace("…", "-")}-${stamp()}.jsonl`, jsonl(evs), "application/x-ndjson");
+    toast(TP("act_exported", evs.length));
+  },
+  importdlg() {
+    dialog(`<h3>${T("tl_import")}</h3><p class="small">${T("imp_intro")}</p><input id="imp-f" type="file" accept=".jsonl,.json,.txt,application/json"><div id="imp-err" class="err"></div>
+      <div class="acts"><button class="btn" data-a="close">${T("cancel")}</button></div>`);
+  },
+  imprel(el) { const g = st.imp.chosen, r = el.dataset.x; g.has(r) ? g.delete(r) : g.add(r); importSheet(); },
+  impgo() { const relays = [...st.imp.chosen]; closeLayer(); run("importEvents", { relays }); },
+  agedlg() {
+    const f = actOf()?.folders || {};
+    dialog(`<h3>${T("tl_age")}</h3><p class="small muted">${T("tl_age_sub")}</p>
+      <label class="field"><span>${T("age_type")}</span><select id="age-k" class="in">${Object.keys(AFOLDERS).map(k => `<option value="${k}">${T("act_f_" + k)} (${(f[k] || []).length})</option>`).join("")}</select></label>
+      <label class="field"><span>${T("age_before")}</span><input id="age-d" class="in" type="date" value="${new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10)}"></label>
+      <p class="small muted">${T("act_sel_note")}</p><div class="acts"><button class="btn" data-a="close">${T("cancel")}</button><button class="btn p" data-a="agego">${T("act_sel_choose")}</button></div>`);
+  },
+  agego() {
+    const k = $("#age-k").value, d = Date.parse($("#age-d").value) / 1000; if (!d) return;
+    closeLayer(); st.route.push({ v: "act", k }); history.pushState({ n: st.route.length }, "");
+    st.sel = new Set((actOf()?.folders[k] || []).filter(e => e.created_at < d).map(e => "v:" + e.id)); render();
+  },
+  resendask() {
+    const sn = snap(), all = sn.act?.folders.deletions || [], skip = partialDel.get(), dels = all.filter(e => !skip.has(e.id)), relays = sn.relays.filter(r => sn.reached.has(r));
+    const miss = relays.map(r => [r, dels.filter(e => !holdersOf(sn, e).includes(r)).length]);
+    const n = miss.reduce((x, [, k]) => x + k, 0), part = all.length - dels.length;
+    dialog(`<h3>${T("tl_resend")}</h3><p class="small">${TP("resend_body", dels.length)}</p>${part ? `<p class="small muted">${TP("resend_partial", part)}</p>` : ""}<div class="gres">${miss.map(([r, k]) => `<div>${k ? "⇪" : "✓"} ${esc(T("resend_relay", host(r), k))}</div>`).join("")}</div>
+      <p class="small muted">${T("resend_note")}</p><div class="acts"><button class="btn" data-a="close">${T("cancel")}</button><button class="btn p" data-a="resendgo" ${n ? "" : "disabled"}>${TP("resend_go", n)}</button></div>`);
+  },
+  resendgo() { closeLayer(); run("resend"); },
   relayretry(el) { delete st.info[el.dataset.x]; closeLayer(); refresh(); },
   copythis(el) { const o = JSON.parse(el.dataset.x); closeLayer(); run("copyItems", { relay: o.relay, keys: [o.key] }); },
   pickopen(el) { const o = JSON.parse(el.dataset.x); pickOpen(o.relay, o.cur); },
@@ -1697,13 +2296,22 @@ document.addEventListener("input", ev => {
   const k = ev.target.dataset?.in; if (!k) return;
   if (k === "q") { st.q = ev.target.value; render(); }
   if (k === "edit") { st.edit.text = ev.target.value; st.edit.err = ""; }
+  if (k === "aq") { cur().q = ev.target.value; render(); }
 });
 document.addEventListener("input", ev => {
   if (ev.target.id === "pk-q" && st.pk) { st.pk.q = ev.target.value; pickBody(); }
 });
+// Volver a subir desde un archivo: se lee aquí, en el navegador; solo eventos firmados por esta cuenta que verifican
+document.addEventListener("change", async ev => {
+  if (ev.target.id !== "imp-f" || !ev.target.files?.[0]) return;
+  const text = await ev.target.files[0].text(), r = parseImport(text, acc().pubkey);
+  if (!r.events.length) { $("#imp-err").textContent = T("imp_none"); return; }
+  const sn = snap();
+  st.imp = { ...r, chosen: new Set(sn.relays.filter(x => sn.reached.has(x))) }; importSheet();
+});
 document.addEventListener("keydown", ev => {
   if (ev.key === "Enter" && ev.target.id === "sa-q") { ACT.sago(); return; }
-  if (ev.key === "Escape" && $("#layer").innerHTML) { st.pk = null; st.grp = null; closeLayer(); }
+  if (ev.key === "Escape" && $("#layer").innerHTML) { st.pk = null; st.grp = null; st.imp = null; closeLayer(); }
   else if (ev.key === "Escape" && st.sel) { st.sel = null; render(); }
   if (ev.key === "Enter" && ev.target.id === "bunker-in") loginBunker();
   if (ev.key === "Enter" && ev.target.id === "npub-in") loginNpub();

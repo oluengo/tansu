@@ -42,6 +42,27 @@ seed.push(
   finalizeEvent({ kind: 30166, created_at: T0 - 600, tags: [["d", "wss://relay.damus.io/"], ["rtt-open", "150"]], content: "" }, MON),
   finalizeEvent({ kind: 30166, created_at: T0 - 900, tags: [["d", "wss://nos.lol/"], ["rtt-open", "300"]], content: "" }, MON),
 );
+// Actividad (TAN-006): notas propias, respuestas de otros (2 bots y un seguido), reacción, zap, mensaje, borrado y un tipo raro
+const B1 = hexToBytes("44".repeat(32)), B2 = hexToBytes("55".repeat(32)), LNS = hexToBytes("66".repeat(32));
+const n1 = ev(1, [], "Probando el nuevo diseño del blog. Más limpio y con menos ruido.", T0 - 3600);
+const n2 = ev(1, [["e", "ff".repeat(32), "", "reply"], ["p", "ee".repeat(32)]], "Gracias! La versión 0.12 lo arregla", T0 - 7200);
+const n3 = ev(1, [], "Radio nueva en Wavestr: jazz desde Lisboa", T0 - 9000);
+const n4 = ev(1, [], "Buenos días Nostr", 1_704_200_000);
+const spamText = "🚀 Gana 10x con este token: t.me/moon";
+const zr = ev(9734, [["p", "ee".repeat(32)], ["amount", "21000"], ["relays", "wss://nos.lol"]], "", T0 - 500);
+const ACTIVITY = [n1, n2, n3, n4,
+  ev(7, [["e", "ab".repeat(32)], ["p", "ee".repeat(32)]], "+", T0 - 100),
+  ev(5, [["e", "dd".repeat(32)], ["k", "1"]], "", T0 - 200),
+  ev(4, [["p", "ee".repeat(32)]], "c2VjcmV0?iv=aXY=", T0 - 300),
+  ev(0, [], JSON.stringify({ name: "Prueba" }), T0 - 400),
+  ev(1018, [["e", "ab".repeat(32)]], "", T0 - 600),
+  finalizeEvent({ kind: 9735, created_at: T0 - 490, tags: [["p", "ee".repeat(32)], ["P", PK], ["description", JSON.stringify(zr)]], content: "" }, LNS),
+  finalizeEvent({ kind: 1, created_at: T0 - 1000, tags: [["e", n1.id], ["p", PK]], content: "Me gusta mucho, más legible" }, F1),
+  finalizeEvent({ kind: 1, created_at: T0 - 900, tags: [["e", n1.id], ["p", PK]], content: spamText }, B1),
+  finalizeEvent({ kind: 1, created_at: T0 - 880, tags: [["e", n1.id], ["p", PK]], content: spamText + " " }, B2),
+  ...[1, 2, 3].map(i => finalizeEvent({ kind: 1, created_at: T0 - 800 - i, tags: [], content: spamText }, B1)),
+];
+seed.push(...ACTIVITY);
 if (parts.length < 2) throw new Error("se esperaban varias partes");
 
 const FAKE = `;(function(){
@@ -52,7 +73,9 @@ const FAKE = `;(function(){
   const save = s => localStorage.setItem("__relays", JSON.stringify(s));
   const dTag = e => (e.tags.find(t => t[0] === "d") || [])[1] || "";
   const addr = e => e.kind + ":" + e.pubkey + ":" + (e.kind >= 30000 ? dTag(e) : "");
-  const match = (e, f) => (!f.kinds || f.kinds.includes(e.kind)) && (!f.authors || f.authors.includes(e.pubkey));
+  const match = (e, f) => (!f.kinds || f.kinds.includes(e.kind)) && (!f.authors || f.authors.includes(e.pubkey)) && (!f.ids || f.ids.includes(e.id))
+    && (f.until == null || e.created_at <= f.until) && (f.since == null || e.created_at >= f.since)
+    && Object.keys(f).filter(k => k[0] === "#").every(k => e.tags.some(t => t[0] === k.slice(1) && f[k].includes(t[1])));
   const at = (s, url) => (s[url] ||= JSON.parse(localStorage.getItem("__seed") || "[]").filter(e => !(url === "wss://nos.lol" && dTag(e) === "wavestr/favorites")));
   window.__published = [];
   window.TansuNostr = Object.assign({}, real, {
@@ -87,7 +110,7 @@ try {
   await ctx.addInitScript({ content: `if (!localStorage.getItem("__seed")) localStorage.setItem("__seed", ${JSON.stringify(JSON.stringify(seed))});` });
   await ctx.route("**/nostr.js", async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()) + FAKE }); });
   const page = await ctx.newPage();
-  const errors = []; page.on("pageerror", e => errors.push(e.message));
+  const errors = []; page.on("pageerror", e => { errors.push(e.message); console.log("ERROR JS: " + e.message + " " + (e.stack || "").split("\n").slice(1, 3).join(" ")); });
   await page.goto("http://127.0.0.1:8099/");
   await page.waitForSelector(".welcome");
   ok(await page.locator("text=Añadir con extensión del navegador").count() === 1, "bienvenida en castellano con login por extensión");
@@ -102,6 +125,8 @@ try {
   await page.click('.row .n:text-is("Wavestr")');
   ok(await page.locator(".row", { hasText: "favorites" }).locator("text=1/2 relays").count() === 1, "aviso en la lista: 1/2 relays al día");
   await page.click("text=favorites");
+  ok(await page.locator(".ftabs button").count() === 2 && (await page.locator(".ftabs").textContent()).includes("Relés · 1/2"), "ficha con pestañas Contenido · Relés (1/2)");
+  await page.click("[data-a=ftab][data-x=relays]");
   const rel = async host => (await page.locator(".tagrow", { hasText: host }).textContent()) || "";
   ok((await rel("relay.damus.io")).includes("al día"), "damus: al día");
   ok((await rel("nos.lol")).includes("no está"), "nos.lol: no está");
@@ -118,7 +143,7 @@ try {
   ok((await rel("nos.lol")).includes("no está") && (await rel("relay.damus.io")).includes("al día"), "borrado solo de nos.lol; damus sigue al día");
   const del = (await page.evaluate(() => window.__published)).find(e => e.kind === 5);
   ok(!!del && del.tags.some(t => t[0] === "a" && t[1].endsWith(":wavestr/favorites")), "petición de borrado NIP-09 firmada");
-  ok(await page.evaluate(() => (JSON.parse(localStorage.getItem("__relays"))["wss://relay.damus.io"] || []).every(e => e.kind !== 5)), "la petición de borrado solo fue a nos.lol");
+  ok(await page.evaluate(() => (JSON.parse(localStorage.getItem("__relays"))["wss://relay.damus.io"] || []).every(e => e.kind !== 5 || !e.tags.some(t => (t[1] || "").endsWith(":wavestr/favorites")))), "la petición de borrado solo fue a nos.lol");
   // Copiar a un relay que no es de la cuenta
   await page.click("button:text('Copiar este dato a otro relay…')");
   await page.fill("#other-in", "otro.example.com");
@@ -149,8 +174,8 @@ try {
   // Simula que damus pierde la lista de silenciados (sin borrarla tú) y recarga
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://relay.damus.io"] = s["wss://relay.damus.io"].filter(e => e.kind !== 10000); localStorage.setItem("__relays", JSON.stringify(s)); });
   await page.click("button[data-a=refresh]"); await page.waitForTimeout(800);
-  // Listado completo de relays
-  await page.click("button:text('3 relays')");
+  // Pestaña Relés (antes en el pie y en Ajustes)
+  await page.click(".bnav button[data-x=relays]");
   await page.waitForSelector(".rcard");
   await page.waitForTimeout(500);
   const card = async h => (await page.locator(".rcard", { hasText: h }).textContent()) || "";
@@ -184,7 +209,9 @@ try {
   await page.click(".chips.filters button:text('Sin respuesta')");
   ok(await page.locator(".rcard").count() === 1 && (await page.locator(".rcard").textContent()).includes("primal"), "filtro sin respuesta: primal");
   await page.screenshot({ path: "/tmp/web-relays-list.png", fullPage: true });
-  await page.goBack();
+  await page.click(".chips.filters button:text('Todos')");
+  ok((await page.locator(".rcard", { hasText: "Damus" }).textContent()).includes(" %"), "cada relay con el % de lo que tiene");
+  await page.click(".bnav button[data-x=home]");
   await page.evaluate(() => { window.__published = []; });
 
   // Copia por partes de Usus: descifrar, ver, editar y guardar
@@ -287,8 +314,9 @@ try {
   // TAN-003: usus/backup solo en damus → en riesgo; elegirlo y copiarlo
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://nos.lol"] = (s["wss://nos.lol"] || []).filter(e => !(e.kind === 30078 && e.tags[0][1].startsWith("usus/backup"))); localStorage.setItem("__relays", JSON.stringify(s)); });
   await page.click("button[data-a=refresh]"); await page.waitForTimeout(800);
-  ok(await page.locator(".riskbar").count() === 1, "inicio: aviso de datos en riesgo");
-  await page.click(".riskbar");
+  ok(await page.locator(".bnav .dot").count() === 1, "punto en Herramientas: hay algo en riesgo");
+  await page.click(".bnav button[data-x=tools]");
+  await page.click(".row:has-text('En riesgo')");
   const rk = await page.locator("#app").textContent();
   ok(rk.includes("usus/backup") && rk.includes("solo en relay.damus.io"), "en riesgo: usus/backup, solo en damus");
   await page.click("button:has-text('Elegir y copiar…')");
@@ -299,13 +327,13 @@ try {
   await page.click(".pk-bar button:has-text('Copiar a 1 relay')");
   await page.waitForSelector(".gres"); await idle(page);
   await page.click(".dialog button:text('Hecho')");
-  ok(!(await page.locator("#app").textContent()).includes("solo en relay.damus.io") || !(await page.locator("#app").textContent()).includes("usus/backup"), "usus/backup ya no está en riesgo");
-  await page.click("button[aria-label='Volver']");
+  ok(!(await page.locator("#app").textContent()).includes("usus/backup"), "usus/backup ya no está en riesgo");
+  await page.click("button[aria-label='Volver']"); await page.click(".bnav button[data-x=home]");
 
   // TAN-004: buscar en todas las cuentas y dentro del contenido
-  await page.fill("#q", "Japón");
-  ok((await page.locator("#app").textContent()).includes("No hay nada"), "búsqueda normal: no mira dentro del contenido");
-  await page.click("button:has-text('Buscar en todas las cuentas y dentro del contenido…')");
+  await page.click("button[aria-label='Buscar en todo']");
+  await page.fill("#sa-q", "Japón"); await page.click("button[data-a=sago]"); await page.waitForFunction(() => !document.querySelector("button[data-a=sago]")?.disabled);
+  ok((await page.locator("#app").textContent()).includes("No hay nada"), "búsqueda por nombre: no mira dentro del contenido");
   await page.click("#sa-c");
   ok((await page.locator("#app").textContent()).includes("no se guarda ningún índice"), "avisa: solo en memoria");
   await page.click("button[data-a=sago]");
@@ -319,13 +347,13 @@ try {
   await page.click("button[data-a=saopen]:has-text('favorites')");
   ok((await page.locator(".top").textContent()).includes("favorites"), "abre el resultado");
   await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
-  await page.fill("#q", "");
 
   // TAN-005: nos.lol con una versión antigua de favoritos → comparar y sobrescribir
   const oldFav = ev(30078, [["d", "wavestr/favorites"]], enc(JSON.stringify({ stations: ["vieja"], tema: "claro" })), 1_600_000_000);
   await page.evaluate(o => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://nos.lol"] = (s["wss://nos.lol"] || []).filter(e => !(e.kind === 30078 && e.tags[0][1] === "wavestr/favorites")).concat([o]); localStorage.setItem("__relays", JSON.stringify(s)); }, oldFav);
   await page.click("button[data-a=refresh]"); await page.waitForTimeout(800);
   await page.click(".row:has-text('Wavestr')"); await page.click(".row .n:text-is('favorites')");
+  await page.click("[data-a=ftab][data-x=relays]");
   await page.click("button[data-a=cmpopen]");
   await page.waitForSelector(".sheet .seg"); await page.waitForTimeout(200);
   const cs = await page.locator(".sheet").textContent();
@@ -352,9 +380,111 @@ try {
   ok(await page.locator("#kr-pw").count() === 1, "volver a bloquear");
   await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
 
-  // Papelera y restaurar
-  await page.click("button[aria-label='Ajustes']");
-  await page.click("text=Papelera");
+  // TAN-006: Actividad en 5 grupos, carpeta de Notas, ficha con Respuestas y spam, Herramientas
+  const relaysNow = () => page.evaluate(() => JSON.parse(localStorage.getItem("__relays")));
+  await page.click(".bnav button[data-x=activity]");
+  await page.waitForSelector(".row:has-text('Notas')", { timeout: 15000 });
+  const cnt = async n => ((await page.locator(".row", { hasText: n }).first().locator(".cnt").textContent()) || "").trim();
+  ok(await cnt("Notas") === "4" && await cnt("Reacciones") === "1" && await cnt("Zaps enviados") === "1" && await cnt("Mensajes privados") === "1", "actividad: notas 4, reacciones 1, zaps 1 (sacado del recibo), mensajes 1");
+  ok(+await cnt("Borrados que has pedido") >= 1 && await cnt("Otros tipos") === "1" && await cnt("Perfil, relés y buzón") === "2", `actividad: borrados ${await cnt("Borrados que has pedido")}, otros tipos ${await cnt("Otros tipos")}, cuenta ${await cnt("Perfil, relés y buzón")} (perfil y seguidos)`);
+  for (const g of ["Publicado", "Interacciones", "Privado", "Cuenta", "Sistema"]) ok(await page.locator(".sec", { hasText: g }).count() === 1, "grupo " + g);
+  await page.screenshot({ path: "/tmp/web-act.png", fullPage: true });
+  await page.click(".row:has-text('Notas')");
+  await page.waitForSelector(".row:has-text('Probando el nuevo diseño')");
+  await page.waitForFunction(() => document.querySelector("#app").textContent.includes("2 spam?"), null, { timeout: 15000 });
+  const r1 = await page.locator(".row", { hasText: "Probando el nuevo diseño" }).textContent();
+  ok(r1.includes("3 respuestas") && r1.includes("2 spam?"), "nota con «↳ 3 respuestas» y «2 spam?»");
+  ok(await page.locator(".row", { hasText: "Probando" }).locator(".dots i").count() === 3, "puntos por relay (3 relays de la cuenta)");
+  await page.click(".chips.filters button:text('Respuestas')");
+  ok(await page.locator("#app .row").count() === 1 && (await page.locator("#app .row").textContent()).includes("Gracias"), "filtro Respuestas: solo la respuesta propia");
+  await page.click(".chips.filters button:text('Todas')");
+  await page.click("button[data-a=actsearch]"); await page.fill("#aq", "jazz");
+  ok(await page.locator("#app .row").count() === 1 && (await page.locator("#app .row").textContent()).includes("Lisboa"), "búsqueda en el texto");
+  await page.click("button[data-a=actsearch]");
+  await page.screenshot({ path: "/tmp/web-notas.png", fullPage: true });
+  await page.click(".row:has-text('Probando el nuevo diseño')");
+  ok((await page.locator(".ftabs").textContent()).includes("Respuestas · 3") && (await page.locator("#app").textContent()).includes("Probando el nuevo diseño"), "ficha de la nota: Contenido · Relés · Respuestas · 3");
+  await page.click("[data-a=ftab][data-x=replies]");
+  ok((await page.locator(".chips.filters").textContent()).includes("Posible spam · 2") && (await page.locator(".chips.filters").textContent()).includes("De quien sigo · 1"), "filtros: posible spam 2, de quien sigo 1");
+  ok(await page.locator(".row .cb.on").count() === 0, "nunca marca nada solo");
+  const bot = page.locator("div.row", { hasText: spamText }).first();
+  ok((await bot.textContent()).includes("sin perfil") && (await bot.textContent()).includes("enlaces") && (await page.locator("#app").textContent()).includes("mismo texto ×"), "pistas: sin perfil, enlaces, mismo texto");
+  ok((await page.locator("div.row", { hasText: "Me gusta mucho" }).textContent()).includes("sigues"), "respuesta de quien sigues, marcada «sigues»");
+  await page.click(".chips.filters button:has-text('Posible spam')");
+  for (const b of await page.locator("button[data-a=repsel]").all()) await b.click();
+  await page.screenshot({ path: "/tmp/web-spam.png", fullPage: true });
+  await page.click("button:has-text('Es spam (2)')");
+  ok(await page.locator("#sp-mute").isChecked() && !(await page.locator("#sp-report").isChecked()), "silenciar marcado; denunciar (NIP-56) desmarcado");
+  await page.evaluate(() => { window.__published = []; });
+  await page.click(".dialog button:text('Hecho')"); await idle(page);
+  pub = await page.evaluate(() => window.__published);
+  const mute = pub.find(e => e.kind === 10000), mp = mute ? JSON.parse(dec(mute.content)) : [];
+  ok(!!mute && JSON.stringify(mute.tags) === JSON.stringify([["p", "aa".repeat(32)]]) && [getPublicKey(B1), getPublicKey(B2)].every(k => mp.some(t => t[0] === "p" && t[1] === k)) && mp.some(t => t[1] === "airdrop"), "silenciadas en la parte privada de la lista (conserva lo que tenía)");
+  ok(!pub.some(e => e.kind === 1984), "sin denuncia pública si no se marca");
+  // Relés de la nota: borrar solo de nos.lol (petición con e, sin a)
+  await page.click("[data-a=ftab][data-x=relays]");
+  ok((await page.locator(".tagrow", { hasText: "nos.lol" }).textContent()).includes("al día"), "la nota está en nos.lol");
+  await page.locator(".tagrow", { hasText: "nos.lol" }).locator("button:text('Eliminar')").click();
+  await page.click(".dialog button:text('Eliminar')"); await idle(page);
+  const dn = (await page.evaluate(() => window.__published)).find(e => e.kind === 5);
+  ok(!!dn && dn.tags.some(t => t[0] === "e" && t[1] === n1.id) && !dn.tags.some(t => t[0] === "a") && dn.tags.some(t => t[0] === "k" && t[1] === "1"), "borrar de aquí: NIP-09 con e y k, sin a");
+  ok((await page.locator(".tagrow", { hasText: "nos.lol" }).textContent()).includes("no está"), "tras borrar: nos.lol no la tiene");
+  await page.locator(".tagrow", { hasText: "nos.lol" }).locator("button:has-text('Copiar aquí')").click(); await idle(page);
+  ok((await relaysNow())["wss://nos.lol"].some(e => e.id === n1.id), "copiar aquí: la misma nota, ya firmada");
+  await page.click("button[aria-label='Volver']");
+  // Solo en un relay y solo en caché
+  await page.evaluate(([a, b]) => { const s = JSON.parse(localStorage.getItem("__relays")); for (const u in s) s[u] = s[u].filter(e => e.id !== b && (u !== "wss://nos.lol" || e.id !== a)); localStorage.setItem("__relays", JSON.stringify(s)); }, [n3.id, n4.id]);
+  await page.click(".bnav button[data-x=activity]"); await page.click("button[data-a=actreload]");
+  await page.waitForSelector(".row:has-text('Notas')"); await page.click(".row:has-text('Notas')");
+  await page.waitForSelector(".row:has-text('Buenos días')");
+  ok((await page.locator(".row", { hasText: "Buenos días" }).textContent()).includes("solo en caché"), "«solo en caché» si ya no está en ningún relay");
+  ok((await page.locator(".row", { hasText: "Lisboa" }).textContent()).includes("1 relé"), "«1 relé» si solo está en uno");
+  await page.click(".chips.filters button:has-text('En riesgo')");
+  ok(await page.locator("#app .row").count() === 2, "filtro En riesgo: las dos");
+  await page.click(".chips.filters button:text('2024')");
+  ok(await page.locator("#app .row").count() === 1, "filtro por año");
+  await page.click(".chips.filters button:text('Todas')");
+  // Elegir varias: atajo «solo en 1 relé» y exportar
+  await page.click("button[aria-label='Seleccionar']");
+  ok(await page.locator(".gbar button:has-text('Exportar')").isDisabled(), "selección: nada elegido de entrada");
+  await page.click(".gbar button:has-text('Más')"); await page.click("button:has-text('Solo en 1 relé')");
+  ok((await page.locator(".top h1").textContent()).trim() === "1 elegido", "atajo: solo en 1 relé");
+  const [dl1] = await Promise.all([page.waitForEvent("download"), page.click(".gbar button:has-text('Exportar')")]);
+  const exp1 = readFileSync(await dl1.path(), "utf8").trim().split("\n").map(l => JSON.parse(l));
+  ok(exp1.length === 1 && exp1[0].id === n3.id && exp1[0].sig === n3.sig, "exportar lo elegido: .jsonl con el evento firmado tal cual");
+  await page.click("button[aria-label='Salir de la selección']");
+  await page.click(".row:has-text('Buenos días')"); await page.click("[data-a=ftab][data-x=relays]");
+  await page.locator(".tagrow", { hasText: "relay.damus.io" }).locator("button:has-text('Copiar aquí')").click(); await idle(page);
+  ok((await relaysNow())["wss://relay.damus.io"].some(e => e.id === n4.id), "lo que solo estaba en caché se vuelve a subir tal cual");
+  await page.click("button[aria-label='Volver']");
+  // Herramientas: exportar todo, volver a subir, reenviar borrados
+  await page.click(".bnav button[data-x=tools]");
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.click(".row:has-text('Exportar todo')")]);
+  const exp2 = readFileSync(await dl2.path(), "utf8").trim().split("\n").map(l => JSON.parse(l));
+  ok(exp2.some(e => e.id === n1.id) && exp2.some(e => e.kind === 30078) && exp2.some(e => e.kind === 10000) && exp2.some(e => e.id === zr.id), "exportar todo: datos, listas y actividad (también el zap)");
+  await page.evaluate(id => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://nos.lol"] = s["wss://nos.lol"].filter(e => e.id !== id); localStorage.setItem("__relays", JSON.stringify(s)); }, n2.id);
+  await page.click(".row:has-text('Volver a subir')");
+  await page.setInputFiles("#imp-f", { name: "copia.jsonl", mimeType: "application/json", buffer: Buffer.from([n2, finalizeEvent({ kind: 1, created_at: T0, tags: [], content: "de otro" }, B2)].map(e => JSON.stringify(e)).join("\n")) });
+  await page.waitForSelector(".pk-bar");
+  ok((await page.locator(".sheet").textContent()).includes("1 evento de esta cuenta") && (await page.locator(".sheet").textContent()).includes("1 de otras cuentas"), "volver a subir: solo lo de esta cuenta");
+  await page.click(".pk-bar button"); await page.waitForSelector(".gres"); await idle(page);
+  ok((await relaysNow())["wss://nos.lol"].some(e => e.id === n2.id), "subido de nuevo a nos.lol");
+  await page.click(".dialog button:text('Hecho')");
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("__relays")); s["wss://nos.lol"] = s["wss://nos.lol"].filter(e => !(e.kind === 5 && e.tags.some(t => t[1] === "dd".repeat(32)))); localStorage.setItem("__relays", JSON.stringify(s)); });
+  await page.click(".bnav button[data-x=activity]"); await page.click("button[data-a=actreload]"); await page.waitForSelector(".row:has-text('Notas')");
+  await page.click(".bnav button[data-x=tools]"); await page.click(".row:has-text('Reenviar mis borrados')");
+  ok((await page.locator(".dialog").textContent()).includes("nos.lol: faltan 1"), "reenviar borrados: a nos.lol le falta 1");
+  ok((await page.locator(".dialog").textContent()).includes("no se reenvían a los demás"), "avisa: lo borrado solo de algunos relays no se extiende");
+  await page.click(".dialog button[data-a=resendgo]"); await page.waitForSelector(".gres"); await idle(page);
+  ok((await relaysNow())["wss://nos.lol"].some(e => e.kind === 5 && e.tags.some(t => t[1] === "dd".repeat(32))), "borrado reenviado tal cual");
+  ok((await relaysNow())["wss://relay.damus.io"].every(e => e.kind !== 5 || !e.tags.some(t => (t[1] || "").endsWith(":wavestr/favorites") || t[1] === n1.id)), "los «Borrar de aquí» de nos.lol no llegan a damus");
+  await page.click(".dialog button:text('Hecho')");
+  await page.screenshot({ path: "/tmp/web-tools.png", fullPage: true });
+  await page.click(".bnav button[data-x=home]");
+
+  // Papelera y restaurar (ahora en Herramientas)
+  await page.click(".bnav button[data-x=tools]");
+  await page.click(".row:has-text('Papelera')");
   ok(await page.locator("text=otra/ajustes").count() === 1, "copia local en la papelera");
   ok(await page.locator(".row", { hasText: "otra/ajustes" }).locator("button:text('Restaurar')").isDisabled(), "lo que estaba sin cifrar no se vuelve a publicar");
   const ususPub = async () => (await page.evaluate(() => window.__published)).filter(e => e.kind === 30078 && e.tags[0][1].startsWith("usus/backup")).length;
@@ -367,13 +497,15 @@ try {
   ok(await ususPub() - ususBefore === parts.length + 1, "copia anterior de Usus restaurada (todas sus partes)");
 
   // Acerca de: créditos y apoyo; tema oscuro
-  await page.click("button[aria-label='Volver']");
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Ajustes']");
+  ok(!(await page.locator("#app").textContent()).includes("Papelera") && !(await page.locator("#app").textContent()).includes("Relays de Tansu"), "Ajustes: cuentas, idioma y tema, acerca de (relés y papelera en sus pestañas)");
   await page.click("text=Acerca de");
   ok(await page.locator("text=Purple Nostrich de SovrynMatt").count() === 1, "créditos del icono");
   await page.screenshot({ path: "/tmp/web-5-acerca.png", fullPage: true });
   await page.click("button[aria-label='Volver']"); await page.click("text=Apariencia e idioma");
   await page.click("button:text('Oscuro')"); await page.click("button:text('Català')");
   await page.click("button[aria-label='Tornar']"); await page.click("button[aria-label='Tornar']");
+  await page.click(".bnav button[data-x=home]");
   await page.screenshot({ path: "/tmp/web-6-fosc.png" });
   ok(await page.locator("text=Dades d'apps (NIP-78)").count() === 1, "cambio a català");
 
