@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tansu · demo TAN-007: ¿clave filtrada? y actividad que quizá no es tuya</title>
+<style>
+:root{--bg:#F7F7F4;--card:#fff;--ink:#1E2230;--muted:#6B7080;--line:#E7E6E1;--soft:#EDECE7;--accent:#3D4FA8;--accent-soft:#E9ECF8;--ok:#2E8B57;--ok-soft:#EEF6F0;--warn:#C77A12;--warn-soft:#FBF0DE;--danger:#B3372F;--danger-soft:#F8E5E3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{max-width:1200px;margin:0 auto;padding:20px 16px 4px}
+h1{font-size:18px;margin:0 0 4px}
+.lead{color:var(--muted);font-size:13.5px;margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;max-width:1200px;margin:12px auto 0;padding:0 16px}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px;display:none;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.wrap.on{display:flex}
+.phone{width:360px;background:var(--bg);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:620px}
+.body{flex:1}
+.top{display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.top b{flex:1;font-size:16px}
+.acc{display:flex;align-items:center;gap:6px;flex:1;font-weight:600}
+.av{width:26px;height:26px;border-radius:50%;background:#8A6FD1;color:#fff;display:grid;place-items:center;font-size:12px}
+.ib{width:30px;height:30px;display:grid;place-items:center;color:var(--muted);font-size:17px}
+.nav{display:flex;background:var(--card);border-top:1px solid var(--line)}
+.nav span{flex:1;text-align:center;padding:8px 0 10px;font-size:11.5px;color:var(--muted)}
+.nav span i{display:block;font-style:normal;font-size:18px}
+.nav span.on{color:var(--accent);font-weight:600}
+.sec{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 14px 6px}
+.row{display:flex;align-items:center;gap:11px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent);font-size:16px}
+.ico.n{background:var(--ok-soft);color:var(--ok)} .ico.w{background:var(--warn-soft);color:var(--warn)} .ico.g{background:var(--soft);color:var(--muted)}
+.row .t{flex:1;min-width:0}
+.row .t div:first-child{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnt{font-size:13px;color:var(--muted)}
+.dots{display:flex;gap:3px;margin-top:3px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:block}
+.dots i.x{background:var(--line)}
+.badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.badge.w{background:var(--warn-soft);color:var(--warn)} .badge.d{background:var(--danger-soft);color:var(--danger)} .badge.a{background:var(--accent-soft);color:var(--accent)}
+.chips{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line)}
+.chips span{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.chips span.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft)}
+.bar{display:flex;gap:8px;padding:10px 12px;background:var(--card);border-top:1px solid var(--line)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;font-size:13px;flex:1;text-align:center}
+.btn.p{background:var(--accent);color:#fff;border-color:var(--accent)} .btn.d{color:var(--danger)}
+.card{background:var(--card);margin:10px 12px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.seg{display:flex;margin:10px 12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg span{flex:1;text-align:center;padding:7px;font-size:13px;background:var(--card)}
+.seg span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.rl{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.rl:first-child{border-top:0}
+.rl b{font-weight:500;flex:1}
+.ok{color:var(--ok)} .no{color:var(--danger)}
+.a{color:var(--accent);font-size:12.5px}
+.ck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--muted);flex:none}
+.ck.on{background:var(--accent);border-color:var(--accent)}
+.sel{background:var(--accent-soft)}
+.note{font-size:14.5px;margin:6px 0}
+.cap{max-width:420px;color:var(--muted);font-size:13px}
+.cap b{color:var(--ink)}
+.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:5px}
+.meter i{display:block;height:100%;background:var(--accent)}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.map div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
+.map b{display:block;font-size:13px;margin-bottom:2px;color:var(--ink)}
+</style>
+<style>
+.dlg{background:var(--card);margin:14px 12px;border:1px solid var(--line);border-radius:14px;padding:14px}
+.dlg h3{margin:0 0 8px;font-size:15.5px}
+.dlg p,.dlg li{font-size:13.5px;margin:6px 0}
+.dlg ul{padding-left:18px;margin:6px 0}
+.big{font-size:34px;text-align:center;margin:4px 0}
+.spin{width:30px;height:30px;border:3px solid var(--soft);border-top-color:var(--accent);border-radius:50%;margin:10px auto}
+.okbox{background:var(--ok-soft);border-color:var(--ok-soft)} .badbox{background:var(--danger-soft);border-color:var(--danger-soft)} .wbox{background:var(--warn-soft);border-color:var(--warn-soft)}
+.menu{background:var(--card);margin:6px 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.menu div{padding:11px 14px;border-top:1px solid var(--line);font-size:14px}
+.menu div:first-child{border-top:0}
+.menu .h{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-left:3px;vertical-align:top}
+.q{max-width:740px;background:var(--warn-soft);border-radius:12px;padding:10px 14px;font-size:13px}
+.q li{margin:4px 0}
+.mini{display:flex;gap:6px;margin-top:6px}
+.mini span{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card)}
+.mini span.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+.mini span.d{color:var(--danger)}
+</style></head><body>
+<header><h1>Tansu · demo TAN-007: ¿clave filtrada? y actividad que quizá no es tuya</h1>
+<p class="lead">Para aprobar (20-12-2026). Datos de ejemplo. Usa los menús de la demo aprobada de TAN-006.</p></header>
+<div class="tabs"><button class="on" data-p="0">Mapa y preguntas</button><button data-p="1">1 · Menú de la cuenta</button><button data-p="2">2 · Aviso antes</button><button data-p="3">3 · Esperando</button><button data-p="4">4 · No está</button><button data-p="5">5 · Filtrada</button><button data-p="6">6 · Herramientas</button><button data-p="7">7 · Mis apps</button><button data-p="8">8 · Avisos</button><button data-p="9">9 · No es mío</button></div>
+<div class="wrap on" id="p0"><div class="cap" style="max-width:740px">
+<p><b>Dos cosas nuevas, las dos a mano y sin pedir nunca la nsec.</b></p>
+<div class="map">
+<div><b>⋮ › la cuenta › ¿Clave filtrada?</b>Pregunta al servicio de BigBrotr si la clave de esta cuenta sale en las filtraciones que conoce. Solo cuentas con firmante (Amber, bunker, extensión).</div>
+<div><b>⚒ Herramientas › Actividad que quizá no es tuya</b>Avisa de eventos firmados con apps que no son «tuyas» y de cambios recientes en perfil, seguidos, relés, borrados y zaps. Punto en la pestaña si hay algo.</div>
+</div>
+<p>Pantallas 1–5: comprobar la clave. Pantallas 6–9: actividad que quizá no es tuya.</p>
+</div>
+<div class="q"><b>Por decidir en el chat de control</b> (en la demo sale una propuesta, marcada con *):
+<ul>
+<li>* Cuánto esperar la respuesta del servicio antes de «El servicio no responde» (propuesta: 60 s).</li>
+<li>* A qué relés se manda la consulta: solo los 4 del servicio (damus, nos.lol, primal, mostr) o también los de la cuenta. La propuesta: solo los del servicio (así no se reparte más de lo necesario).</li>
+<li>* Qué es «reciente» para los cambios de perfil, seguidos, relés, borrados y zaps (propuesta: últimos 7 días, y siempre lo nuevo desde la última vez que se miró).</li>
+<li>* Eventos <b>sin</b> etiqueta <code>client</code> (muchas apps no la ponen): no avisar de ellos (propuesta) o tratarlos como «app desconocida».</li>
+<li>* Si «Mis apps» se guarda solo en este dispositivo (propuesta) o cifrada en Nostr (NIP-78) para tenerla en todos.</li>
+</ul></div></div><div class="wrap" id="p1"><div class="phone"><div class="top"><span class="acc"><span class="av">O</span>oscar ▾</span><span class="ib">⌕</span><span class="ib">⋮</span></div><div class="body"><div class="menu"><div class="h">oscar · npub1vuf2…guj</div><div>Cambiar de cuenta</div><div>🔑 ¿Clave filtrada? Comprobar…</div><div>Quitar esta cuenta</div></div>
+<div class="menu"><div class="h">Ajustes</div><div>Cuentas</div><div>Idioma y tema</div><div>Acerca de</div></div></div><div class="nav"><span class="on"><i>▣</i>Datos</span><span><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herram.<b class="dot"></b></span></div></div><div class="cap"><p><b>⋮ › la cuenta</b>: «¿Clave filtrada? Comprobar…». En las cuentas de solo lectura (npub) no sale: hace falta firmar la consulta.</p></div></div><div class="wrap" id="p2"><div class="phone"><div class="top"><span class="ib">←</span><b>¿Clave filtrada?</b></div><div class="body"><div class="dlg"><h3>Antes de preguntar</h3>
+<p>Tansu pregunta al servicio de <b>BigBrotr</b> si la clave de <b>oscar</b> aparece en las filtraciones que conoce (40 millones de eventos de 1.079 relés).</p>
+<ul><li><b>La consulta se publica firmada</b> por esta cuenta: los relés y el servicio verán que <b>oscar</b> preguntó.</li>
+<li>Solo cubre las filtraciones que el servicio conoce: «no está en su lista» no quiere decir que la clave sea segura.</li>
+<li>Es un servicio de terceros: puede no estar.</li>
+<li>Nunca se pide la nsec: firma tu firmante (Amber, bunker o extensión). La respuesta llega cifrada solo para ti.</li></ul>
+<p class="m" style="white-space:normal">Se manda a los relés del servicio*.</p>
+</div></div><div class="bar"><span class="btn">Cancelar</span><span class="btn p">Firmar y preguntar</span></div></div><div class="cap"><p><b>Siempre a mano</b> y con este aviso antes. Firmar abre Amber, el bunker o la extensión como al publicar.</p></div></div><div class="wrap" id="p3"><div class="phone"><div class="top"><span class="ib">←</span><b>¿Clave filtrada?</b></div><div class="body"><div class="dlg" style="text-align:center"><div class="spin"></div><p>Esperando respuesta del servicio…</p><p class="m">12 s · hasta 60 s*</p></div>
+<div class="dlg wbox"><h3>El servicio no responde</h3><p>No ha contestado en 60 s*. Esto <b>no</b> dice nada de tu clave: ni que esté filtrada ni que no.</p><div class="mini"><span>Cerrar</span><span class="p">Volver a probar</span></div></div></div></div><div class="cap"><p>Mientras espera, se puede salir. Si no contesta: «El servicio no responde», sin dar nada por bueno.</p></div></div><div class="wrap" id="p4"><div class="phone"><div class="top"><span class="ib">←</span><b>¿Clave filtrada?</b></div><div class="body"><div class="dlg okbox"><div class="big">✓</div><h3>No está en su lista</h3><p>El servicio no ha encontrado la clave de <b>oscar</b> en las filtraciones que conoce.</p><p class="m" style="white-space:normal">Solo cubre lo que conoce; no garantiza que la clave sea segura.</p></div>
+<div class="dlg"><p class="m">Comprobado el 20-12-2026 a las 21:40 · respuesta del servicio, cifrada solo para ti</p></div></div></div><div class="cap"><p>Resultado «safe» del servicio. No se guarda nada fuera del dispositivo; solo la fecha de la última comprobación.</p></div></div><div class="wrap" id="p5"><div class="phone"><div class="top"><span class="ib">←</span><b>¿Clave filtrada?</b></div><div class="body"><div class="dlg badbox"><div class="big">⚠</div><h3>La clave aparece en una filtración</h3>
+<p>El servicio la ha encontrado en:</p><ul><li><b>nsec escrita en el perfil</b> (2 eventos)</li><li><b>en una nota publicada</b> (1 evento)</li></ul><p class="a">Ver dónde apareció (3 eventos) ›</p></div>
+<div class="dlg"><h3>Qué hacer</h3><p>Nostr no permite cambiar la clave: quien la tenga puede firmar como tú.</p>
+<ul><li><b>Crea una cuenta nueva</b> (con Amber o tu bunker).</li><li><b>Avisa desde la vieja</b> de cuál es la nueva, cuanto antes.</li><li><b>Mueve tus datos</b>: copia de apps y listas a la cuenta nueva (Datos › elegir › Copiar a otra cuenta).</li><li>Deja de usar la vieja en tus apps.</li></ul></div></div></div><div class="cap"><p>Resultado «leaked»: categorías en palabras normales y los eventos donde salió (se abren en la ficha de siempre, Contenido/Código).</p></div></div><div class="wrap" id="p6"><div class="phone"><div class="top"><span class="acc"><span class="av">O</span>oscar ▾</span><span class="ib">⌕</span><span class="ib">⋮</span></div><div class="body"><div class="row" style="background:var(--warn-soft)"><div class="ico w">⚠</div><div class="t"><div>En riesgo · 37</div><div class="m">datos y actividad en un solo relé o perdidos</div></div><span>›</span></div>
+<div class="row" style="background:var(--warn-soft)"><div class="ico w">?</div><div class="t"><div>Actividad que quizá no es tuya · 4</div><div class="m">1 app nueva · 3 cambios recientes</div></div><span>›</span></div>
+<div class="sec">Copia</div>
+<div class="row"><div class="ico">⇩</div><div class="t"><div>Exportar todo</div></div><span>›</span></div>
+<div class="row"><div class="ico">⇧</div><div class="t"><div>Volver a subir desde un archivo</div></div><span>›</span></div>
+<div class="sec">Limpieza</div>
+<div class="row"><div class="ico g">⌛</div><div class="t"><div>Elegir por antigüedad</div></div><span>›</span></div>
+<div class="row"><div class="ico g">⌫</div><div class="t"><div>Reenviar mis borrados</div></div><span>›</span></div>
+<div class="row"><div class="ico g">🗑</div><div class="t"><div>Papelera</div></div><span>›</span></div></div><div class="nav"><span><i>▣</i>Datos</span><span><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span class="on"><i>⚒</i>Herram.<b class="dot"></b></span></div></div><div class="cap"><p><b>Herramientas</b> (de la demo aprobada de TAN-006) gana una fila arriba, con punto en la pestaña si hay algo.</p></div></div><div class="wrap" id="p7"><div class="phone"><div class="top"><span class="ib">←</span><b>Mis apps</b></div><div class="body"><div class="dlg"><h3>¿Cuáles de estas apps usas?</h3><p class="m" style="white-space:normal">Tu actividad está firmada con estas apps (etiqueta <code>client</code>). Marca las tuyas: después solo se avisa de las nuevas.</p></div>
+<div class="row"><span class="ck on"></span><div class="t"><div>Amethyst</div><div class="m">1.102 eventos · desde 2024</div></div></div>
+<div class="row"><span class="ck on"></span><div class="t"><div>Kiroku</div><div class="m">806 eventos</div></div></div>
+<div class="row"><span class="ck on"></span><div class="t"><div>Wavestr</div><div class="m">54 eventos</div></div></div>
+<div class="row"><span class="ck on"></span><div class="t"><div>Tansu</div><div class="m">31 eventos</div></div></div>
+<div class="row"><span class="ck"></span><div class="t"><div>nostr-bot-tool</div><div class="m">2 eventos · hace 3 días</div></div></div></div><div class="bar"><span class="btn p">Guardar mis apps</span></div></div><div class="cap"><p><b>La primera vez</b>, Tansu pregunta. Nada viene marcado de serie: aquí se ven marcadas solo como ejemplo. Se puede cambiar después desde la misma pantalla.</p><p>Eventos sin <code>client</code>*: ver preguntas.</p></div></div><div class="wrap" id="p8"><div class="phone"><div class="top"><span class="ib">←</span><b>Quizá no es tuya</b></div><div class="body"><div class="dlg wbox"><p style="margin:0">Son pistas, no pruebas: lo normal es que todo sea tuyo.</p></div>
+<div class="row"><div class="ico w">?</div><div class="t"><div>App nueva: nostr-bot-tool</div><div class="m">2 notas · hace 3 días</div><div class="mini"><span>Es mío</span><span class="d">No es mío</span></div></div></div>
+<div class="row"><div class="ico g">◉</div><div class="t"><div>Perfil cambiado</div><div class="m">hace 2 días · nombre y foto</div><div class="mini"><span>Es mío</span><span class="d">No es mío</span></div></div></div>
+<div class="row"><div class="ico g">☰</div><div class="t"><div>Seguidos: −14 cuentas</div><div class="m">ayer · 212 → 198</div><div class="mini"><span>Es mío</span><span class="d">No es mío</span></div></div></div>
+<div class="row"><div class="ico g">⚡</div><div class="t"><div>3 zaps enviados</div><div class="m">últimos 7 días* · 2.100 sats</div><div class="mini"><span>Es mío</span><span class="d">No es mío</span></div></div></div></div><div class="nav"><span><i>▣</i>Datos</span><span><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span class="on"><i>⚒</i>Herram.<b class="dot"></b></span></div></div><div class="cap"><p>Cada aviso abre lo que cambió (ficha de siempre). <b>Es mío</b>: no vuelve a salir. También relés (10002) y borrados (5) recientes.</p></div></div><div class="wrap" id="p9"><div class="phone"><div class="top"><span class="ib">←</span><b>No es mío</b></div><div class="body"><div class="dlg badbox"><h3>Puede que alguien tenga tu clave</h3><p>Alguien ha firmado como <b>oscar</b> con <b>nostr-bot-tool</b>.</p></div>
+<div class="dlg"><h3>Qué hacer</h3><ul><li>Comprueba si la clave se ha filtrado (⋮ › la cuenta).</li><li>Revisa a qué apps y webs has dado la clave o el acceso del bunker, y quítaselo.</li><li>Si no lo aclaras: <b>cuenta nueva</b>, avisa desde la vieja y mueve tus datos (Nostr no permite cambiar la clave).</li></ul><div class="mini"><span>Cerrar</span><span class="p">Comprobar la clave</span></div></div></div></div><div class="cap"><p><b>No es mío</b>: lo mismo que «filtrada», con un atajo a la comprobación. El aviso se queda en la lista hasta que se marque.</p></div></div>
+<script>
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.wrap').forEach(p=>p.classList.toggle('on',p.id==='p'+b.dataset.p));});
+</script>
+</body></html>
