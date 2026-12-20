@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.AlertDialog
@@ -92,7 +93,8 @@ internal fun listKey(address: String) = "l:$address"
 /** Los datos elegidos, con sus eventos, en el orden de la carga. */
 internal fun picksOf(snap: Snapshot, keys: Set<String>, ctx: android.content.Context): List<Explorer.Pick> =
     snap.entries.filter { entryKey(it.d) in keys }.map { Explorer.Pick(entryKey(it.d), it.d, it.events) } +
-        snap.lists.filter { listKey(it.address) in keys }.map { Explorer.Pick(listKey(it.address), listTitle(it, ctx), listOf(it)) }
+        snap.lists.filter { listKey(it.address) in keys }.map { Explorer.Pick(listKey(it.address), listTitle(it, ctx), listOf(it)) } +
+        snap.activity?.events?.values?.filter { evKey(it.id) in keys }?.map { Explorer.Pick(evKey(it.id), evTitle(ctx, it).take(60), listOf(it)) }.orEmpty()
 
 @Composable
 internal fun SelectionTopBar(sel: Selection, folderKeys: List<String>?, onBack: (() -> Unit)?) {
@@ -119,7 +121,7 @@ private data class GroupResult(val delete: Boolean, val outcomes: List<Explorer.
 /** Barra de acciones del modo selección y todo lo que abre (relays, confirmación, otra cuenta, resultado). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GroupActionBar(c: AppContainer, account: Account, snap: Snapshot, sel: Selection) {
+internal fun GroupActionBar(c: AppContainer, account: Account, snap: Snapshot, sel: Selection, folder: List<io.github.oluengo.tansu.nostr.Event>? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val acc by c.accounts.state.collectAsStateWithLifecycle()
@@ -133,17 +135,34 @@ internal fun GroupActionBar(c: AppContainer, account: Account, snap: Snapshot, s
     var result by remember { mutableStateOf<GroupResult?>(null) }
     val picks = remember(snap, sel.keys) { picksOf(snap, sel.keys, ctx) }
     val empty = picks.isEmpty()
+    val activity = folder != null || picks.any { it.key.startsWith("v:") }
+    var before by remember { mutableStateOf(false) }
+    // Exportar lo elegido (TAN-006): .jsonl con cada evento firmado, tal cual
+    val export = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/x-ndjson")) { uri ->
+        if (uri != null) {
+            val evs = picks.flatMap { it.events }
+            val ok = runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(io.github.oluengo.tansu.data.Jsonl.write(evs).toByteArray()) } }.isSuccess
+            Toast.makeText(ctx, if (ok) ctx.resources.getQuantityString(R.plurals.act_exported, evs.size, evs.size) else ctx.getString(R.string.export_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
 
     fun fail(e: Throwable) = Toast.makeText(ctx, errorText(ctx, e), Toast.LENGTH_LONG).show()
 
     Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp)) {
-            Action(Icons.Outlined.CloudUpload, stringResource(R.string.g_copy), !empty) { preset = null; sheet = "copy" }
+            Action(Icons.Outlined.CloudUpload, stringResource(R.string.g_copy), !empty && (!activity || account.canSign)) { preset = null; sheet = "copy" }
             Action(Icons.Outlined.CloudOff, stringResource(R.string.g_delete), !empty && account.canSign, Ts.colors.danger) { preset = null; sheet = "delete" }
-            Action(Icons.Outlined.PersonAdd, stringResource(R.string.g_account), picks.any { it.key.startsWith("e:") } && acc.list.any { it.pubkey != account.pubkey && it.canSign }) { sheet = "account" }
+            if (activity) Action(Icons.Outlined.Download, stringResource(R.string.export), !empty) { export.launch("tansu-${java.time.LocalDate.now()}-${picks.size}.jsonl") }
+            else Action(Icons.Outlined.PersonAdd, stringResource(R.string.g_account), picks.any { it.key.startsWith("e:") } && acc.list.any { it.pubkey != account.pubkey && it.canSign }) { sheet = "account" }
             Column(Modifier.weight(1f)) {
                 Action(Icons.Outlined.MoreHoriz, stringResource(R.string.g_more), true) { menu = true }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (folder != null) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    // Atajos de la carpeta: nunca viene nada marcado de entrada
+                    DropdownMenuItem(text = { Text(stringResource(R.string.act_sel_before)) }, onClick = { menu = false; before = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.act_sel_folder, folder.size)) }, onClick = { menu = false; sel.replace(sel.keys + folder.map { evKey(it.id) }) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.act_sel_one)) }, onClick = { menu = false; sel.replace(sel.keys + folder.filter { snap.holders(it).size == 1 }.map { evKey(it.id) }) })
+                }
+                else DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.g_select_everything)) }, onClick = {
                         menu = false
                         sel.replace((snap.entries.map { entryKey(it.d) } + snap.lists.map { listKey(it.address) }).toSet())
@@ -156,6 +175,10 @@ internal fun GroupActionBar(c: AppContainer, account: Account, snap: Snapshot, s
                 }
             }
         }
+    }
+
+    if (before && folder != null) DateDialog(stringResource(R.string.act_sel_before), onDismiss = { before = false }) { cut ->
+        before = false; sel.replace(sel.keys + folder.filter { it.createdAt < cut }.map { evKey(it.id) })
     }
 
     when (sheet) {
@@ -293,7 +316,7 @@ private fun GroupRelaysSheet(
     val s by c.settings.flow.collectAsStateWithLifecycle(initialValue = AppSettings())
     var extra by remember { mutableStateOf(listOf<String>()) }
     val relays = (snap.relays + (s.appRelays ?: RelayPool.BUILTIN) + extra).distinct()
-    val ok = picks.filter { p -> p.events.none { detectEncoding(it.content) == Encoding.PLAIN } }
+    val ok = picks.filter { p -> !io.github.oluengo.tansu.data.Activity.noResend(p.events) }
     val plain = picks.size - ok.size
     fun count(r: String) = if (delete) picks.count { c.explorer.hasAt(r, it) != false } else ok.count { c.explorer.missingAt(r, it) }
     val counts = remember(st, picks, relays) { relays.associateWith(::count) }
@@ -392,4 +415,55 @@ private fun GroupRelaysSheet(
             dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** Copiar a… / Borrar… un solo dato o evento (desde su ficha), con la misma hoja de relays, confirmación y resultado. */
+@Composable
+internal fun OneItemSheet(c: AppContainer, snap: Snapshot, picks: List<Explorer.Pick>, delete: Boolean, preset: Set<String>?, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf<List<String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<GroupResult?>(null) }
+    fun fail(e: Throwable) { Toast.makeText(ctx, errorText(ctx, e), Toast.LENGTH_LONG).show(); onDone() }
+    if (confirm == null && result == null && !busy) GroupRelaysSheet(
+        c, snap, picks, delete = delete, preset = preset, onClose = onDone,
+        onCopy = { relays -> busy = true; scope.launch { c.explorer.groupCopy(relays, picks).onSuccess { result = GroupResult(false, it) }.onFailure(::fail); busy = false } },
+        onDelete = { relays -> confirm = relays },
+    )
+    confirm?.let { relays ->
+        AlertDialog(
+            onDismissRequest = onDone,
+            title = { Text(ctx.resources.getQuantityString(R.plurals.g_del_title, picks.size, picks.size)) },
+            text = { Text(stringResource(R.string.g_del_body, relays.joinToString(", ") { short(it) })) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null; busy = true
+                    scope.launch { c.explorer.groupDeleteFrom(relays, picks).onSuccess { result = GroupResult(true, it) }.onFailure(::fail); busy = false }
+                }) { Text(stringResource(R.string.delete), color = Ts.colors.danger) }
+            },
+            dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    result?.let { r ->
+        AlertDialog(
+            onDismissRequest = onDone,
+            title = { Text(stringResource(R.string.g_result)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    r.outcomes.forEach { o ->
+                        val bad = o.failed > 0 || o.ignored > 0
+                        val main = stringResource(if (r.delete) R.string.g_r_deleted else R.string.g_r_copied, short(o.relay), o.done)
+                        val extra = listOfNotNull(
+                            if (o.failed > 0) stringResource(R.string.g_r_failed, o.failed) + (o.reason?.let { " («${it.take(80)}»)" } ?: "") else null,
+                            if (o.ignored > 0) stringResource(R.string.g_r_ignored, o.ignored) else null,
+                        )
+                        Text((if (bad) "⚠ " else "✓ ") + (listOf(main) + extra).joinToString(" · "), color = if (bad) Ts.colors.lock else Color.Unspecified)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.g_done)) } },
+        )
+    }
+    if (busy) BusyDialog(c)
 }

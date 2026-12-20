@@ -328,6 +328,8 @@ fun RelaysScreen(c: AppContainer, snap: Snapshot, refreshing: Boolean) {
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { c.explorer.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
+                Section(stringResource(R.string.rt_title))
+                Text(stringResource(if (snap.activity != null) R.string.rt_note else R.string.rt_note_loading), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
                 Text(stringResource(R.string.ri_list_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RelayFilter.entries.forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(stringResource(f.label)) }) }
@@ -345,6 +347,14 @@ fun RelaysScreen(c: AppContainer, snap: Snapshot, refreshing: Boolean) {
                         }
                         Stars(ratings[r]?.stars)
                     }
+                    // TAN-006: cuánto de lo firmado por la cuenta (datos, listas y actividad) tiene este relay
+                    if (inAccount) snap.share(r)?.let { pc ->
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { pc / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp).height(5.dp).clip(RoundedCornerShape(3.dp)),
+                            trackColor = Ts.colors.line,
+                        )
+                        Text("$pc %", style = MaterialTheme.typography.bodySmall, color = Ts.colors.muted)
+                    }
                     SummaryLine(sigs.getValue(r))
                     Spacer(Modifier.size(6.dp))
                     RelayChips(info, snap.latency[r], !inAccount || r in snap.reached)
@@ -358,6 +368,8 @@ fun RelaysScreen(c: AppContainer, snap: Snapshot, refreshing: Boolean) {
             item {
                 OutlinedButton(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), onClick = { adding = true }) { Text("+ " + stringResource(R.string.ri_add_relay)) }
             }
+            // Relays de Tansu (antes en Ajustes)
+            item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Section(stringResource(R.string.relays_app)); io.github.oluengo.tansu.ui.settings.RelaysSection(c, null) } }
         }
     }
     open?.let { RelayInfoSheet(c, it) { open = null } }

@@ -29,6 +29,10 @@
 - **Items at risk:** what is only on one relay, only on low-rated relays, or lost by a relay, with "choose and copy".
 - **Search everywhere:** by name in every account and folder and, if you want, inside the decrypted content (never indexed).
 - **Compare versions** between relays (Visual and Code) before overwriting an older copy.
+- **Four tabs:** Data, Activity, Relays and Tools.
+- **Activity:** everything the account has signed (notes, articles, media, reposts, reactions, zaps, DMs, profile and lists, deletions, other kinds), in five groups, with filters by year, text search, a dot per relay, reply counts and «only in cache» for what no relay keeps any more.
+- **The same sheet for everything:** Content · Relays · Replies. In each note, the replies with spam hints; «It's spam» mutes the authors in the private part of your mute list (kind 10000). Reporting them (NIP-56, public) is optional and off by default.
+- **Tools:** items at risk, export everything to `.jsonl`, upload it again from a file, choose by age, resend your deletions to the relays that still keep the deleted items, and the trash.
 - Light, dark or automatic theme, accent colour and editable relays.
 
 ## Install
@@ -45,6 +49,8 @@ APK certificate SHA-256 fingerprint (also in Settings → About): `E3:71:51:7A:B
 
 - **Never publishes anything readable:** everything Tansu writes is encrypted with NIP-44 for the account itself. Unencrypted data can be viewed but not edited.
 - **Never sees your nsec:** Amber (NIP-55), the browser extension (NIP-07) or a bunker (NIP-46) sign and encrypt.
+- **Activity cache:** what the account has signed (already public or already encrypted, as the relays return it) is kept on this device so «only in cache» items can be uploaded again. It never leaves the device unless you upload or export it.
+- **Spam:** muting goes to the encrypted part of your mute list. Nothing is added to any public list; a NIP-56 report is published only if you tick it.
 - Decrypted content only lives in memory while the app is open. No servers of its own, no trackers: just your relays.
 
 Security and privacy (what encryption protects and what it doesn't): [docs/security.md](docs/security.md).

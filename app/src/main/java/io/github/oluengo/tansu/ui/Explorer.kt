@@ -42,6 +42,9 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -121,6 +124,7 @@ fun ExplorerScreen(
     c: AppContainer, route: Route, go: (Route) -> Unit, back: () -> Unit,
     onAccounts: () -> Unit, onSettings: () -> Unit,
     openIn: (String, Route) -> Unit = { _, r -> go(r) },
+    tab: Route = Route.Home, root: Boolean = route == Route.Home, onTab: (Route) -> Unit = {},
 ) {
     val st by c.explorer.state.collectAsStateWithLifecycle()
     val acc by c.accounts.state.collectAsStateWithLifecycle()
@@ -131,18 +135,31 @@ fun ExplorerScreen(
     var selKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
     LaunchedEffect(account.pubkey) { selecting = false; selKeys = emptyList() }
     val sel = Selection(selecting, selKeys.toSet()) { on, k -> selecting = on; selKeys = k.toList() }
-    val selRoute = route == Route.Home || route is Route.Folder || route == Route.Lists || route == Route.Risk
-    androidx.activity.compose.BackHandler(enabled = selecting && route == Route.Home) { sel.exit() }
+    val selRoute = route == Route.Home || route is Route.Folder || route == Route.Lists || route == Route.Risk || route is Route.ActFolder
+    androidx.activity.compose.BackHandler(enabled = selecting && root) { sel.exit() }
+    // Carpeta de actividad: filtro, búsqueda en el texto (TAN-006)
+    var actF by rememberSaveable(route) { mutableStateOf("all") }
+    var actQ by rememberSaveable(route) { mutableStateOf("") }
+    var actSearch by rememberSaveable(route) { mutableStateOf(false) }
+    // La actividad se lee al entrar en Actividad, Relés o Herramientas (no al abrir Tansu)
+    LaunchedEffect(tab, st.snapshot != null, account.pubkey) { if (tab != Route.Home && st.snapshot != null) c.explorer.loadActivity() }
+    LaunchedEffect(route) { if (route is Route.ActFolder) c.explorer.preselect?.let { sel.replace(it); c.explorer.preselect = null } }
+    val risky = remember(st.snapshot, st.statsTick) { if (st.snapshot == null) emptyList() else c.explorer.risk { listTitle(it, ctx) } }
 
     Column(Modifier.fillMaxSize()) {
         val snap = st.snapshot
         if (selecting && selRoute && snap != null) SelectionTopBar(sel, when (route) {
             is Route.Folder -> snap.entries.filter { it.app == route.app }.map { entryKey(it.d) }
             Route.Lists -> snap.lists.map { listKey(it.address) }
-            Route.Risk -> c.explorer.risk { listTitle(it, ctx) }.map { it.key }
+            Route.Risk -> risky.map { it.key }
+            is Route.ActFolder -> actList(snap, route.k, actF, actQ, risky).map { evKey(it.id) }
             else -> null
-        }, onBack = if (route == Route.Home) null else back)
-        else TopBar(route, account, profiles[account.pubkey], st.snapshot, back, onAccounts, onSettings, onSelect = if (selRoute && snap != null) ({ sel.start(emptyList()) }) else null)
+        }, onBack = if (root) null else back)
+        else TopBar(
+            route, account, profiles[account.pubkey], st.snapshot, back, onAccounts, onSettings, root = root,
+            onSelect = if (selRoute && snap != null && (!root || route == Route.Home)) ({ sel.start(emptyList()) }) else null,
+            onSearch = if (route is Route.ActFolder) ({ actSearch = !actSearch; if (!actSearch) actQ = "" }) else if (root && route != Route.Tools && route != Route.Relays) ({ go(Route.Search("")) }) else null,
+        )
         Box(Modifier.weight(1f)) {
         when {
             snap == null && st.load is Explorer.Load.Failed -> Failed { c.explorer.refresh() }
@@ -157,11 +174,39 @@ fun ExplorerScreen(
                 Route.Relays -> RelaysScreen(c, snap, st.refreshing)
                 Route.Risk -> RiskScreen(c, snap, st.refreshing, go, sel)
                 is Route.Search -> SearchScreen(c, route.q, openIn)
+                Route.Activity -> ActivityScreen(c, snap, go)
+                is Route.ActFolder -> ActFolderScreen(c, snap, route.k, actF, { actF = it }, actQ, { actQ = it }, actSearch, risky, go, sel)
+                is Route.Ev -> EvScreen(c, account, route.id, back)
+                Route.Tools -> ToolsScreen(c, snap, risky.size, go)
+                Route.Trash -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    io.github.oluengo.tansu.ui.settings.TrashSection(c)
+                }
                 Route.Settings -> Unit
             }
         }
         }
-        if (selecting && selRoute && snap != null) GroupActionBar(c, account, snap, sel)
+        if (selecting && selRoute && snap != null) GroupActionBar(c, account, snap, sel, folder = (route as? Route.ActFolder)?.let { actList(snap, it.k, actF, actQ, risky) })
+        else TabBar(tab, risky.isNotEmpty(), onTab)
+    }
+}
+
+/** Abajo, siempre: Datos · Actividad · Relés · Herramientas (punto si hay algo en riesgo). */
+@Composable
+private fun TabBar(tab: Route, dot: Boolean, onTab: (Route) -> Unit) {
+    androidx.compose.material3.NavigationBar {
+        listOf(
+            Triple(Route.Home, Icons.Outlined.Folder, R.string.tab_data),
+            Triple(Route.Activity, Icons.Outlined.Description, R.string.tab_activity),
+            Triple(Route.Relays, Icons.Outlined.Hub, R.string.tab_relays),
+            Triple(Route.Tools, Icons.Outlined.Build, R.string.tab_tools),
+        ).forEach { (r, icon, label) ->
+            androidx.compose.material3.NavigationBarItem(
+                selected = tab == r, onClick = { onTab(r) }, label = { Text(stringResource(label)) },
+                icon = {
+                    androidx.compose.material3.BadgedBox(badge = { if (r == Route.Tools && dot) androidx.compose.material3.Badge(containerColor = Ts.colors.lock) }) { Icon(icon, null) }
+                },
+            )
+        }
     }
 }
 
@@ -170,32 +215,30 @@ fun ExplorerScreen(
 @Composable
 private fun TopBar(
     route: Route, account: Account, profile: io.github.oluengo.tansu.data.Profile?, snap: Snapshot?,
-    back: () -> Unit, onAccounts: () -> Unit, onSettings: () -> Unit, onSelect: (() -> Unit)? = null,
+    back: () -> Unit, onAccounts: () -> Unit, onSettings: () -> Unit, root: Boolean = route == Route.Home,
+    onSelect: (() -> Unit)? = null, onSearch: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = if (route == Route.Home) 16.dp else 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = if (root) 12.dp else 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (route == Route.Home) {
-            AppLogo(32.dp)
-            Spacer(Modifier.size(10.dp))
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        if (root) {
+            // Arriba, siempre: la cuenta (tocar para cambiar), buscar en todo y ⋮ (ajustes)
+            Row(
+                Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).clickable(onClick = onAccounts).padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Avatar(account, profile, 30.dp)
+                Text(accountName(account, profile) + " ▾", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.weight(1f))
         } else {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
             Text(title(route, snap), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
+        if (onSearch != null) IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, stringResource(if (route is Route.ActFolder) R.string.act_q else R.string.sa_title)) }
         if (onSelect != null) IconButton(onClick = onSelect) { Icon(Icons.Outlined.Checklist, stringResource(R.string.sel_start)) }
-        Row(
-            Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onAccounts).padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Avatar(account, profile, 30.dp)
-            if (route == Route.Home) Text(
-                accountName(account, profile), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 6.dp).widthIn(max = 110.dp),
-            )
-        }
-        if (route == Route.Home) IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+        if (root) IconButton(onClick = onSettings) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.settings)) }
     }
 }
 
@@ -205,7 +248,12 @@ private fun title(route: Route, snap: Snapshot?): String = when (route) {
     Route.Lists -> stringResource(R.string.folder_lists)
     is Route.Item -> snap?.entries?.firstOrNull { it.d == route.d }?.name ?: route.d
     is Route.Edit -> stringResource(R.string.edit)
-    Route.Relays -> stringResource(R.string.ri_all)
+    Route.Relays -> stringResource(R.string.tab_relays)
+    Route.Activity -> stringResource(R.string.tab_activity)
+    Route.Tools -> stringResource(R.string.tab_tools)
+    Route.Trash -> stringResource(R.string.trash)
+    is Route.ActFolder -> actFolderLabel(route.k)
+    is Route.Ev -> snap?.activity?.events?.get(route.id)?.let { actFolderLabel(io.github.oluengo.tansu.data.Activity.folderOf(it)) } ?: ""
     Route.Risk -> stringResource(R.string.risk_title)
     is Route.Search -> stringResource(R.string.sa_title)
     is Route.ListItem -> snap?.lists?.firstOrNull { it.address == route.address }?.let { listTitle(it) } ?: ""
@@ -241,33 +289,10 @@ private fun Gone() { EmptyNote(stringResource(R.string.item_gone), Modifier.padd
 
 @Composable
 private fun Home(c: AppContainer, snap: Snapshot, refreshing: Boolean, go: (Route) -> Unit, sel: Selection) {
-    var q by rememberSaveable { mutableStateOf("") }
     val ctx = LocalContext.current
     val groups = snap.entries.groupBy { it.app }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { c.explorer.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
-            item {
-                OutlinedTextField(
-                    value = q, onValueChange = { q = it }, singleLine = true,
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                    trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Outlined.Close, stringResource(R.string.clear)) } },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
-                )
-            }
-            if (q.isNotBlank()) {
-                val needle = q.trim().lowercase()
-                val es = snap.entries.filter { needle in it.d.lowercase() }
-                val ls = snap.lists.filter { needle in (listTitle(it, ctx) + " " + it.kind).lowercase() }
-                item { Section(ctx.resources.getQuantityString(R.plurals.results, es.size + ls.size, es.size + ls.size)) }
-                items(es, key = { "e:" + it.d }) { EntryRow(it, showApp = true, copies = copiesSummary(snap, it.events), sel = sel) { go(Route.Item(it.d)) } }
-                items(ls, key = { "l:" + it.address }) { ListRow(it, sel) { go(Route.ListItem(it.address)) } }
-                if (es.isEmpty() && ls.isEmpty()) item { EmptyNote(stringResource(R.string.search_none), Modifier.padding(horizontal = 12.dp)) }
-                // TAN-004: en todas las cuentas y dentro del contenido
-                item { TextButton(onClick = { go(Route.Search(q)) }, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.sa_open)) } }
-                return@LazyColumn
-            }
             item { Section(stringResource(R.string.drawer_apps)) }
             if (groups.isEmpty()) item { EmptyNote(stringResource(R.string.apps_empty), Modifier.padding(horizontal = 12.dp)) }
             items(groups.keys.toList(), key = { "f:$it" }) { app ->
@@ -286,31 +311,9 @@ private fun Home(c: AppContainer, snap: Snapshot, refreshing: Boolean, go: (Rout
                     sel = sel, keys = snap.lists.map { listKey(it.address) },
                 ) { go(Route.Lists) }
             }
-            // Aviso de datos en riesgo (TAN-003)
-            if (!sel.active) {
-                val risky = c.explorer.risk { listTitle(it, ctx) }.size
-                if (risky > 0) item {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp))
-                            .background(Ts.colors.lockSoft).clickable { go(Route.Risk) }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text("⚠", color = Ts.colors.lock)
-                        Text(ctx.resources.getQuantityString(R.plurals.risk_banner, risky, risky), color = Ts.colors.lock, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = Ts.colors.lock)
-                    }
-                }
-            }
             if (sel.active) item { Text(stringResource(R.string.sel_hint_home), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
             item {
-                Row(Modifier.padding(12.dp)) {
-                    Text(
-                        stringResource(R.string.relays_used, snap.relays.size),
-                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { go(Route.Relays) },
-                    )
-                    Text(" · " + stringResource(R.string.privacy_short), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
-                }
+                Text(stringResource(R.string.privacy_short), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
             }
         }
     }
@@ -407,7 +410,7 @@ private fun copiesSummary(snap: Snapshot, events: List<Event>): Pair<Int, Int> {
  * Copiar a los que faltan o a otro relay reenvía el mismo evento, ya firmado y cifrado (no se firma nada nuevo).
  */
 @Composable
-private fun RelayCopiesGroup(c: AppContainer, events: List<Event>, label: String) {
+internal fun RelayCopiesGroup(c: AppContainer, events: List<Event>, label: String) {
     val st by c.explorer.state.collectAsStateWithLifecycle()
     val acc by c.accounts.state.collectAsStateWithLifecycle()
     val snap = st.snapshot ?: return
@@ -596,10 +599,13 @@ private fun RiskScreen(c: AppContainer, snap: Snapshot, refreshing: Boolean, go:
                     if (Risk.Why.ONLY_ONE in it.why) add(stringResource(R.string.risk_only_one, short(it.holders.first())))
                     if (Risk.Why.LOW_RATED in it.why) add(stringResource(R.string.risk_low))
                     if (Risk.Why.LOST in it.why) add(stringResource(R.string.risk_lost, it.lostBy.joinToString(", ") { r -> short(r) }))
+                    if (Risk.Why.CACHE_ONLY in it.why) add(stringResource(R.string.risk_cache))
                 }.joinToString(" · ")
                 Column {
                     val e = snap.entries.firstOrNull { x -> entryKey(x.d) == it.key }
-                    if (e != null) EntryRow(e, showApp = true, copies = copiesSummary(snap, e.events), sel = sel) { go(Route.Item(e.d)) }
+                    val v = if (it.key.startsWith("v:")) snap.activity?.events?.get(it.key.removePrefix("v:")) else null
+                    if (v != null) EvRow(c, snap, v, sel) { go(Route.Ev(v.id)) }
+                    else if (e != null) EntryRow(e, showApp = true, copies = copiesSummary(snap, e.events), sel = sel) { go(Route.Item(e.d)) }
                     else snap.lists.firstOrNull { x -> listKey(x.address) == it.key }?.let { l -> ListRow(l, sel) { go(Route.ListItem(l.address)) } }
                     Text("⚠ $reasons", color = Ts.colors.lock, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 16.dp, end = 12.dp, bottom = 6.dp))
                 }
@@ -660,7 +666,10 @@ private fun ListScreen(c: AppContainer, account: Account, e: Event) {
         draft = Lists.publicItems(e).map { EditItem(it, false) } + privItems.map { EditItem(it, true) }
     }
 
+    var tab by rememberSaveable(e.address) { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (draft == null) FichaTabs(tab, listOf(stringResource(R.string.f_content), relaysTabLabel(st.snapshot, listOf(e)))) { tab = it }
+        if (draft == null && tab == 1) RelayCopiesGroup(c, listOf(e), Lists.title(e) ?: "kind ${e.kind}") else {
         Group {
             InfoRow("kind", "${e.kind}")
             e.tag("d")?.takeIf { it.isNotEmpty() }?.let { InfoRow("d", it) }
@@ -691,7 +700,6 @@ private fun ListScreen(c: AppContainer, account: Account, e: Event) {
                 if (needsDecrypt) decrypt { startEdit(c.explorer.state.value.listPrivate[e.address].orEmpty()) } else startEdit(priv.orEmpty())
             }) { Text(stringResource(R.string.edit)) }
             Text(stringResource(R.string.lists_edit_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
-            RelayCopiesGroup(c, listOf(e), Lists.title(e) ?: "kind ${e.kind}")
         } else {
             Text(stringResource(R.string.lists_edit_rules), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
             listOf(false, true).forEach { isPriv ->
@@ -720,6 +728,7 @@ private fun ListScreen(c: AppContainer, account: Account, e: Event) {
                 TextButton(onClick = { draft = null }) { Text(stringResource(R.string.cancel)) }
                 Button(onClick = { confirm = true }) { Text(stringResource(R.string.save)) }
             }
+        }
         }
     }
 
@@ -852,7 +861,11 @@ private fun ItemScreen(c: AppContainer, account: Account, e: Entry, go: (Route) 
         }
     }
 
+    var tab by rememberSaveable(e.d) { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // La misma ficha para todo (TAN-006): Contenido · Relés
+        FichaTabs(tab, listOf(stringResource(R.string.f_content), relaysTabLabel(st.snapshot, e.events))) { tab = it }
+        if (tab == 1) RelayCopiesGroup(c, e.events, e.d) else {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             EncodingBadge(enc)
             if (sealed) Badge("🔒 " + stringResource(R.string.kr_protected), Ts.colors.lock, Ts.colors.lockSoft)
@@ -937,7 +950,7 @@ private fun ItemScreen(c: AppContainer, account: Account, e: Entry, go: (Route) 
         }
         if (unsealed != null) Text(stringResource(R.string.kr_readonly), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
         if (enc != Encoding.NIP44 && enc != Encoding.EMPTY) Text(stringResource(R.string.edit_only_nip44), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
-        RelayCopiesGroup(c, e.events, e.d)
+        }
     }
 
     if (askDelete) AlertDialog(

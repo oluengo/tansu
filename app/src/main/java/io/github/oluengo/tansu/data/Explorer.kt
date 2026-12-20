@@ -27,6 +27,8 @@ class Explorer(
     private val scope: CoroutineScope,
     private val stats: RelayStats,
     private val reputation: RelayReputation,
+    /** Copia local de la actividad firmada de cada cuenta (TAN-006), tal cual; lo privado sigue cifrado. */
+    private val activityDir: java.io.File? = null,
 ) {
     sealed interface Load {
         data object Loading : Load
@@ -54,6 +56,13 @@ class Explorer(
         val follows: Map<String, Int>? = null,
         /** Cambia cuando cambia el historial local (para volver a pintar). */
         val statsTick: Int = 0,
+        /** Actividad (TAN-006): leyéndose / no se pudo leer. */
+        val actLoading: Boolean = false,
+        val actFailed: Boolean = false,
+        /** Respuestas por id de nota, lo sabido de quien responde y los recuentos de lo que mandan otros (♥, reposts, zaps, sats). */
+        val replies: Map<String, List<Event>> = emptyMap(),
+        val repliers: Map<String, Replier> = emptyMap(),
+        val counts: Map<String, List<Int>> = emptyMap(),
     ) {
         val snapshot: Snapshot? get() = (load as? Load.Ready)?.snapshot
     }
@@ -118,7 +127,7 @@ class Explorer(
     /** Copia a [relay] los datos elegidos (cada uno, sus eventos tal cual). Devuelve cuántos datos llegaron. */
     suspend fun copyItemsTo(relay: String, todo: List<List<Event>>): Result<Int> = attempt {
         var n = 0
-        todo.forEachIndexed { i, ev -> _progress.value = Progress(i + 1, todo.size); if (runCatching { vault.copyTo(listOf(relay), ev) }.isSuccess) n++ }
+        todo.forEachIndexed { i, ev -> _progress.value = Progress(i + 1, todo.size); if (runCatching { vault.copyTo(listOf(relay), ev) }.isSuccess) { n++; markAt(relay, ev, true) } }
         if (todo.isNotEmpty() && n == 0) throw VaultException(VaultException.Reason.OFFLINE)
         refresh()
         n
@@ -145,11 +154,12 @@ class Explorer(
         loadJob = scope.launch {
             val r = try { vault.load(pk) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             if (_state.value.pubkey != pk) return@launch
-            if (r != null) { cache[pk] = r; runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { stats.record(r) } } }
+            val r2 = r?.let { carry(it) }
+            if (r2 != null) { cache[pk] = r2; runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { stats.record(r) } } }
             _state.update {
                 it.copy(
                     load = when {
-                        r != null -> Load.Ready(r)
+                        r2 != null -> Load.Ready(r2)
                         it.load is Load.Ready -> it.load
                         else -> Load.Failed
                     },
@@ -248,7 +258,9 @@ class Explorer(
     /** Copia una entrada o lista (eventos ya firmados) a los relays de la cuenta donde falta. Devuelve en cuántos. */
     suspend fun syncCopies(events: List<Event>): Result<Int> = attempt {
         val snap = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
+        val targets = snap.copies(events).filter { it.needsSync }.map { it.relay }
         val n = vault.syncCopies(snap, events)
+        targets.forEach { markAt(it, events, true) }
         refresh()
         n
     }
@@ -256,6 +268,7 @@ class Explorer(
     /** Copia los eventos tal cual a un relay concreto (puede ser uno que no esté en la lista de la cuenta). */
     suspend fun copyToRelay(events: List<Event>, relay: String): Result<Int> = attempt {
         val n = vault.copyTo(listOf(relay), events)
+        markAt(relay, events, true)
         refresh()
         n
     }
@@ -265,7 +278,9 @@ class Explorer(
         val a = account()
         if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
         trash.add(a.pubkey, label, events)
-        vault.deleteFrom(signer.crypto(a), listOf(relay), events)
+        val dv = vault.deleteFrom(signer.crypto(a), listOf(relay), events)
+        markAt(relay, events, false); forgetIfGone(events)
+        if (_state.value.snapshot?.relays?.any { it != relay } == true) partialDel.add(dv.id)
         stats.forget(a.pubkey, events.map { it.address }, relay)
         refresh()
     }
@@ -295,6 +310,15 @@ class Explorer(
         val a = accounts.find(item.pubkey) ?: throw VaultException(VaultException.Reason.READ_ONLY)
         if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
         val relays = vault.relaysFor(a.pubkey)
+        if (item.events.none { it.kind == io.github.oluengo.tansu.nostr.Kinds.APP_DATA || it.kind in Lists.KINDS }) {
+            // Actividad (notas, reacciones…): se vuelve a subir tal cual, ya firmada; no se firma nada nuevo
+            val per = vault.upload(relays, item.events) { i, n -> _progress.value = Progress(i, n) }
+            if (per.values.all { it == 0 }) throw VaultException(VaultException.Reason.OFFLINE)
+            saveCache(a.pubkey, item.events)
+            trash.remove(item.id)
+            if (a.pubkey == _state.value.pubkey) { refresh(); loadActivity(force = true) }
+            return@attempt
+        }
         val crypto = signer.crypto(a)
         var i = 0
         item.events.forEach { e ->
@@ -330,7 +354,7 @@ class Explorer(
 
     /** Copia a varios relays lo que les falta de [picks]. Lo sin cifrar se salta (nunca se reenvía nada legible). */
     suspend fun groupCopy(relays: List<String>, picks: List<Pick>): Result<List<RelayOutcome>> = attempt {
-        val ok = picks.filter { p -> p.events.none { detectEncoding(it.content) == Encoding.PLAIN } }
+        val ok = picks.filter { p -> !Activity.noResend(p.events) }
         val jobs = relays.associateWith { r -> ok.filter { missingAt(r, it) } }
         val total = jobs.values.sumOf { it.size }.coerceAtLeast(1)
         var step = 0
@@ -338,7 +362,7 @@ class Explorer(
             var done = 0
             todo.forEach { p ->
                 _progress.value = Progress(++step, total)
-                if (runCatching { vault.copyTo(listOf(r), p.events) }.isSuccess) done++
+                if (runCatching { vault.copyTo(listOf(r), p.events) }.isSuccess) { done++; markAt(r, p.events, true) }
             }
             RelayOutcome(r, done, todo.size - done, if (done < todo.size) pool.rejections[r] else null, skipped = picks.size - ok.size)
         }
@@ -365,12 +389,16 @@ class Explorer(
             var done = 0
             todo.chunked(50).forEach { chunk ->
                 _progress.value = Progress(++step, total)
-                if (runCatching { vault.deleteFrom(crypto, listOf(r), chunk.flatMap { it.events }) }.isSuccess) done += chunk.size
+                runCatching { vault.deleteFrom(crypto, listOf(r), chunk.flatMap { it.events }) }.onSuccess { dv ->
+                    done += chunk.size; markAt(r, chunk.flatMap { it.events }, false)
+                    if (snap.relays.any { it !in relays }) partialDel.add(dv.id)
+                }
             }
             stats.forget(a.pubkey, todo.flatMap { p -> p.events.map { it.address } }, r)
             Triple(r, todo, done)
         }
         _progress.value = null
+        forgetIfGone(picks.flatMap { it.events })
         val after = reloadNow() ?: snap
         sent.map { (r, todo, done) ->
             val still = if (r in after.reached) todo.count { p -> after.copies(p.events).firstOrNull { it.relay == r }?.state.let { it != null && it != RelayCopy.State.MISSING } } else 0
@@ -401,11 +429,185 @@ class Explorer(
     private suspend fun reloadNow(): Snapshot? {
         val pk = _state.value.pubkey ?: return null
         loadJob?.cancel()
-        val r = try { vault.load(pk) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null
+        val r = (try { vault.load(pk) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null).let(::carry)
         cache[pk] = r
         runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { stats.record(r) } }
         if (_state.value.pubkey == pk) _state.update { it.copy(load = Load.Ready(r), refreshing = false, rejections = HashMap(pool.rejections), statsTick = it.statsTick + 1) }
         return r
+    }
+
+    // ---------- Actividad (TAN-006) ----------
+
+    /** Lo que «Elegir por antigüedad» deja elegido al abrir la carpeta (nunca nada por defecto). */
+    @Volatile var preselect: Set<String>? = null
+
+    /** La nueva instantánea con la actividad que ya se había leído (las copias y borrados se apuntan con [markAt]). */
+    private fun carry(r: Snapshot): Snapshot {
+        val old = _state.value.snapshot?.takeIf { it.pubkey == r.pubkey }?.activity ?: cache[r.pubkey]?.activity
+        return if (old != null) r.withActivity(old) else r
+    }
+
+    private fun setSnapshot(s: Snapshot) {
+        cache[s.pubkey] = s
+        if (_state.value.pubkey == s.pubkey) _state.update { it.copy(load = Load.Ready(s)) }
+    }
+
+    /** Tras copiar o borrar en un relay, se apunta ahí mismo (sin volver a leer toda la actividad). */
+    private fun markAt(relay: String, events: List<Event>, has: Boolean) {
+        val s = _state.value.snapshot ?: return
+        val act = s.activity ?: return
+        setSnapshot(s.withActivity(act.mark(relay, events, has)))
+    }
+
+    /** Lo borrado con Tansu que ya no queda en ningún relay sale de la actividad y de la copia local (la papelera lo guarda). */
+    private fun forgetIfGone(events: List<Event>) {
+        val s = _state.value.snapshot ?: return
+        val act = s.activity ?: return
+        val gone = events.filter { it.id in act.events && !Activity.isRepl(it.kind) && s.holders(it).isEmpty() }.map { it.id }.toSet()
+        if (gone.isEmpty()) return
+        setSnapshot(s.withActivity(act.without(gone)))
+        dropCache(s.pubkey, gone)
+    }
+
+    private fun cacheFile(pk: String) = activityDir?.let { java.io.File(it, "$pk.jsonl") }
+    private fun readCache(pk: String): List<Event> = runCatching { cacheFile(pk)?.takeIf { it.exists() }?.readLines()?.mapNotNull(Event::fromJson) }.getOrNull().orEmpty()
+    private fun writeCache(pk: String, events: Collection<Event>) { runCatching { cacheFile(pk)?.let { f -> f.parentFile?.mkdirs(); val t = java.io.File(f.path + ".tmp"); t.writeText(Jsonl.write(events)); t.renameTo(f) } } }
+    private fun saveCache(pk: String, add: List<Event>) { writeCache(pk, (readCache(pk) + add).distinctBy { it.id }) }
+    private fun dropCache(pk: String, ids: Set<String>) { writeCache(pk, readCache(pk).filter { it.id !in ids }) }
+
+    /** Lee toda la actividad de la cuenta (al entrar en Actividad, Relés o Herramientas; o con [force]). */
+    fun loadActivity(force: Boolean = false) {
+        val pk = _state.value.pubkey ?: return
+        val s0 = _state.value.snapshot ?: return
+        if (_state.value.actLoading || (s0.activity != null && !force)) return
+        _state.update { it.copy(actLoading = true, actFailed = false) }
+        scope.launch {
+            val r = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val (act, forget) = vault.loadActivity(pk, s0.relays, readCache(pk))
+                    writeCache(pk, (readCache(pk).filter { e -> forget.none { it.id == e.id } } + act.events.values.filter { !Activity.isRepl(it.kind) }).distinctBy { it.id })
+                    act
+                }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            if (_state.value.pubkey != pk) return@launch
+            val s = _state.value.snapshot
+            if (r != null && s != null) setSnapshot(s.withActivity(r))
+            _state.update { it.copy(actLoading = false, actFailed = r == null) }
+        }
+    }
+
+    /** Respuestas a [events] (notas y artículos) y, después, lo que se sabe de quien responde (para las pistas). */
+    fun loadReplies(events: List<Event>) {
+        val st0 = _state.value
+        val snap = st0.snapshot ?: return
+        val todo = events.filter { (it.kind == 1 || it.kind == 30023) && it.id !in repliesAsked }
+        if (todo.isEmpty()) return
+        repliesAsked += todo.map { it.id }
+        scope.launch {
+            val got = try { vault.replies(snap.relays, todo) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+            if (_state.value.pubkey != snap.pubkey) return@launch
+            val all = todo.associate { it.id to emptyList<Event>() } + got
+            _state.update { it.copy(replies = it.replies + all) }
+            val who = got.values.flatten().map { it.pubkey }.distinct().filter { it != snap.pubkey && it !in _state.value.repliers }
+            if (who.isEmpty()) return@launch
+            val info = try { vault.repliers(snap.relays, who, follows()) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+            if (_state.value.pubkey == snap.pubkey) _state.update { it.copy(repliers = it.repliers + info) }
+        }
+    }
+    private val repliesAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    fun loadCounts(e: Event) {
+        val snap = _state.value.snapshot ?: return
+        if (e.id in _state.value.counts || !countsAsked.add(e.id)) return
+        scope.launch {
+            val c = try { vault.counts(snap.relays, e) } catch (ex: CancellationException) { throw ex } catch (_: Exception) { null } ?: return@launch
+            _state.update { it.copy(counts = it.counts + (e.id to c)) }
+        }
+    }
+    private val countsAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Seguidos de la cuenta (su kind 3) y silenciados (10000: público y, si ya se descifró, privado). */
+    fun follows(): Set<String> = _state.value.snapshot?.activity?.folders?.get("account")?.firstOrNull { it.kind == 3 }?.tagValues("p")?.toSet().orEmpty()
+    fun muted(): Set<String> {
+        val st = _state.value
+        val l = st.snapshot?.lists?.firstOrNull { it.kind == 10000 } ?: return emptySet()
+        return (l.tags + st.listPrivate[l.address].orEmpty()).filter { it.size > 1 && it[0] == "p" }.map { it[1] }.toSet()
+    }
+
+    /** Pistas de una respuesta y si parece spam (nunca se marca nada solo). */
+    fun hints(r: Event): List<Pair<Spam.Hint, Int>> {
+        val st = _state.value
+        return Spam.hints(r, st.repliers[r.pubkey], Spam.textCounts(st.replies.values.flatten()))
+    }
+    fun maybeSpam(r: Event, follows: Set<String> = follows()): Boolean = Spam.maybe(r, _state.value.pubkey.orEmpty(), follows, hints(r))
+
+    /** «Es spam»: silenciar en la lista de silenciados (privada) y, solo si se pide, denunciar (NIP-56, público). */
+    suspend fun spam(pubkeys: List<String>, replies: List<Event>, mute: Boolean, report: Boolean): Result<Unit> = attempt {
+        val a = account()
+        if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
+        val snap = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
+        val crypto = signer.crypto(a)
+        if (mute) {
+            val old = snap.lists.firstOrNull { it.kind == 10000 }
+            if (old != null) trash.add(a.pubkey, old.tag("title") ?: "kind 10000", listOf(old))
+            val saved = vault.mute(crypto, snap.relays, old, pubkeys)
+            if (saved != null) {
+                val priv = Lists.parsePrivate(vault.decode(saved.content, crypto)).orEmpty()
+                val lists = if (old == null) snap.lists + saved else snap.lists.map { if (it.address == saved.address) saved else it }
+                setSnapshot(snap.copy(lists = lists).withActivity(snap.activity))
+                _state.update { it.copy(listPrivate = it.listPrivate + (saved.address to priv)) }
+            }
+        }
+        if (report) pubkeys.forEach { pk -> vault.report(crypto, snap.relays, pk, replies.filter { it.pubkey == pk }.map { it.id }) }
+    }
+
+    /** Todo lo firmado de la cuenta (datos, listas y actividad, también lo que solo está en caché), una línea por evento. */
+    fun exportAll(): String {
+        val s = _state.value.snapshot ?: return ""
+        val all = (s.entries.flatMap { it.events } + s.lists + s.activity?.events?.values.orEmpty()).distinctBy { it.id }.sortedBy { it.createdAt }
+        return Jsonl.write(all)
+    }
+
+    fun readImport(text: String): Jsonl.Read = Jsonl.read(text, _state.value.pubkey.orEmpty())
+
+    /** Vuelve a subir eventos tal cual (ya firmados) a [relays]. */
+    suspend fun upload(relays: List<String>, events: List<Event>): Result<Map<String, Int>> = attempt {
+        val a = account()
+        if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
+        val per = vault.upload(relays, events) { i, n -> _progress.value = Progress(i, n) }
+        reloadNow(); loadActivity(force = true)
+        per
+    }
+
+    /** Peticiones de borrado que se mandaron a propósito solo a algunos relays: «Reenviar mis borrados» no las extiende. */
+    private val partialDel = object {
+        private val f = activityDir?.let { java.io.File(it, "partialdel.txt") }
+        fun all(): Set<String> = runCatching { f?.takeIf { it.exists() }?.readLines()?.toSet() }.getOrNull().orEmpty()
+        fun add(id: String) { runCatching { f?.let { it.parentFile?.mkdirs(); it.writeText((all() + id).toList().takeLast(2000).joinToString("\n")) } } }
+    }
+
+    /** Borrados que se reenviarían (sin los parciales) y, por relay, cuántos le faltan. */
+    fun resendPlan(): Triple<List<Event>, Map<String, Int>, Int> {
+        val s = _state.value.snapshot ?: return Triple(emptyList(), emptyMap(), 0)
+        val all = s.activity?.folders?.get("deletions").orEmpty()
+        val skip = partialDel.all()
+        val dels = all.filter { it.id !in skip }
+        val relays = s.relays.filter { it in s.reached }
+        return Triple(dels, relays.associateWith { r -> dels.count { r !in s.holders(it) } }, all.size - dels.size)
+    }
+
+    /** Reenviar mis borrados: cada petición, tal cual, a los relays de la cuenta que no la tienen. */
+    suspend fun resendDeletions(): Result<List<RelayOutcome>> = attempt {
+        val (dels, miss, _) = resendPlan()
+        val s = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
+        val total = miss.values.sum().coerceAtLeast(1)
+        var step = 0
+        miss.keys.map { r ->
+            val todo = dels.filter { r !in s.holders(it) }
+            var done = 0
+            todo.forEach { e -> _progress.value = Progress(++step, total); if (runCatching { vault.copyTo(listOf(r), listOf(e)) }.isSuccess) { done++; markAt(r, listOf(e), true) } }
+            RelayOutcome(r, done, todo.size - done, if (done < todo.size) pool.rejections[r] else null)
+        }
     }
 
     /** Al quitar una cuenta se olvida lo que había en memoria. */

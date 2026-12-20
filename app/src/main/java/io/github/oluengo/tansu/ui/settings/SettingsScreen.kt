@@ -99,7 +99,7 @@ private enum class Section(@StringRes val title: Int, val icon: ImageVector) {
 }
 
 @Composable
-fun SettingsScreen(c: AppContainer, onBack: () -> Unit, onRelays: () -> Unit = {}) {
+fun SettingsScreen(c: AppContainer, onBack: () -> Unit) {
     var section by rememberSaveable { mutableStateOf<Section?>(null) }
     BackHandler(enabled = section != null) { section = null }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -112,7 +112,7 @@ fun SettingsScreen(c: AppContainer, onBack: () -> Unit, onRelays: () -> Unit = {
                 null -> Index(c) { section = it }
                 Section.ACCOUNTS -> AccountsSection(c)
                 Section.APPEARANCE -> AppearanceSection(c)
-                Section.RELAYS -> RelaysSection(c, onRelays)
+                Section.RELAYS -> RelaysSection(c, null)
                 Section.TRASH -> TrashSection(c)
                 Section.ABOUT -> AboutSection()
             }
@@ -135,7 +135,8 @@ private fun Index(c: AppContainer, onOpen: (Section) -> Unit) {
         Section.TRASH -> ctx.resources.getQuantityString(R.plurals.trash_count, trashCount, trashCount)
         Section.ABOUT -> ctx.getString(R.string.version, versionLabel)
     }
-    listOf(listOf(Section.ACCOUNTS), listOf(Section.APPEARANCE, Section.RELAYS), listOf(Section.TRASH), listOf(Section.ABOUT)).forEach { block ->
+    // TAN-006: Ajustes = cuentas, idioma y tema, acerca de (relés y papelera tienen su pestaña)
+    listOf(listOf(Section.ACCOUNTS), listOf(Section.APPEARANCE), listOf(Section.ABOUT)).forEach { block ->
         Group {
             block.forEachIndexed { i, sec ->
                 if (i > 0) HorizontalDivider(color = Ts.colors.line)
@@ -267,7 +268,7 @@ private fun AppearanceSection(c: AppContainer) {
 // ---------- Relays ----------
 
 @Composable
-private fun RelaysSection(c: AppContainer, onRelays: () -> Unit) {
+internal fun RelaysSection(c: AppContainer, onRelays: (() -> Unit)?) {
     val s by c.settings.flow.collectAsStateWithLifecycle(initialValue = AppSettings())
     val st by c.explorer.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -280,7 +281,7 @@ private fun RelaysSection(c: AppContainer, onRelays: () -> Unit) {
         if (r !in mine) save(mine + r)
         input = ""; invalid = false
     }
-    if (st.snapshot != null) OutlinedButton(onClick = onRelays, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ri_see_all)) }
+    if (st.snapshot != null && onRelays != null) OutlinedButton(onClick = onRelays, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ri_see_all)) }
     Group {
         Text(stringResource(R.string.relays_app), fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.relays_app_sub), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -316,7 +317,7 @@ private fun RelaysSection(c: AppContainer, onRelays: () -> Unit) {
 // ---------- Papelera ----------
 
 @Composable
-private fun TrashSection(c: AppContainer) {
+internal fun TrashSection(c: AppContainer) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val acc by c.accounts.state.collectAsStateWithLifecycle()

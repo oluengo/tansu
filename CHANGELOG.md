@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+- Four tabs at the bottom: Data, Activity, Relays and Tools. Settings keeps accounts, appearance and about; Tansu's relays and the trash move to Relays and Tools. (TAN-006)
+- Activity: everything the account has signed, in five groups (public, interactions, private, account, system) and ten folders. Each folder has filters (posts, replies, with replies, by year, at risk), text search, a dot per relay, reply counts, «N spam?» and «only in cache» (kept on this device but on no relay). Multi-select with shortcuts (all, before a date, the whole folder, only those on one relay) and the usual Copy to / Delete from relays. (TAN-006)
+- The same sheet for everything: Content · Relays · Replies. Counts (♥, zaps, reposts) only for what others send. (TAN-006)
+- Replies and spam inside each note: hints (no profile, new account, same text repeated, links), never marked by themselves. «It's spam (N)» mutes the authors in the private part of your mute list (kind 10000); «Report them (NIP-56, public)» is unchecked by default. Nothing is added to any public spambot list. (TAN-006)
+- Relays tab: what percentage of everything you have signed each relay keeps. (TAN-006)
+- Tools: items at risk, export everything (`.jsonl`), upload again from a file (only this account's events, as they were signed), choose by age, resend your deletions to relays that still have the deleted items (never deletions you made only on some relays), and the trash. Read-only accounts can only view and export. (TAN-006)
+
 ## [0.4.0]
 
 - Search everywhere: from the search results, "Search all accounts and inside the content…" looks by name in every account and folder and, if you tick "Also inside the content", inside each item, decrypted with that account's signer. Results are grouped by account and open the item (switching account if needed). Decrypted text lives only in memory and is forgotten when you leave the screen; no index is ever saved. Password-protected Kiroku copies are searched inside only after opening one with the password. (TAN-004)

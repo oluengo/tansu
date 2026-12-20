@@ -6,6 +6,8 @@ import io.github.oluengo.tansu.nostr.Filter
 import io.github.oluengo.tansu.nostr.Kinds
 import io.github.oluengo.tansu.nostr.NostrJson
 import io.github.oluengo.tansu.nostr.RelayPool
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -39,9 +41,33 @@ data class Snapshot(
     val own: Set<String> = emptySet(),
     /** Relays que devolvieron tantos eventos que quizá cortaron la lista (no se usan para detectar pérdidas). */
     val truncated: Set<String> = emptySet(),
+    /** Actividad de la cuenta (TAN-006), si ya se ha leído. */
+    val activity: ActivitySnapshot? = null,
 ) {
+    /** La misma instantánea con [act]: sus direcciones (perfil, seguidos, relays…) pasan al índice por relay. */
+    fun withActivity(act: ActivitySnapshot?): Snapshot {
+        if (act == null) return copy(activity = null)
+        val merged = (index.keys + act.addr.keys).associateWith { r ->
+            val m = index[r].orEmpty().toMutableMap()
+            act.addr[r].orEmpty().forEach { (a, v) -> val o = m[a]; if (o == null || v.second > o.second) m[a] = v }
+            m.toMap()
+        }
+        return copy(activity = act, index = merged)
+    }
     /** Todo lo que hay en la cuenta, como grupos de eventos (cada entrada o lista). */
     val items: List<List<Event>> get() = entries.map { it.events } + lists.map { listOf(it) }
+
+    /** Relays de la cuenta que respondieron y tienen [e]. */
+    fun holders(e: Event): List<String> = copies(listOf(e)).filter { it.state != RelayCopy.State.MISSING && it.state != RelayCopy.State.UNKNOWN }.map { it.relay }
+
+    /** Porcentaje de lo firmado (datos, listas y actividad) que [relay] tiene al día; null si no respondió. */
+    fun share(relay: String): Int? {
+        if (relay !in reached) return null
+        val all = items + activity?.events?.values?.filter { it.id !in activity.cacheOnly }?.map { listOf(it) }.orEmpty()
+        if (all.isEmpty()) return null
+        val one = copy(relays = listOf(relay))
+        return all.count { one.copies(it).first().state == RelayCopy.State.CURRENT } * 100 / all.size
+    }
 
     /** (al día, antiguos o incompletos, faltan) de la cuenta en [relay]; null si no respondió. */
     fun stats(relay: String): Triple<Int, Int, Int>? {
@@ -62,7 +88,9 @@ data class Snapshot(
     fun copies(events: List<Event>): List<RelayCopy> = relays.map { r ->
         if (r !in reached) return@map RelayCopy(r, RelayCopy.State.UNKNOWN)
         val idx = index[r].orEmpty()
-        val found = events.map { idx[it.address] to it }
+        val ids = activity?.at?.get(r)
+        // Lo reemplazable, por dirección; lo demás (notas, reacciones…), por id
+        val found = events.map { e -> (if (Activity.isRepl(e.kind)) idx[e.address] else if (ids?.contains(e.id) == true) e.id to e.createdAt else null) to e }
         when {
             found.all { (have, e) -> have?.first == e.id } -> RelayCopy(r, RelayCopy.State.CURRENT)
             found.all { (have, _) -> have == null } -> RelayCopy(r, RelayCopy.State.MISSING)
@@ -141,6 +169,120 @@ class Vault(private val pool: RelayPool) {
                 fun s(k: String) = runCatching { (o?.get(k) as? JsonPrimitive)?.content }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
                 Profile(s("display_name") ?: s("name"), s("picture")?.takeIf { it.startsWith("https://") })
             }
+    }
+
+    // ---------- Actividad (TAN-006) ----------
+
+    /** Un filtro de un relay, página a página (cada relay con su «until»), hasta que no llegue nada nuevo. */
+    private suspend fun pageRelay(url: String, filter: Filter, pages: Int = 20): RelayPool.RelayResult {
+        val got = LinkedHashMap<String, Event>()
+        var until: Long? = null
+        var reached = false
+        repeat(pages) {
+            val r = pool.queryEach(listOf(url), listOf(filter.copy(limit = 500, until = until)), timeoutMs = 9_000).first()
+            if (!r.reached) return RelayPool.RelayResult(url, reached, got.values.toList())
+            reached = true
+            val fresh = r.events.filter { it.id !in got }
+            fresh.forEach { got[it.id] = it }
+            if (fresh.isEmpty()) return RelayPool.RelayResult(url, true, got.values.toList())
+            val oldest = r.events.minOf { it.createdAt }
+            until = if (until == oldest) oldest - 1 else oldest
+        }
+        return RelayPool.RelayResult(url, reached, got.values.toList())
+    }
+
+    private suspend fun pageEach(relays: List<String>, filter: Filter) = kotlinx.coroutines.coroutineScope {
+        relays.map { u -> async(kotlinx.coroutines.Dispatchers.IO) { pageRelay(u, filter) } }.awaitAll()
+    }
+
+    /**
+     * Lee toda la actividad de [pubkey] en [relays]. [cached]: lo guardado de otras veces; lo que ya no devuelve
+     * ningún relay se pregunta por id y, si sigue sin estar (y no lo borraste tú), queda como «solo en caché».
+     */
+    suspend fun loadActivity(pubkey: String, relays: List<String>, cached: List<Event>): Pair<ActivitySnapshot, List<Event>> = kotlinx.coroutines.coroutineScope {
+        val mine = async { pageEach(relays, Filter(authors = listOf(pubkey))) }
+        val wraps = async { pageEach(relays, Filter(kinds = listOf(1059), tags = mapOf("p" to listOf(pubkey)))) }
+        val receipts = async { pageEach(relays, Filter(kinds = listOf(Kinds.ZAP_RECEIPT), tags = mapOf("P" to listOf(pubkey)))) }
+        var act = Activity.build(pubkey, mine.await(), wraps.await(), receipts.await())
+        val missing = cached.filter { !Activity.isRepl(it.kind) && it.id !in act.events }
+        val forget = ArrayList<Event>()
+        if (missing.isNotEmpty()) {
+            val found = missing.chunked(200).flatMap { b -> pool.queryEach(relays, listOf(Filter(ids = b.map { it.id })), timeoutMs = 8_000) }
+            var events = act.events.toMutableMap(); val at = act.at.mapValues { it.value.toMutableSet() }.toMutableMap()
+            val want = missing.map { it.id }.toSet()
+            for (r in found) for (e in r.events) if (e.id in want && EventSigning.verify(e)) { events[e.id] = e; at.getOrPut(r.url) { HashSet() }.add(e.id) }
+            val deleted = events.values.filter { it.kind == Kinds.DELETION }.flatMap { it.tagValues("e") }.toSet()
+            val gone = missing.filter { it.id !in events }
+            forget += gone.filter { it.id in deleted }
+            val only = gone.filter { it.id !in deleted && EventSigning.verify(it) }
+            only.forEach { events[it.id] = it }
+            act = act.copy(events = events, at = at.mapValues { it.value.toSet() }, cacheOnly = only.map { it.id }.toSet())
+        }
+        act to forget
+    }
+
+    /** Respuestas a notas y artículos (de cualquiera), por id de la nota. */
+    suspend fun replies(relays: List<String>, targets: List<Event>): Map<String, List<Event>> {
+        val notes = targets.filter { it.kind == 1 }; val arts = targets.filter { it.kind == 30023 }
+        val got = ArrayList<Event>()
+        notes.chunked(100).forEach { b -> got += pool.query(relays, listOf(Filter(kinds = listOf(1), tags = mapOf("e" to b.map { it.id }), limit = 3000)), timeoutMs = 8_000) }
+        arts.chunked(100).forEach { b ->
+            val a = b.map { it.address }
+            got += pool.query(relays, listOf(Filter(kinds = listOf(1, 1111), tags = mapOf("a" to a), limit = 3000), Filter(kinds = listOf(1111), tags = mapOf("A" to a), limit = 3000)), timeoutMs = 8_000)
+        }
+        return Activity.repliesOf(targets, got)
+    }
+
+    /** Lo que se sabe de quien responde: perfil; y, de quien no sigues, si tiene algo de hace más de 30 días y cuánto repite un texto. */
+    suspend fun repliers(relays: List<String>, who: List<String>, follows: Set<String>): Map<String, Replier> {
+        val rel = (relays + RelayPool.INDEXERS).distinct()
+        val out = HashMap<String, Replier>()
+        who.chunked(100).forEach { b ->
+            val evs = pool.query(rel, listOf(Filter(kinds = listOf(Kinds.METADATA), authors = b)), timeoutMs = 7_000)
+            b.forEach { pk -> val p = Spam.profileOf(evs.filter { it.pubkey == pk }.maxByOrNull { it.createdAt }); out[pk] = Replier(p != null, p?.first, p?.second.orEmpty()) }
+        }
+        val cut = now() - 30 * 86_400
+        who.filter { it !in follows }.chunked(20).forEach { b ->
+            val recent = pool.query(relays, listOf(Filter(kinds = listOf(1), authors = b, limit = 500)), timeoutMs = 7_000)
+            val old = pool.query(rel, listOf(Filter(authors = b, until = cut, limit = 60)), timeoutMs = 7_000)
+            b.forEach { pk -> out[pk] = (out[pk] ?: Replier(false)).copy(old = old.any { it.pubkey == pk }, same = Spam.maxRepeat(recent.filter { it.pubkey == pk })) }
+        }
+        return out
+    }
+
+    /** Lo que mandan otros a una nota o artículo, solo como recuento: (♥, reposts, zaps, sats). */
+    suspend fun counts(relays: List<String>, e: Event): List<Int> {
+        val f = if (e.kind == 1) mapOf("e" to listOf(e.id)) else mapOf("a" to listOf(e.address))
+        val got = pool.query(relays, listOf(Filter(kinds = listOf(7, 6, 16, Kinds.ZAP_RECEIPT), tags = f, limit = 3000)), timeoutMs = 8_000).filter { it.pubkey != e.pubkey || it.kind == Kinds.ZAP_RECEIPT }
+        val sats = got.filter { it.kind == Kinds.ZAP_RECEIPT }.sumOf { z -> (z.tag("description")?.let(Event::fromJson)?.tag("amount")?.toLongOrNull() ?: 0L) / 1000 }
+        return listOf(got.count { it.kind == 7 }, got.count { it.kind == 6 || it.kind == 16 }, got.count { it.kind == Kinds.ZAP_RECEIPT }, sats.toInt())
+    }
+
+    /**
+     * «Es spam»: añade [pubkeys] a la parte privada (cifrada) de la lista de silenciados (10000), conservando lo
+     * que ya tenga, público y privado. [old]: la lista actual (null = no tiene). Devuelve la nueva, o null si ya estaban.
+     */
+    suspend fun mute(crypto: AccountCrypto, relays: List<String>, old: Event?, pubkeys: List<String>): Event? {
+        val priv = if (old != null && Lists.hasPrivate(old)) Lists.parsePrivate(decode(old.content, crypto)) ?: throw VaultException(VaultException.Reason.UNREADABLE) else emptyList()
+        val have = (old?.tags.orEmpty() + priv).filter { it.size > 1 && it[0] == "p" }.map { it[1] }.toSet()
+        val add = pubkeys.distinct().filter { it !in have }.map { listOf("p", it) }
+        if (add.isEmpty()) return null
+        val plain = Lists.privateJson(priv + add)
+        if (plain.toByteArray().size > 65_000) throw VaultException(VaultException.Reason.TOO_BIG)
+        val enc = crypto.nip44Encrypt(plain, crypto.pubkey) ?: throw VaultException(VaultException.Reason.NEEDS_SIGNER)
+        if (detectEncoding(enc) != Encoding.NIP44) throw VaultException(VaultException.Reason.NOT_ENCRYPTED)
+        return publish(crypto, relays, EventSigning.unsigned(crypto.pubkey, 10000, old?.tags.orEmpty(), enc, maxOf(now(), (old?.createdAt ?: 0) + 1)))
+    }
+
+    /** Denuncia pública (NIP-56) de [pubkey] como spam, con sus respuestas [ids]. Solo si se pide: es pública. */
+    suspend fun report(crypto: AccountCrypto, relays: List<String>, pubkey: String, ids: List<String>): Event =
+        publish(crypto, relays, EventSigning.unsigned(crypto.pubkey, 1984, listOf(listOf("p", pubkey, "spam")) + ids.map { listOf("e", it, "spam") }, ""))
+
+    /** Vuelve a subir eventos tal cual (ya firmados) a [relays]: relay → cuántos aceptó. */
+    suspend fun upload(relays: List<String>, events: List<Event>, onStep: (Int, Int) -> Unit = { _, _ -> }): Map<String, Int> {
+        val per = relays.associateWith { 0 }.toMutableMap()
+        events.forEachIndexed { i, e -> onStep(i + 1, events.size); relays.forEach { r -> if (pool.publish(listOf(r), e) > 0) per[r] = per.getValue(r) + 1 } }
+        return per
     }
 
     // ---------- Leer ----------
@@ -267,8 +409,8 @@ class Vault(private val pool: RelayPool) {
         val targets = snapshot.copies(events).filter { it.needsSync }.map { it.relay }
         if (targets.isEmpty()) return 0
         var okRelays = targets.toSet()
+        if (Activity.noResend(events)) throw VaultException(VaultException.Reason.NOT_ENCRYPTED)
         for (e in events) {
-            if (detectEncoding(e.content) == Encoding.PLAIN) throw VaultException(VaultException.Reason.NOT_ENCRYPTED)
             val accepted = targets.filter { pool.publish(listOf(it), e) > 0 }.toSet()
             okRelays = okRelays intersect accepted
         }
@@ -278,7 +420,7 @@ class Vault(private val pool: RelayPool) {
 
     /** Copia [events] tal cual (ya firmados y cifrados) a [relays] concretos. Devuelve en cuántos quedó completo. */
     suspend fun copyTo(relays: List<String>, events: List<Event>): Int {
-        if (events.any { detectEncoding(it.content) == Encoding.PLAIN }) throw VaultException(VaultException.Reason.NOT_ENCRYPTED)
+        if (Activity.noResend(events)) throw VaultException(VaultException.Reason.NOT_ENCRYPTED)
         var ok = relays.toSet()
         for (e in events) ok = ok intersect relays.filter { pool.publish(listOf(it), e) > 0 }.toSet()
         if (ok.isEmpty()) throw VaultException(VaultException.Reason.OFFLINE)

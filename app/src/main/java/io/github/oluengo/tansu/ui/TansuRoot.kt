@@ -65,7 +65,16 @@ sealed interface Route {
     data object Relays : Route
     data object Risk : Route
     data class Search(val q: String) : Route
+    // TAN-006: pestañas Actividad y Herramientas, carpetas de actividad, ficha de un evento y papelera
+    data object Activity : Route
+    data class ActFolder(val k: String) : Route
+    data class Ev(val id: String) : Route
+    data object Tools : Route
+    data object Trash : Route
 }
+
+/** Las 4 pestañas de abajo: Datos · Actividad · Relés · Herramientas. */
+val TABS = listOf(Route.Home, Route.Activity, Route.Relays, Route.Tools)
 
 @Composable
 fun TansuRoot(c: AppContainer) {
@@ -85,7 +94,7 @@ private fun Main(c: AppContainer) {
     // Al cambiar de cuenta se vuelve al inicio (lo abierto era de la otra cuenta), salvo lo pedido desde la búsqueda.
     var pending by remember { mutableStateOf<List<Route>?>(null) }
     LaunchedEffect(acc.current?.pubkey) {
-        if (stack.lastOrNull() != Route.Settings) { stack.clear(); stack.add(Route.Home) }
+        if (stack.lastOrNull() != Route.Settings) { val root = stack.firstOrNull()?.takeIf { it in TABS } ?: Route.Home; stack.clear(); stack.add(root) }
         pending?.let { stack.addAll(it); pending = null }
     }
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
@@ -94,9 +103,10 @@ private fun Main(c: AppContainer) {
     var switcher by remember { mutableStateOf(false) }
 
     when (val r = stack.last()) {
-        Route.Settings -> SettingsScreen(c, onBack = back, onRelays = { go(Route.Relays) })
+        Route.Settings -> SettingsScreen(c, onBack = back)
         else -> ExplorerScreen(
             c, r, go, back, onAccounts = { switcher = true }, onSettings = { go(Route.Settings) },
+            tab = stack.first(), root = stack.size == 1, onTab = { t -> stack.clear(); stack.add(t) },
             // Abrir un resultado de otra cuenta: se cambia de cuenta y se vuelve a la búsqueda con el dato abierto
             openIn = { pk, route ->
                 if (pk == acc.current?.pubkey) go(route)

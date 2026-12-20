@@ -21,6 +21,8 @@
 3. **Your signer sees the decrypted content.** With Amber it stays on your phone; with a remote bunker you trust whoever hosts it.
 4. **Bunker connection.** Tansu stores that connection's key (not your nsec). With it the signer can be asked to sign or decrypt: check the permissions in Amber or your bunker and revoke the connection if you lose the device.
 5. **Web:** the app is served from GitHub Pages; if someone compromised the repository, they could serve code that asks your signer to decrypt. The Android app is signed (fingerprint in About).
+6. **Activity cache (since TAN-006).** Tansu keeps on the device a copy of the events the account has signed, exactly as the relays return them (public ones stay public, DMs stay encrypted). Anyone with access to the device or the browser profile can read the public ones. It is never uploaded unless you choose to.
+7. **Reporting spam is public.** A NIP-56 report (kind 1984) says who reported whom. That is why it is off by default; muting goes to the encrypted part of your mute list.
 
 ## Recommendations
 
