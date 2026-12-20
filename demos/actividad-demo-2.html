@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tansu · demo 2: toda tu actividad, ordenada</title>
+<style>
+:root{--bg:#F7F7F4;--card:#fff;--ink:#1E2230;--muted:#6B7080;--line:#E7E6E1;--soft:#EDECE7;--accent:#3D4FA8;--accent-soft:#E9ECF8;--ok:#2E8B57;--ok-soft:#EEF6F0;--warn:#C77A12;--warn-soft:#FBF0DE;--danger:#B3372F;--danger-soft:#F8E5E3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{max-width:1200px;margin:0 auto;padding:20px 16px 4px}
+h1{font-size:18px;margin:0 0 4px}
+.lead{color:var(--muted);font-size:13.5px;margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;max-width:1200px;margin:12px auto 0;padding:0 16px}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px;display:none;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.wrap.on{display:flex}
+.phone{width:360px;background:var(--bg);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:620px}
+.body{flex:1}
+.top{display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.top b{flex:1;font-size:16px}
+.acc{display:flex;align-items:center;gap:6px;flex:1;font-weight:600}
+.av{width:26px;height:26px;border-radius:50%;background:#8A6FD1;color:#fff;display:grid;place-items:center;font-size:12px}
+.ib{width:30px;height:30px;display:grid;place-items:center;color:var(--muted);font-size:17px}
+.nav{display:flex;background:var(--card);border-top:1px solid var(--line)}
+.nav span{flex:1;text-align:center;padding:8px 0 10px;font-size:11.5px;color:var(--muted)}
+.nav span i{display:block;font-style:normal;font-size:18px}
+.nav span.on{color:var(--accent);font-weight:600}
+.sec{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 14px 6px}
+.row{display:flex;align-items:center;gap:11px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent);font-size:16px}
+.ico.n{background:var(--ok-soft);color:var(--ok)} .ico.w{background:var(--warn-soft);color:var(--warn)} .ico.g{background:var(--soft);color:var(--muted)}
+.row .t{flex:1;min-width:0}
+.row .t div:first-child{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnt{font-size:13px;color:var(--muted)}
+.dots{display:flex;gap:3px;margin-top:3px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:block}
+.dots i.x{background:var(--line)}
+.badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.badge.w{background:var(--warn-soft);color:var(--warn)} .badge.d{background:var(--danger-soft);color:var(--danger)} .badge.a{background:var(--accent-soft);color:var(--accent)}
+.chips{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line)}
+.chips span{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.chips span.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft)}
+.bar{display:flex;gap:8px;padding:10px 12px;background:var(--card);border-top:1px solid var(--line)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;font-size:13px;flex:1;text-align:center}
+.btn.p{background:var(--accent);color:#fff;border-color:var(--accent)} .btn.d{color:var(--danger)}
+.card{background:var(--card);margin:10px 12px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.seg{display:flex;margin:10px 12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg span{flex:1;text-align:center;padding:7px;font-size:13px;background:var(--card)}
+.seg span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.rl{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.rl:first-child{border-top:0}
+.rl b{font-weight:500;flex:1}
+.ok{color:var(--ok)} .no{color:var(--danger)}
+.a{color:var(--accent);font-size:12.5px}
+.ck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--muted);flex:none}
+.ck.on{background:var(--accent);border-color:var(--accent)}
+.sel{background:var(--accent-soft)}
+.note{font-size:14.5px;margin:6px 0}
+.cap{max-width:420px;color:var(--muted);font-size:13px}
+.cap b{color:var(--ink)}
+.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:5px}
+.meter i{display:block;height:100%;background:var(--accent)}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.map div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
+.map b{display:block;font-size:13px;margin-bottom:2px;color:var(--ink)}
+</style></head><body>
+<header>
+<h1>Tansu · demo 2: toda tu actividad de Nostr, ordenada</h1>
+<p class="lead">Propuesta del chat de control (20-12-2026). Datos de ejemplo. Menús reorganizados: 4 pestañas abajo; todo a dos toques como mucho.</p>
+</header>
+<div class="tabs">
+<button class="on" data-p="0">Mapa</button>
+<button data-p="1">1 · Datos</button>
+<button data-p="2">2 · Actividad</button>
+<button data-p="3">3 · Notas</button>
+<button data-p="4">4 · Ficha: contenido y relés</button>
+<button data-p="5">5 · Ficha: respuestas y spam</button>
+<button data-p="6">6 · Relés</button>
+<button data-p="7">7 · Herramientas</button>
+</div>
+
+<div class="wrap on" id="p0">
+<div class="cap" style="max-width:740px">
+<p><b>Cómo queda ordenado.</b> Arriba, siempre: la cuenta (tocar para cambiar), buscar en todo y ⋮ (ajustes). Abajo, 4 pestañas:</p>
+<div class="map">
+<div><b>▣ Datos</b>lo de ahora: copias de apps (Kiroku, Usus, Wavestr…) y listas (silenciados, seguidos…). Sin cambios.</div>
+<div><b>✎ Actividad</b>todo lo que has firmado, en 5 grupos: Publicado · Interacciones · Privado · Cuenta · Sistema.</div>
+<div><b>◎ Relés</b>tus relés, qué tiene cada uno (%), su ficha y añadir. Antes estaba en el pie y en Ajustes.</div>
+<div><b>⚒ Herramientas</b>en riesgo, exportar y volver a subir todo, papelera, limpieza por antigüedad, reenviar borrados.</div>
+</div>
+<p><b>Dentro de cualquier elemento</b>, siempre la misma ficha con pestañas: Contenido · Relés · Respuestas (solo en notas y artículos). Las respuestas de cada nota están en su ficha, no en un listado aparte.</p>
+<p><b>Ajustes (⋮)</b>: cuentas, idioma y tema, acerca de. Relés y papelera salen de Ajustes y van a sus pestañas.</p>
+</div>
+</div>
+
+<div class="wrap" id="p1">
+<div class="phone"><div class="top"><span class="acc"><span class="av">O</span>oscar ▾</span><span class="ib">⌕</span><span class="ib">⋮</span></div>
+<div class="body">
+<div class="sec">Copias de apps</div>
+<div class="row"><div class="ico">▣</div><div class="t"><div>Kiroku</div><div class="m">14 partes · cifrada</div></div><span class="cnt">14</span></div>
+<div class="row"><div class="ico">▣</div><div class="t"><div>Usus</div><div class="m">copia · cifrada</div></div><span class="cnt">6</span></div>
+<div class="row"><div class="ico">▣</div><div class="t"><div>Wavestr</div><div class="m">favoritos · cifrados</div></div><span class="cnt">3</span></div>
+<div class="sec">Listas</div>
+<div class="row"><div class="ico">☰</div><div class="t"><div>Silenciados</div><div class="m">48 cuentas · 6 palabras</div></div><span>›</span></div>
+<div class="row"><div class="ico">☰</div><div class="t"><div>Siguiendo · conjuntos de personas</div><div class="m">212 · 3 conjuntos</div></div><span>›</span></div>
+<div class="row"><div class="ico">☰</div><div class="t"><div>Marcadores y otras listas</div><div class="m">4 listas</div></div><span>›</span></div>
+</div>
+<div class="nav"><span class="on"><i>▣</i>Datos</span><span><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herram.</span></div>
+</div>
+<div class="cap"><p><b>Datos</b> es la pantalla de inicio de ahora, tal cual, sin lo de relés y herramientas, que pasa a sus pestañas.</p></div>
+</div>
+
+<div class="wrap" id="p2">
+<div class="phone"><div class="top"><span class="acc"><span class="av">O</span>oscar ▾</span><span class="ib">⌕</span><span class="ib">⋮</span></div>
+<div class="body">
+<div class="sec">Publicado</div>
+<div class="row"><div class="ico n">✎</div><div class="t"><div>Notas</div><div class="m">publicaciones y respuestas</div></div><span class="cnt">1.284</span></div>
+<div class="row"><div class="ico n">❡</div><div class="t"><div>Artículos</div><div class="m">3 publicados · 2 borradores</div></div><span class="cnt">5</span></div>
+<div class="row"><div class="ico n">▤</div><div class="t"><div>Fotos, vídeos y archivos</div></div><span class="cnt">41</span></div>
+<div class="sec">Interacciones</div>
+<div class="row"><div class="ico n">⟲</div><div class="t"><div>Reposts y citas</div></div><span class="cnt">312</span></div>
+<div class="row"><div class="ico n">♥</div><div class="t"><div>Reacciones</div></div><span class="cnt">2.905</span></div>
+<div class="row"><div class="ico n">⚡</div><div class="t"><div>Zaps enviados</div></div><span class="cnt">63</span></div>
+<div class="sec">Privado</div>
+<div class="row"><div class="ico">✉</div><div class="t"><div>Mensajes privados</div><div class="m">cifrados · número y fecha</div></div><span class="cnt">418</span></div>
+<div class="sec">Cuenta</div>
+<div class="row"><div class="ico g">◉</div><div class="t"><div>Perfil, relés y buzón</div></div><span class="cnt">4</span></div>
+<div class="sec">Sistema</div>
+<div class="row"><div class="ico g">⌫</div><div class="t"><div>Borrados que has pedido</div></div><span class="cnt">77</span></div>
+<div class="row"><div class="ico g">?</div><div class="t"><div>Otros tipos</div><div class="m">por número</div></div><span class="cnt">12</span></div>
+</div>
+<div class="nav"><span><i>▣</i>Datos</span><span class="on"><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herram.</span></div>
+</div>
+<div class="cap"><p><b>Actividad</b>: solo lo que has firmado tú, en 5 grupos que se entienden sin saber de «kinds».</p></div>
+</div>
+
+<div class="wrap" id="p3">
+<div class="phone"><div class="top"><span class="ib">←</span><b>Notas</b><span class="ib">⌕</span><span class="ib">☐</span></div>
+<div class="chips"><span class="on">Todas</span><span>Publicaciones</span><span>Respuestas</span><span>Con respuestas</span><span>2026</span><span>2025</span><span>⚠ En riesgo</span></div>
+<div class="body">
+<div class="row"><div class="t"><div>Probando el nuevo diseño del blog. Más limpio y…</div><div class="m">18 dic 2026 · ↳ 7 respuestas</div><div class="dots"><i></i><i></i><i></i><i></i><i class="x"></i></div></div><span class="badge w">2 spam?</span></div>
+<div class="row"><div class="t"><div>↳ Gracias! La versión 0.12 lo arregla</div><div class="m">17 dic 2026 · respuesta a @ana</div><div class="dots"><i></i><i></i><i></i><i></i><i></i></div></div><span class="cnt">5/5</span></div>
+<div class="row"><div class="t"><div>Radio nueva en Wavestr: jazz desde Lisboa</div><div class="m">16 dic 2026 · ↳ 3 respuestas</div><div class="dots"><i></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i></div></div><span class="badge w">1 relé</span></div>
+<div class="row"><div class="t"><div>¿Alguien usa Amber con bunker?</div><div class="m">8 dic 2026 · ↳ 12 respuestas</div><div class="dots"><i></i><i></i><i></i><i class="x"></i><i class="x"></i></div></div><span class="cnt">3/5</span></div>
+<div class="row"><div class="t"><div>Buenos días Nostr ☀</div><div class="m">3 ene 2024</div><div class="dots"><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i></div></div><span class="badge d">solo en caché</span></div>
+</div>
+<div class="nav"><span><i>▣</i>Datos</span><span class="on"><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herram.</span></div>
+</div>
+<div class="cap"><p><b>Cada nota dice cuántas respuestas tiene</b> y, si alguna parece spam, «N spam?». Las respuestas se ven dentro de la nota (pantalla 5).</p><p>Puntos = tus relés (verde: la tiene). ☐ arriba: elegir varias para copiar, exportar o borrar.</p></div>
+</div>
+
+<div class="wrap" id="p4">
+<div class="phone"><div class="top"><span class="ib">←</span><b>Nota</b><span class="ib">⋮</span></div>
+<div class="seg"><span class="on">Contenido</span><span>Relés · 4/5</span><span>Respuestas · 7</span></div>
+<div class="body">
+<div class="card"><div class="m">18 dic 2026 · 21:04 · nota</div><p class="note">Probando el nuevo diseño del blog. Más limpio y con menos ruido. ¿Qué os parece?</p><div class="m">♥ 12 · ⚡ 2.100 sats · ⟲ 3</div></div>
+<div class="card"><div class="m">Ver como: <span class="a">Visual</span> · Código</div></div>
+</div>
+<div class="bar"><span class="btn">Copiar a…</span><span class="btn">Exportar</span><span class="btn d">Borrar…</span></div>
+<div class="nav"><span><i>▣</i>Datos</span><span class="on"><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herram.</span></div>
+</div>
+<div class="phone"><div class="top"><span class="ib">←</span><b>Nota</b><span class="ib">⋮</span></div>
+<div class="seg"><span>Contenido</span><span class="on">Relés · 4/5</span><span>Respuestas · 7</span></div>
+<div class="body"><div class="card">
+<div class="rl"><span class="ok">●</span><b>wss://nos.lol</b><span class="a">Borrar de aquí</span></div>
+<div class="rl"><span class="ok">●</span><b>wss://relay.damus.io</b><span class="a">Borrar de aquí</span></div>
+<div class="rl"><span class="ok">●</span><b>wss://relay.primal.net</b><span class="a">Borrar de aquí</span></div>
+<div class="rl"><span class="ok">●</span><b>wss://nostr.wine</b><span class="a">Borrar de aquí</span></div>
+<div class="rl"><span class="no">○</span><b>wss://relay.nostr.band</b><span class="a">Copiar aquí</span></div>
+</div></div>
+<div class="nav"><span><i>▣</i>Datos</span><span class="on"><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herram.</span></div>
+</div>
+<div class="cap"><p><b>La misma ficha para todo</b> (nota, artículo, reacción, copia de app…): Contenido · Relés · Respuestas. Copiar y borrar como ya hace Tansu.</p></div>
+</div>
+
+<div class="wrap" id="p5">
+<div class="phone"><div class="top"><span class="ib">←</span><b>Nota</b><span class="ib">⋮</span></div>
+<div class="seg"><span>Contenido</span><span>Relés · 4/5</span><span class="on">Respuestas · 7</span></div>
+<div class="chips"><span class="on">Todas · 7</span><span>Posible spam · 2</span><span>De quien sigo · 3</span></div>
+<div class="body">
+<div class="row"><span class="ck"></span><div class="t"><div>Me gusta mucho, más legible</div><div class="m">@ana · hace 3 h</div><div class="m"><span class="badge a">sigues</span></div></div></div>
+<div class="row sel"><span class="ck on"></span><div class="t"><div>🚀 Gana 10x con este token: t.me/…</div><div class="m">@crypto_moon_8812 · hace 2 h</div><div class="m"><span class="badge w">sin perfil</span> <span class="badge w">mismo texto ×31</span></div></div></div>
+<div class="row sel"><span class="ck on"></span><div class="t"><div>🚀 Gana 10x con este token: t.me/…</div><div class="m">@crypto_moon_8813 · hace 2 h</div><div class="m"><span class="badge w">cuenta de hoy</span></div></div></div>
+<div class="row"><span class="ck"></span><div class="t"><div>Nice post! Check my profile 😘</div><div class="m">@luna_xx · ayer</div><div class="m"><span class="badge w">enlace en el perfil</span></div></div></div>
+<div class="bar"><span class="btn p">Es spam (2)</span></div>
+<div class="card" style="border-color:var(--warn-soft)">
+<b>2 cuentas como spam</b>
+<div class="rl"><span class="ck on"></span><b>Silenciarlas (lista de silenciados de esta cuenta, privada)</b></div>
+<div class="rl"><span class="ck"></span><b>Denunciarlas (NIP-56, público)</b></div>
+<p class="m" style="white-space:normal">Sus respuestas no se pueden borrar (no son tuyas): dejan de verse en las apps que respetan tu lista de silenciados.</p>
+<div class="bar" style="padding:8px 0 0;border:0"><span class="btn">Cancelar</span><span class="btn p">Hecho</span></div>
+</div>
+</div>
+<div class="nav"><span><i>▣</i>Datos</span><span class="on"><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herram.</span></div>
+</div>
+<div class="cap"><p><b>Las respuestas, en su nota</b>, con casillas y pistas en cada una (sin perfil, cuenta nueva, mismo texto repetido, enlaces). Nunca marca nada solo.</p><p><b>Es spam</b>: silencia en la lista de silenciados de la cuenta abierta (vale para cualquier cuenta; nada fijo de Oscar). Denunciar, opcional y desmarcado. La lista pública «Spambots» sigue siendo cosa de Kiroku.</p></div>
+</div>
+
+<div class="wrap" id="p6">
+<div class="phone"><div class="top"><span class="acc"><span class="av">O</span>oscar ▾</span><span class="ib">＋</span><span class="ib">⋮</span></div>
+<div class="body">
+<div class="sec">Tus relés · cuánto tienen de tu actividad</div>
+<div class="row"><div class="t"><div>wss://nos.lol</div><div class="meter"><i style="width:96%"></i></div><div class="m">96 % · ★★★★★ · gratis</div></div><span>›</span></div>
+<div class="row"><div class="t"><div>wss://relay.damus.io</div><div class="meter"><i style="width:88%"></i></div><div class="m">88 % · ★★★★☆</div></div><span>›</span></div>
+<div class="row"><div class="t"><div>wss://nostr.wine</div><div class="meter"><i style="width:79%"></i></div><div class="m">79 % · de pago · login</div></div><span>›</span></div>
+<div class="row"><div class="t"><div>wss://relay.nostr.band</div><div class="meter"><i style="width:41%"></i></div><div class="m">41 % · no anuncia borrados</div></div><span>›</span></div>
+</div>
+<div class="nav"><span><i>▣</i>Datos</span><span><i>✎</i>Actividad</span><span class="on"><i>◎</i>Relés</span><span><i>⚒</i>Herram.</span></div>
+</div>
+<div class="cap"><p><b>Relés en su pestaña</b>: junta lo que hoy está en el pie («N relays») y en Ajustes. Cada relé abre su ficha (estrellas, de pago, login, límites) como ahora.</p></div>
+</div>
+
+<div class="wrap" id="p7">
+<div class="phone"><div class="top"><span class="acc"><span class="av">O</span>oscar ▾</span><span class="ib">⋮</span></div>
+<div class="body">
+<div class="row" style="background:var(--warn-soft)"><div class="ico w">⚠</div><div class="t"><div>En riesgo · 37</div><div class="m">datos y actividad en un solo relé o perdidos</div></div><span>›</span></div>
+<div class="sec">Copia</div>
+<div class="row"><div class="ico">⇩</div><div class="t"><div>Exportar todo</div><div class="m">.jsonl con cada evento firmado, tal cual</div></div><span>›</span></div>
+<div class="row"><div class="ico">⇧</div><div class="t"><div>Volver a subir desde un archivo</div></div><span>›</span></div>
+<div class="sec">Limpieza</div>
+<div class="row"><div class="ico g">⌛</div><div class="t"><div>Elegir por antigüedad</div><div class="m">lo anterior a una fecha, por tipo</div></div><span>›</span></div>
+<div class="row"><div class="ico g">⌫</div><div class="t"><div>Reenviar mis borrados</div></div><span>›</span></div>
+<div class="row"><div class="ico g">🗑</div><div class="t"><div>Papelera</div><div class="m">lo borrado, para restaurar</div></div><span>›</span></div>
+</div>
+<div class="nav"><span><i>▣</i>Datos</span><span><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span class="on"><i>⚒</i>Herram.</span></div>
+</div>
+<div class="cap"><p><b>Herramientas</b>: lo que se hace de vez en cuando, en un solo sitio. «En riesgo» sale arriba si hay algo (y con un punto en la pestaña).</p></div>
+</div>
+
+<script>
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.wrap').forEach(p=>p.classList.toggle('on',p.id==='p'+b.dataset.p));});
+</script>
+</body></html>
