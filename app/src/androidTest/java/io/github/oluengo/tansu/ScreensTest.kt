@@ -42,7 +42,8 @@ class ScreensTest {
     private fun shot(name: String) {
         compose.waitForIdle()
         Thread.sleep(600)
-        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        // Toda la pantalla (también menús y diálogos, que van en otra ventana)
+        val bmp = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: compose.onRoot().captureToImage().asAndroidBitmap()
         File(shots, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -73,7 +74,7 @@ class ScreensTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(androidx.core.os.LocaleListCompat.forLanguageTags("es"))
         }
-        runBlocking { c.settings.setAppRelays(relays) }
+        runBlocking { c.settings.setAppRelays(relays); c.settings.setUpdatesAsked() }
         RelayPool.DEFAULT = relays
         c.accounts.add(Account(PK, Method.READ_ONLY, label = "oscar"))
         ActivityScenario.launch(MainActivity::class.java)
@@ -94,7 +95,12 @@ class ScreensTest {
         back()
         tap(text(s(R.string.tab_data), false)); waitFor(text("Wavestr"))
         tap(hasContentDescription(s(R.string.settings))); waitFor(text(s(R.string.acc_switch), false)); shot("10-menu")
-        tap(text(s(R.string.settings), false)); shot("11-ajustes")
+        tap(text(s(R.string.settings), false)); waitFor(text(s(R.string.set_updates), false)); shot("11-ajustes")
+        tap(text(s(R.string.set_updates), false)); waitFor(text(s(R.string.upd_toggle), false)); shot("12-actualizaciones")
+        back()
+        tap(text(s(R.string.set_privacy), false)); waitFor(text(s(R.string.priv_never), false)); shot("13-privacidad")
+        back()
+        tap(text(s(R.string.set_support), false)); waitFor(text(s(R.string.support_zap), true)); shot("14-apoyar")
     }
 
     companion object {

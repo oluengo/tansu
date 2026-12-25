@@ -1,5 +1,6 @@
 package io.github.oluengo.tansu.ui
 
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +85,7 @@ val TABS = listOf(Route.Home, Route.Activity, Route.Relays, Route.Tools)
 fun TansuRoot(c: AppContainer) {
     val acc by c.accounts.state.collectAsStateWithLifecycle()
     SignerHost(c)
+    UpdatesAsk(c)
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (acc.list.isEmpty()) Welcome(c) else Main(c)
@@ -107,7 +109,7 @@ private fun Main(c: AppContainer) {
     var switcher by remember { mutableStateOf(false) }
 
     when (val r = stack.last()) {
-        Route.Settings -> SettingsScreen(c, onBack = back)
+        Route.Settings -> SettingsScreen(c, onBack = back, onRelays = { stack.clear(); stack.add(Route.Relays) })
         else -> ExplorerScreen(
             c, r, go, back, onAccounts = { switcher = true }, onSettings = { go(Route.Settings) },
             tab = stack.first(), root = stack.size == 1, onTab = { t -> stack.clear(); stack.add(t) },
@@ -174,5 +176,41 @@ fun AccountSwitcher(c: AppContainer, onClose: () -> Unit) {
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { adding = true }.padding(vertical = 8.dp),
             )
         }
+    }
+}
+
+/** TAN-008: una sola vez, después de instalar o actualizar, «¿Te aviso de versiones nuevas?». Y el aviso dentro de la app si no hay permiso de notificaciones. */
+@Composable
+private fun UpdatesAsk(c: AppContainer) {
+    val s by c.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val askPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    if (s?.updatesAsked == false) androidx.compose.material3.AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.upd_ask_title)) },
+        text = { Text(stringResource(R.string.upd_ask_body)) },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { scope.launch { c.settings.setUpdatesAsked() } }) { Text(stringResource(R.string.no)) } },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                scope.launch { c.settings.setUpdates(true) }
+                if (android.os.Build.VERSION.SDK_INT >= 33 && !c.updates.canNotify()) askPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }) { Text(stringResource(R.string.upd_ask_yes)) }
+        },
+    )
+    val rel by c.updates.inApp.collectAsStateWithLifecycle()
+    rel?.let { r ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { c.updates.dismissInApp() },
+            title = { Text(stringResource(R.string.upd_notif_title, r.version)) },
+            text = { Text(stringResource(R.string.upd_notif_body, c.updates.installed.substringBefore("-debug"))) },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { c.updates.dismissInApp() }) { Text(stringResource(R.string.close)) } },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    c.updates.dismissInApp()
+                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(r.url))) }
+                }) { Text(stringResource(R.string.upd_see)) }
+            },
+        )
     }
 }

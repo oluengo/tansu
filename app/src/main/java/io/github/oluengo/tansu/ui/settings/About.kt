@@ -60,12 +60,12 @@ const val ZAPSTORE_URL = "https://zapstore.dev/apps/io.github.oluengo.tansu"
 const val OBTAINIUM_URL = "https://github.com/ImranR98/Obtainium"
 const val NOSTRICH_URL = "https://github.com/SovrynMatt/Nostr-Website-Button-Design"
 
-/** Las mismas direcciones que en Usus. Se copian al tocar. */
-private data class Donation(val name: String, val address: String, val color: Color, val symbol: String, val symbolColor: Color)
+/** Las mismas direcciones que en Usus (src/js/18-ajustes.js) y Wavestr (About.kt). Se copian al tocar. */
+private data class Donation(val name: String, val address: String, val color: Color, val symbol: String, val symbolColor: Color, val zap: Boolean = false)
 
 private val DONATIONS = listOf(
     Donation("Bitcoin", "bc1pnvdct6hfnh67p7dcg2e5mdveyz8jlxuzv4yflkxqccc72qkuc8ls8raspa", Color(0xFFF7931A), "₿", Color.White),
-    Donation("Lightning / zaps", "oluengo@rizful.com", Color(0xFF7B3FE4), "⚡", Color(0xFFFFD43B)),
+    Donation("Lightning / zaps", "oluengo@rizful.com", Color(0xFF7B3FE4), "⚡", Color(0xFFFFD43B), zap = true),
 )
 
 /** Huella SHA-256 del certificado con el que se firman las versiones publicadas (beta y normal). */
@@ -90,7 +90,7 @@ fun techInfo(): String =
         "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}\n" +
         (AppLanguage.current() ?: "auto:" + Locale.getDefault().language)
 
-private fun openUrl(ctx: Context, url: String) {
+internal fun openUrl(ctx: Context, url: String) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
 
@@ -103,27 +103,66 @@ private fun issueUrl(ctx: Context, bug: Boolean): String {
     return "$REPO_URL/issues/new?labels=${if (bug) "bug" else "enhancement"}&body=${Uri.encode(body)}"
 }
 
-/** Acerca de: versión, «hecha con IA · probada por humanos», licencia, enlaces y apoyo. */
+/** Acerca de › Versión y novedades: versión, canal, «hecha con IA · probada por humanos», novedades y todas las versiones. */
 @Composable
-fun AboutSection() {
+fun VersionSection() {
     val ctx = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    var licenseOpen by remember { mutableStateOf(false) }
-
     Group {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.version, versionLabel), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
         }
+        Text(stringResource(if (BuildConfig.BETA) R.string.upd_channel_beta else R.string.upd_channel_stable), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.about_ai), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+    }
+    Group {
+        LinkRow(Icons.Outlined.NewReleases, R.string.about_changes, stringResource(R.string.about_changes_sub), "↗") { openUrl(ctx, "$REPO_URL/blob/main/CHANGELOG.md") }
+        HorizontalDivider(color = Ts.colors.line)
+        LinkRow(Icons.Outlined.Update, R.string.about_releases, stringResource(R.string.about_releases_sub), "↗") { openUrl(ctx, "$REPO_URL/releases") }
+    }
+}
+
+/** Dónde instalar y actualizar (como en Usus): Zapstore, Obtainium y las versiones de GitHub. Va en Ajustes › Actualizaciones. */
+@Composable
+fun InstallLinks() {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    io.github.oluengo.tansu.ui.common.SectionLabel(stringResource(R.string.about_updates))
+    Group {
+        LinkRow(Icons.Outlined.Storefront, R.string.about_zapstore, stringResource(R.string.about_zapstore_sub), "↗") { openUrl(ctx, ZAPSTORE_URL) }
+        HorizontalDivider(color = Ts.colors.line)
+        LinkRow(Icons.Outlined.Update, R.string.about_obtainium, stringResource(R.string.about_obtainium_sub), "↗") {
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(REPO_URL))
+            Toast.makeText(ctx, ctx.getString(R.string.about_link_copied), Toast.LENGTH_SHORT).show()
+            // Si Obtainium está instalado, abre «Añadir app» con el enlace; si no, su página
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("obtainium://add/$REPO_URL"))) }.onFailure { openUrl(ctx, OBTAINIUM_URL) }
+        }
+        HorizontalDivider(color = Ts.colors.line)
+        LinkRow(Icons.Outlined.NewReleases, R.string.about_releases, stringResource(R.string.about_releases_sub), "↗") { openUrl(ctx, "$REPO_URL/releases") }
+    }
+}
+
+/** Acerca de › Código y licencia: código, fallos e ideas, licencia, huella de la firma y créditos. */
+@Composable
+fun CodeSection() {
+    val ctx = LocalContext.current
+    var licenseOpen by remember { mutableStateOf(false) }
+    Group {
+        LinkRow(Icons.Outlined.Code, R.string.about_source, "github.com/oluengo/tansu", "↗") { openUrl(ctx, REPO_URL) }
+        HorizontalDivider(color = Ts.colors.line)
+        LinkRow(Icons.Outlined.BugReport, R.string.about_bug, stringResource(R.string.about_bug_sub), "↗") { openUrl(ctx, issueUrl(ctx, bug = true)) }
+        HorizontalDivider(color = Ts.colors.line)
+        LinkRow(Icons.Outlined.Lightbulb, R.string.about_idea, stringResource(R.string.about_idea_sub), "↗") { openUrl(ctx, issueUrl(ctx, bug = false)) }
+    }
+    Group {
         Text(
             (if (licenseOpen) "▾ " else "▸ ") + stringResource(R.string.about_license_title),
-            color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 10.dp).clickable { licenseOpen = !licenseOpen }.padding(vertical = 4.dp),
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable { licenseOpen = !licenseOpen }.padding(vertical = 4.dp),
         )
+        Text(stringResource(R.string.about_license_body), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
         if (licenseOpen) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                Text(stringResource(R.string.about_license_body), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 Text(stringResource(R.string.about_warranty), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
                 Text(
                     MIT_TEXT, fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 13.sp,
@@ -131,42 +170,14 @@ fun AboutSection() {
                         .background(MaterialTheme.colorScheme.background, RoundedCornerShape(8.dp))
                         .horizontalScroll(rememberScrollState()).padding(10.dp),
                 )
-                Text(stringResource(R.string.about_fingerprint), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
-                Text(SIGN_FP, fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 13.sp, color = Ts.colors.muted)
                 if (ctx.resources.configuration.locales[0].language != "en") {
                     Text(stringResource(R.string.about_legal_english), color = Ts.colors.muted, fontSize = 11.sp)
                 }
             }
         }
+        Text(stringResource(R.string.about_fingerprint), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+        Text(SIGN_FP, fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 13.sp, color = Ts.colors.muted)
     }
-
-    // Dónde instalar y actualizar (como en Usus): Zapstore, Obtainium y las versiones de GitHub
-    androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
-    io.github.oluengo.tansu.ui.common.SectionLabel(stringResource(R.string.about_updates))
-    Group {
-        LinkRow(Icons.Outlined.Storefront, R.string.about_zapstore, stringResource(R.string.about_zapstore_sub), "↗") { openUrl(ctx, ZAPSTORE_URL) }
-        HorizontalDivider(color = Ts.colors.line)
-        LinkRow(Icons.Outlined.Update, R.string.about_obtainium, stringResource(R.string.about_obtainium_sub), "↗") {
-            clipboard.setText(androidx.compose.ui.text.AnnotatedString(REPO_URL))
-            android.widget.Toast.makeText(ctx, ctx.getString(R.string.about_link_copied), android.widget.Toast.LENGTH_SHORT).show()
-            // Si Obtainium está instalado, abre «Añadir app» con el enlace; si no, su página
-            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("obtainium://add/$REPO_URL"))) }.onFailure { openUrl(ctx, OBTAINIUM_URL) }
-        }
-        HorizontalDivider(color = Ts.colors.line)
-        LinkRow(Icons.Outlined.NewReleases, R.string.about_releases, stringResource(R.string.about_releases_sub), "↗") { openUrl(ctx, "$REPO_URL/releases") }
-    }
-
-    Box(Modifier.padding(top = 8.dp)) {
-        Group {
-            LinkRow(Icons.Outlined.Code, R.string.about_source, "github.com/oluengo/tansu", "↗") { openUrl(ctx, REPO_URL) }
-            HorizontalDivider(color = Ts.colors.line)
-            LinkRow(Icons.Outlined.BugReport, R.string.about_bug, stringResource(R.string.about_bug_sub), "↗") { openUrl(ctx, issueUrl(ctx, bug = true)) }
-            HorizontalDivider(color = Ts.colors.line)
-            LinkRow(Icons.Outlined.Lightbulb, R.string.about_idea, stringResource(R.string.about_idea_sub), "↗") { openUrl(ctx, issueUrl(ctx, bug = false)) }
-        }
-    }
-
-    androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
     io.github.oluengo.tansu.ui.common.SectionLabel(stringResource(R.string.credits_title))
     Group {
         Row(Modifier.fillMaxWidth().clickable { openUrl(ctx, NOSTRICH_URL) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -178,13 +189,18 @@ fun AboutSection() {
             Text("↗", color = Ts.colors.muted)
         }
     }
+}
 
-    androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
-    io.github.oluengo.tansu.ui.common.SectionLabel(stringResource(R.string.support_title))
+/** Acerca de › Apoyar al creador ⚡: las mismas direcciones que Usus y Wavestr; copiar y enviar zap. */
+@Composable
+fun SupportSection() {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     Group {
         Text(stringResource(R.string.support_body), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp))
         val copied = stringResource(R.string.copied)
-        DONATIONS.forEach { d ->
+        DONATIONS.forEachIndexed { i, d ->
+            if (i > 0) HorizontalDivider(color = Ts.colors.line)
             val label = stringResource(R.string.copy_address, d.name)
             Row(
                 Modifier.fillMaxWidth().clickable(onClickLabel = label) {
@@ -203,6 +219,13 @@ fun AboutSection() {
                 }
                 Icon(Icons.Outlined.ContentCopy, contentDescription = label, tint = Ts.colors.muted, modifier = Modifier.size(20.dp))
             }
+            if (d.zap) androidx.compose.material3.OutlinedButton(
+                onClick = {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("lightning:" + d.address))) }
+                        .onFailure { Toast.makeText(ctx, R.string.support_no_wallet, Toast.LENGTH_LONG).show() }
+                },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            ) { Text("⚡ " + stringResource(R.string.support_zap)) }
         }
     }
 }

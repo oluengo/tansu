@@ -3,7 +3,9 @@ package io.github.oluengo.tansu.data
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +24,13 @@ data class AppSettings(
     val appRelays: List<String>? = null,
     /** Contenido de un archivo: vista visual (true) o código (false). Se recuerda la última elegida. */
     val visual: Boolean = true,
+    /** Aviso de versiones nuevas (TAN-008, solo el APK). De serie: no. */
+    val updates: Boolean = false,
+    /** Ya se preguntó «¿Te aviso de versiones nuevas?» (una sola vez). */
+    val updatesAsked: Boolean = false,
+    /** Última vez que se miró (ms) y última versión de la que se avisó. */
+    val updatesLast: Long = 0,
+    val updatesNotified: String? = null,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -32,6 +41,10 @@ class SettingsRepository(private val context: Context) {
         val accent = stringPreferencesKey("accent")
         val relays = stringPreferencesKey("app_relays")
         val view = stringPreferencesKey("content_view")
+        val updates = booleanPreferencesKey("updates")
+        val updatesAsked = booleanPreferencesKey("updates_asked")
+        val updatesLast = longPreferencesKey("updates_last")
+        val updatesNotified = stringPreferencesKey("updates_notified")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -40,6 +53,10 @@ class SettingsRepository(private val context: Context) {
             accent = p[K.accent]?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.INDIGO,
             appRelays = p[K.relays]?.split('\n')?.filter { it.isNotBlank() },
             visual = p[K.view] != "code",
+            updates = p[K.updates] ?: false,
+            updatesAsked = p[K.updatesAsked] ?: false,
+            updatesLast = p[K.updatesLast] ?: 0,
+            updatesNotified = p[K.updatesNotified],
         )
     }
 
@@ -53,6 +70,11 @@ class SettingsRepository(private val context: Context) {
     suspend fun setVisual(v: Boolean) = context.dataStore.edit { it[K.view] = if (v) "visual" else "code" }
 
     suspend fun setAccent(a: Accent) = context.dataStore.edit { it[K.accent] = a.name }
+
+    suspend fun setUpdates(on: Boolean) = context.dataStore.edit { it[K.updates] = on; it[K.updatesAsked] = true }
+    suspend fun setUpdatesAsked() = context.dataStore.edit { it[K.updatesAsked] = true }
+    suspend fun setUpdatesLast(ms: Long) = context.dataStore.edit { it[K.updatesLast] = ms }
+    suspend fun setUpdatesNotified(v: String) = context.dataStore.edit { it[K.updatesNotified] = v }
 
     /** null = volver a los de serie. */
     suspend fun setAppRelays(list: List<String>?) = context.dataStore.edit {

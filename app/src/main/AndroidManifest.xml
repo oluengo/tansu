@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Aviso de versiones nuevas (TAN-008): solo se pide al activarlo en Ajustes › Actualizaciones. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Para encontrar Amber (NIP-55) en Android 11+ -->
     <queries>
