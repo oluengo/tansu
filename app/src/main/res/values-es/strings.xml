@@ -394,6 +394,82 @@
     <string name="list_interest_set">Conjunto de intereses</string>
     <string name="list_emoji_set">Conjunto de emojis</string>
     <string name="list_other">Lista</string>
+    <string name="close">Cerrar</string>
+    <string name="acc_switch">Cambiar de cuenta</string>
+    <string name="acc_remove">Quitar esta cuenta</string>
+    <string name="leak_menu">¿Clave filtrada? Comprobar…</string>
+    <string name="leak_title">¿Clave filtrada?</string>
+    <string name="leak_before">Antes de preguntar</string>
+    <string name="leak_intro">Tansu pregunta al servicio de BigBrotr si la clave de %s aparece en las filtraciones que conoce.</string>
+    <string name="leak_n_public">La consulta se publica firmada por esta cuenta: los relés y el servicio verán que %s preguntó.</string>
+    <string name="leak_n_known">Solo cubre las filtraciones que el servicio conoce: «no está en su lista» no quiere decir que la clave sea segura.</string>
+    <string name="leak_n_third">Es un servicio de terceros: puede no estar.</string>
+    <string name="leak_n_nsec">Nunca se pide la nsec: firma tu firmante (Amber, bunker o extensión). La respuesta llega cifrada solo para ti.</string>
+    <string name="leak_n_relays">Se manda solo a los relés del servicio (damus, nos.lol, primal, mostr).</string>
+    <string name="leak_go">Firmar y preguntar</string>
+    <string name="leak_last">Última comprobación: %1$s · %2$s</string>
+    <string name="leak_last_safe">no estaba en su lista</string>
+    <string name="leak_last_leaked">filtrada</string>
+    <string name="leak_signing">Esperando a tu firmante…</string>
+    <string name="leak_wait">Esperando respuesta del servicio…</string>
+    <string name="leak_wait_s">%1$s s · hasta %2$s s</string>
+    <string name="leak_wait_note">Puedes salir de esta pantalla: si no contesta, dirá «El servicio no responde», sin dar nada por bueno.</string>
+    <string name="leak_noresp">El servicio no responde</string>
+    <string name="leak_noresp_body">No ha contestado en %s s. Esto no dice nada de tu clave: ni que esté filtrada ni que no.</string>
+    <string name="leak_safe">No está en su lista</string>
+    <string name="leak_safe_body">El servicio no ha encontrado la clave de %s en las filtraciones que conoce.</string>
+    <string name="leak_safe_note">Solo cubre lo que conoce; no garantiza que la clave sea segura.</string>
+    <string name="leak_when">Comprobado el %s · respuesta del servicio, cifrada solo para ti</string>
+    <string name="leak_leaked">La clave aparece en una filtración</string>
+    <string name="leak_found">El servicio la ha encontrado en:</string>
+    <string name="leak_c_profile">una nsec escrita en un perfil</string>
+    <string name="leak_c_note">una nota publicada</string>
+    <string name="leak_c_bot">un bot que recoge claves</string>
+    <string name="leak_c_dm">un mensaje</string>
+    <string name="leak_c_tag">las etiquetas de un evento</string>
+    <string name="todo_title">Qué hacer</string>
+    <string name="todo_key">Nostr no permite cambiar la clave: quien la tenga puede firmar como tú.</string>
+    <string name="todo_new">Crea una cuenta nueva (con Amber o tu bunker).</string>
+    <string name="todo_warn">Avisa desde la vieja de cuál es la nueva, cuanto antes.</string>
+    <string name="todo_move">Mueve tus datos: copia de apps y listas a la cuenta nueva (Datos › elegir › Copiar a otra cuenta).</string>
+    <string name="todo_stop">Deja de usar la vieja en tus apps.</string>
+    <string name="tl_sus">Actividad que quizá no es tuya · %s</string>
+    <string name="sus_title">Quizá no es tuya</string>
+    <string name="sus_sub_none">Nada nuevo</string>
+    <string name="sus_intro">Son pistas, no pruebas: lo normal es que todo sea tuyo.</string>
+    <string name="sus_none">Nada que revisar.</string>
+    <string name="sus_app">App nueva: %s</string>
+    <string name="sus_profile">Perfil cambiado</string>
+    <string name="sus_follows">Seguidos cambiados</string>
+    <string name="sus_follows_d">Seguidos: %s cuentas</string>
+    <string name="sus_relays">Relés cambiados</string>
+    <string name="sus_recent">últimos 7 días</string>
+    <string name="sus_mine">Es mío</string>
+    <string name="sus_notmine">No es mío</string>
+    <string name="pf_name">nombre</string>
+    <string name="pf_display_name">nombre visible</string>
+    <string name="pf_picture">foto</string>
+    <string name="pf_banner">portada</string>
+    <string name="pf_about">descripción</string>
+    <string name="pf_nip05">NIP-05</string>
+    <string name="pf_lud16">dirección lightning</string>
+    <string name="pf_website">web</string>
+    <string name="myapps_title">Mis apps</string>
+    <string name="myapps_ask">Mis apps: ¿cuáles usas?</string>
+    <string name="myapps_intro">Tu actividad está firmada con estas apps (etiqueta client). Marca las tuyas: después solo se avisa de las demás.</string>
+    <string name="myapps_note">Nada viene marcado. Se guarda cifrado para esta cuenta (NIP-78), así sirve igual en Android y en la web. De los eventos sin etiqueta client no se avisa.</string>
+    <string name="myapps_save">Guardar mis apps</string>
+    <string name="myapps_saved">Mis apps guardadas</string>
+    <string name="myapps_edit">Cambiar mis apps</string>
+    <string name="myapps_empty">Ninguno de tus eventos lleva etiqueta client.</string>
+    <string name="myapps_readonly">Cuenta de solo lectura: no se pueden elegir «Mis apps» (hace falta firmar).</string>
+    <string name="myapps_none">Elige «Mis apps» para que avise de las apps que no son tuyas.</string>
+    <string name="notmine_title">Puede que alguien tenga tu clave</string>
+    <string name="notmine_app">Alguien ha firmado como %1$s con %2$s.</string>
+    <string name="notmine_check">Comprueba si la clave se ha filtrado (⋮ › la cuenta).</string>
+    <string name="notmine_revoke">Revisa a qué apps y webs has dado la clave o el acceso del bunker, y quítaselo.</string>
+    <string name="notmine_else">Si no lo aclaras: cuenta nueva, avisa desde la vieja y mueve tus datos (Nostr no permite cambiar la clave).</string>
+    <string name="notmine_go">Comprobar la clave</string>
     <string name="tab_data">Datos</string>
     <string name="tab_activity">Actividad</string>
     <string name="tab_relays">Relés</string>
@@ -665,5 +741,33 @@
     <plurals name="spam_title">
         <item quantity="one">%d cuenta como spam</item>
         <item quantity="other">%d cuentas como spam</item>
+    </plurals>
+    <plurals name="leak_see">
+        <item quantity="one">Ver dónde apareció (%d evento)</item>
+        <item quantity="other">Ver dónde apareció (%d eventos)</item>
+    </plurals>
+    <plurals name="sus_deletions">
+        <item quantity="one">%d borrado pedido</item>
+        <item quantity="other">%d borrados pedidos</item>
+    </plurals>
+    <plurals name="sus_zaps">
+        <item quantity="one">%d zap enviado</item>
+        <item quantity="other">%d zaps enviados</item>
+    </plurals>
+    <plurals name="sus_events">
+        <item quantity="one">%d evento</item>
+        <item quantity="other">%d eventos</item>
+    </plurals>
+    <plurals name="myapps_ask_sub">
+        <item quantity="one">%d app en tu actividad</item>
+        <item quantity="other">%d apps en tu actividad</item>
+    </plurals>
+    <plurals name="sus_sub_apps">
+        <item quantity="one">%d app nueva</item>
+        <item quantity="other">%d apps nuevas</item>
+    </plurals>
+    <plurals name="sus_sub_changes">
+        <item quantity="one">%d cambio reciente</item>
+        <item quantity="other">%d cambios recientes</item>
     </plurals>
 </resources>

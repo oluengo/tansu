@@ -225,3 +225,10 @@ div.row .chev{padding:10px 14px;font-size:20px}
 label.chk{display:flex;gap:8px;align-items:center;padding:6px 0}
 .hints{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .row.rcard{display:flex;align-items:center}.row.rcard .stars{flex:none}
+/* TAN-007: ¿clave filtrada? y actividad que quizá no es tuya */
+.big{font-size:44px;line-height:1;margin:18px auto 6px;width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center}
+.big.ok{background:color-mix(in srgb,#2E8A5A 14%,transparent);color:#2E8A5A}.big.bad{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+ol.todo,ul.leakl{margin:6px 0 0;padding-left:20px}ol.todo li,ul.leakl li{margin:4px 0}
+.warnbox{border:1px solid color-mix(in srgb,var(--danger) 35%,transparent)}
+pre.code{margin:0;padding:12px;font-size:12px;white-space:pre-wrap;word-break:break-all;max-height:60vh;overflow:auto;background:var(--bg2,rgba(127,127,127,.08));border-radius:10px}
+.group.sus{padding:4px 8px}.group.sus .acts{display:flex;gap:6px;justify-content:flex-end;margin:0 4px 6px}

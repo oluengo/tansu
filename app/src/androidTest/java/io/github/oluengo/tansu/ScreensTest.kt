@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,6 +60,14 @@ class ScreensTest {
     private fun back() = tap(hasContentDescription(s(R.string.back)))
 
     @Test fun pantallas() {
+        try { recorrido() } catch (t: Throwable) {
+            runCatching { android.util.Log.e("TansuTest", compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 40)) }
+            runCatching { shot("zz-fallo") }
+            throw t
+        }
+    }
+
+    private fun recorrido() {
         val relays = listOf(RELAY_A, RELAY_B)
         val c = app.container
         InstrumentationRegistry.getInstrumentation().runOnMainSync {

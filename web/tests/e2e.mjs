@@ -497,7 +497,7 @@ try {
   ok(await ususPub() - ususBefore === parts.length + 1, "copia anterior de Usus restaurada (todas sus partes)");
 
   // Acerca de: créditos y apoyo; tema oscuro
-  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Ajustes']");
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Ajustes']"); await page.click("[data-a=settingsgo]");
   ok(!(await page.locator("#app").textContent()).includes("Papelera") && !(await page.locator("#app").textContent()).includes("Relays de Tansu"), "Ajustes: cuentas, idioma y tema, acerca de (relés y papelera en sus pestañas)");
   await page.click("text=Acerca de");
   ok(await page.locator("text=Purple Nostrich de SovrynMatt").count() === 1, "créditos del icono");

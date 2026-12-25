@@ -79,7 +79,7 @@ const st = {
   settings: Object.assign({ theme: "system", accent: "indigo", relays: null }, LS.get(P + "settings", {})),
   profiles: LS.get(P + "profiles", {}),
   snaps: {}, loading: false, failed: false, info: {}, unsealed: {}, mon: {}, monAsked: {}, follows: {},
-  opened: {}, listPriv: {},
+  opened: {}, listPriv: {}, myApps: {}, leak: null, myPick: null,
   route: [{ v: "home" }], q: "",
   busy: null, draft: null, edit: null, install: null,
 };
@@ -855,6 +855,11 @@ function tools(sn) {
   const n = riskOf(sn).length, row = (act, ico, cls, t, m, x = "") => `<button class="row" data-a="${act}" ${x ? `data-x='${x}'` : ""}><span class="ico ${cls}">${ico}</span><span class="t"><div class="n">${t}</div>${m ? `<div class="m">${m}</div>` : ""}</span><span class="chev">›</span></button>`;
   let h = !sn.act?.done ? `<p class="small muted" style="padding:4px 10px">${sn.act?.loading ? T("act_loading") : ""}</p>` : "";
   h += `<button class="row${n ? " warnrow" : ""}" data-a="go" data-x='{"v":"risk"}'><span class="ico w">⚠</span><span class="t"><div class="n">${T("tl_risk", n)}</div><div class="m">${T("tl_risk_sub")}</div></span><span class="chev">›</span></button>`;
+  // TAN-007: actividad que quizá no es tuya («Mis apps» se lee al entrar en Herramientas)
+  if (sn.act?.done && !st.myApps[sn.pubkey]) setTimeout(() => loadMyApps(sn), 0);
+  const ns = susNotices(sn), na = ns.filter(x => x.kind === "app").length, ask = sn.act?.done && st.myApps[sn.pubkey]?.state === "done" && !st.myApps[sn.pubkey].apps && canSign(acc()) && appsOf([...sn.act.events.values()].filter(e => e.pubkey === sn.pubkey)).length > 0;
+  const sub = ns.length ? [na ? TP("sus_sub_apps", na) : "", ns.length - na ? TP("sus_sub_changes", ns.length - na) : ""].filter(Boolean).join(" · ") : ask ? T("myapps_ask") : T("sus_sub_none");
+  h += `<button class="row${ns.length || ask ? " warnrow" : ""}" data-a="go" data-x='{"v":"sus"}'><span class="ico w">?</span><span class="t"><div class="n">${T("tl_sus", ns.length)}</div><div class="m">${esc(sub)}</div></span><span class="chev">›</span></button>`;
   h += `<div class="sec">${T("tl_copy")}</div>` + row("exportall", "⇩", "", T("tl_export"), T("tl_export_sub")) + (canSign(acc()) ? row("importdlg", "⇧", "", T("tl_import"), T("tl_import_sub")) : "");
   h += `<div class="sec">${T("tl_clean")}</div>` + (canSign(acc()) ? row("agedlg", "⌛", "g", T("tl_age"), T("tl_age_sub")) + row("resendask", "⌫", "g", T("tl_resend"), T("tl_resend_sub")) : "")
     + row("go", "🗑", "g", T("trash"), TP("trash_count", trashCache.length), '{"v":"trash"}');
@@ -867,6 +872,194 @@ function trashView() {
   const ok = t => canSign(st.accounts.find(a => a.pubkey === t.pubkey)) && t.events.every(e => !(e.kind === APP_DATA || LIST_KINDS[e.kind]) || encoding(e.content) !== "plain");
   h += `<div class="group" style="padding:4px 12px">${trashCache.map((t, i) => { const o = st.accounts.find(a => a.pubkey === t.pubkey); return `${i ? '<hr class="divider">' : ""}<div class="row"><span class="t"><div class="n mono">${esc(t.d)}</div><div class="m">${esc((o ? nameOf(o) : shortNpub(t.pubkey)) + " · " + ago(Math.floor(t.at / 1000)))}</div></span><button class="btn t" data-a="restoreask" data-x="${esc(t.id)}" ${ok(t) ? "" : "disabled"}>${T("restore")}</button><button class="icon-btn" data-a="rmtrash" data-x="${esc(t.id)}" aria-label="${T("remove")}">✕</button></div>`; }).join("")}</div>`;
   return h + `<button class="btn" data-a="cleartrash">${T("trash_clear")}</button>`;
+}
+// ---------- ¿Clave filtrada? (TAN-007) ----------
+// Servicio de BigBrotr (NIP-90): petición 5300 firmada por la cuenta con la p del servicio; respuesta 6300
+// cifrada con NIP-44 para la cuenta. Nunca se pide la nsec. Solo se guarda la fecha y el resultado de la última vez.
+const LEAK = {
+  SERVICE: "90c8552ad1616c24f6aba95abf447b5626e6945728b83fc6dc53932be3ea758a",
+  RELAYS: ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net", "wss://relay.mostr.pub"],
+  TIMEOUT: 60,
+};
+function leakParse(plain) {
+  try {
+    const o = JSON.parse(plain), s = String(o.status || "").toLowerCase();
+    if (s !== "leaked" && s !== "safe") return null;
+    const c = Array.isArray(o.categories) ? o.categories : String(o.categories || "").split("|");
+    return { status: s, categories: [...new Set(c.map(x => String(x).trim()).filter(Boolean))], events: (Array.isArray(o.events) ? o.events : []).filter(e => e && e.id && Number.isInteger(e.kind)) };
+  } catch { return null; }
+}
+function leakCat(c) {
+  const s = c.toLowerCase();
+  const k = s.includes("profile") ? "profile" : s.includes("bot") ? "bot" : s.includes("dm") || s.includes("message") ? "dm" : s.includes("note") || s.includes("content") || s.includes("post") ? "note" : s.includes("tag") ? "tag" : null;
+  return k ? T("leak_c_" + k) : c;
+}
+async function leakCheck() {
+  const a = acc(), s = signerOf(a), pk = a.pubkey, t0 = Date.now();
+  const L = st.leak = { pk, phase: "sign", t0 }; render();
+  let req;
+  try { req = await s.sign({ kind: 5300, created_at: Math.floor(t0 / 1000), tags: [["p", LEAK.SERVICE], ["relays", ...LEAK.RELAYS]], content: "check" }); }
+  catch (e) { if (st.leak === L) { st.leak = { pk, phase: "intro" }; render(); toast(errText(e)); } return; }
+  if (st.leak !== L) return;
+  L.phase = "wait"; L.t0 = Date.now(); render();
+  const timer = setInterval(() => { if (st.leak !== L || L.phase !== "wait") return clearInterval(timer); const el = $("#leak-s"); if (el) el.textContent = T("leak_wait_s", Math.min(LEAK.TIMEOUT, Math.round((Date.now() - L.t0) / 1000)), LEAK.TIMEOUT); }, 1000);
+  try {
+    if (await N.publish(LEAK.RELAYS, req) === 0) throw new TErr("offline");
+    while (st.leak === L && Date.now() - L.t0 < LEAK.TIMEOUT * 1000) {
+      const left = LEAK.TIMEOUT * 1000 - (Date.now() - L.t0);
+      const got = (await N.query(LEAK.RELAYS, [{ kinds: [6300], authors: [LEAK.SERVICE], "#p": [pk], since: req.created_at - 5 }], Math.min(6000, Math.max(1000, left))))
+        .filter(e => N.verify(e)).sort((x, y) => (y.tags.some(t => t[0] === "e" && t[1] === req.id) - x.tags.some(t => t[0] === "e" && t[1] === req.id)) || y.created_at - x.created_at);
+      if (got.length) {
+        const r = leakParse(await s.dec44(LEAK.SERVICE, got[0].content));
+        if (st.leak !== L) return;
+        if (!r) { L.phase = "timeout"; break; }
+        Object.assign(L, { phase: r.status, res: r, at: Date.now() });
+        LS.set(P + "leak." + pk, { at: L.at, status: r.status });
+        break;
+      }
+      if (Date.now() - L.t0 < LEAK.TIMEOUT * 1000 - 3000) await new Promise(ok => setTimeout(ok, 3000)); else break;
+    }
+    if (st.leak === L && L.phase === "wait") L.phase = "timeout";
+  } catch (e) { if (st.leak === L) { L.phase = "timeout"; L.err = errText(e); } }
+  clearInterval(timer);
+  if (st.leak === L) render();
+}
+function todo(cls) {
+  return `<div class="group"><b>${T("todo_title")}</b><p class="small">${T("todo_key")}</p><ol class="small todo">${["todo_new", "todo_warn", "todo_move", "todo_stop"].map(k => `<li>${T(k)}</li>`).join("")}</ol>${cls || ""}</div>`;
+}
+function leakView(sn) {
+  const a = acc(); if (!canSign(a)) return `<p class="muted">${T("act_readonly")}</p>`;
+  const L = st.leak?.pk === a.pubkey ? st.leak : { phase: "intro" }, last = LS.get(P + "leak." + a.pubkey, null);
+  const name = `<b>${esc(nameOf(a))}</b>`;
+  if (L.phase === "intro") return `<div class="group"><b>${T("leak_before")}</b><p class="small">${T("leak_intro", name)}</p>
+      <ul class="small leakl"><li>${T("leak_n_public", name)}</li><li>${T("leak_n_known")}</li><li>${T("leak_n_third")}</li><li>${T("leak_n_nsec")}</li><li>${T("leak_n_relays")}</li></ul></div>
+      ${last ? `<p class="small muted">${T("leak_last", fmtDate(last.at), T(last.status === "leaked" ? "leak_last_leaked" : "leak_last_safe"))}</p>` : ""}
+      <div class="acts"><button class="btn" data-a="back">${T("cancel")}</button><button class="btn p" data-a="leakgo">${T("leak_go")}</button></div>`;
+  if (L.phase === "sign") return `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("leak_signing")}</p></div>`;
+  if (L.phase === "wait") return `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p>${T("leak_wait")}</p><p id="leak-s" class="small muted">${T("leak_wait_s", Math.round((Date.now() - L.t0) / 1000), LEAK.TIMEOUT)}</p><p class="small muted">${T("leak_wait_note")}</p></div>`;
+  if (L.phase === "timeout") return `<div class="group warnbox"><b>${T("leak_noresp")}</b><p class="small">${T("leak_noresp_body", LEAK.TIMEOUT)}</p>${L.err ? `<p class="small muted">${esc(L.err)}</p>` : ""}</div>
+      <div class="acts"><button class="btn" data-a="back">${T("close")}</button><button class="btn p" data-a="leakgo">${T("retry")}</button></div>`;
+  const when = `<p class="small muted">${T("leak_when", fmtDate(L.at))}</p>`;
+  if (L.phase === "safe") return `<div class="center"><div class="big ok">✓</div><h3>${T("leak_safe")}</h3><p class="small">${T("leak_safe_body", name)}</p><p class="small muted">${T("leak_safe_note")}</p>${when}</div>`;
+  const r = L.res, evs = r.events;
+  return `<div class="center"><div class="big bad">⚠</div><h3>${T("leak_leaked")}</h3></div>
+    <div class="group"><p class="small">${T("leak_found")}</p><ul class="small">${(r.categories.length ? r.categories : ["?"]).map(c => `<li><b>${esc(leakCat(c))}</b></li>`).join("")}</ul>
+    ${evs.length ? `<button class="row" data-a="leakevs"><span class="t"><div class="n">${TP("leak_see", evs.length)}</div></span><span class="chev">›</span></button>` : ""}</div>
+    ${todo()}${when}`;
+}
+function fmtDate(ms) { return new Date(ms).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" }); }
+
+// ---------- Actividad que quizá no es tuya (TAN-007) ----------
+// Pistas, no pruebas. «Mis apps» va cifrada para la propia cuenta en NIP-78 (d = tansu/my-apps), igual que en Android.
+// Lo marcado «Es mío» y lo visto la última vez (para enseñar qué cambió) se guarda solo en este navegador.
+const SUS = { RECENT: 7 * 86400, D: "tansu/my-apps", FIELDS: ["name", "display_name", "picture", "banner", "about", "nip05", "lud16", "website"] };
+const clientOf = e => { const t = e.tags.find(x => x[0] === "client" && x[1]); const v = t && String(t[1]).trim().slice(0, 60); return v || null; };
+function appsOf(events) {
+  const m = new Map();
+  for (const e of events) { const c = clientOf(e); if (!c) continue; const o = m.get(c) || { name: c, n: 0, first: e.created_at, last: e.created_at }; o.n++; o.first = Math.min(o.first, e.created_at); o.last = Math.max(o.last, e.created_at); m.set(c, o); }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+}
+function baseOf(e) {
+  if (e.kind === 0) { let o = {}; try { o = JSON.parse(e.content) || {}; } catch {} return { id: e.id, fields: Object.fromEntries(SUS.FIELDS.filter(k => typeof o[k] === "string").map(k => [k, o[k]])) }; }
+  if (e.kind === 3) return { id: e.id, n: new Set(e.tags.filter(t => t[0] === "p" && t[1]).map(t => t[1])).size };
+  if (e.kind === 10002) { const r = [...new Set(e.tags.filter(t => t[0] === "r" && t[1]).map(t => t[1].replace(/\/+$/, "")))]; return { id: e.id, n: r.length, items: r }; }
+  return { id: e.id };
+}
+const susState = pk => LS.get(P + "sus." + pk, { ok: {}, base: {} });
+const susSave = (pk, s) => LS.set(P + "sus." + pk, s);
+function susRemember(pk, events) {
+  const s = susState(pk); let ch = false;
+  for (const k of [0, 3, 10002]) { if (s.base[k]) continue; const e = events.filter(x => x.kind === k && x.pubkey === pk).sort((a, b) => b.created_at - a.created_at)[0]; if (e) { s.base[k] = baseOf(e); ch = true; } }
+  if (ch) susSave(pk, s);
+}
+function susNotices(sn) {
+  if (!sn.act?.done) return [];
+  const pk = sn.pubkey, mine = [...sn.act.events.values()].filter(e => e.pubkey === pk), s = susState(pk), since = Math.floor(Date.now() / 1000) - SUS.RECENT, out = [];
+  const my = st.myApps[pk];
+  if (my?.apps) {
+    const low = new Set([...my.apps].map(x => x.toLowerCase())), by = new Map();
+    for (const e of mine) { const c = clientOf(e); if (c && !low.has(c.toLowerCase())) by.set(c, [...(by.get(c) || []), e]); }
+    for (const [app, l] of by) { const key = "app:" + app.toLowerCase(); if (!s.ok[key]) out.push({ key, kind: "app", app, events: l.sort((a, b) => b.created_at - a.created_at) }); }
+  }
+  for (const [kind, k] of [[0, "profile"], [3, "follows"], [10002, "relays"]]) {
+    const e = mine.filter(x => x.kind === kind).sort((a, b) => b.created_at - a.created_at)[0];
+    if (!e || e.created_at < since || s.ok["k:" + kind] === e.id) continue;
+    const b = s.base[kind] && s.base[kind].id !== e.id ? s.base[kind] : null, c = baseOf(e);
+    out.push(kind === 0 ? { key: "k:0", kind: k, events: [e], fields: b ? SUS.FIELDS.filter(f => (b.fields || {})[f] !== c.fields[f]) : [] } : { key: "k:" + kind, kind: k, events: [e], before: b?.n, after: c.n });
+  }
+  for (const [kind, k] of [[5, "deletions"], [9734, "zaps"]]) {
+    const okAt = Number(s.ok["k:" + kind] || 0), l = mine.filter(x => x.kind === kind && x.created_at >= since && x.created_at > okAt).sort((a, b) => b.created_at - a.created_at);
+    if (l.length) out.push({ key: "k:" + kind, kind: k, events: l, sats: kind === 9734 ? l.reduce((t, e) => t + Math.floor(Number(e.tags.find(x => x[0] === "amount")?.[1] || 0) / 1000), 0) : 0 });
+  }
+  return out.sort((a, b) => b.events[0].created_at - a.events[0].created_at);
+}
+function susDismiss(pk, n) {
+  const s = susState(pk), e = n.events[0];
+  if (n.kind === "app") s.ok[n.key] = "1";
+  else if (n.kind === "deletions" || n.kind === "zaps") s.ok[n.key] = String(Math.max(...n.events.map(x => x.created_at)));
+  else { s.ok[n.key] = e.id; s.base[e.kind] = baseOf(e); }
+  susSave(pk, s);
+}
+/** «Mis apps» de la cuenta: se lee (y descifra) de su copia NIP-78 una vez por sesión. null = aún no elegidas. */
+async function loadMyApps(sn) {
+  const pk = sn.pubkey, a = st.accounts.find(x => x.pubkey === pk);
+  if (st.myApps[pk]?.state) return;
+  const e = sn.entries.find(x => x.d === SUS.D);
+  if (!e) { st.myApps[pk] = { state: "done", apps: null }; return; }
+  if (!canSign(a)) { st.myApps[pk] = { state: "done", apps: null, locked: true }; return; }
+  st.myApps[pk] = { state: "loading" };
+  try { const o = await openEntry(a, e); const v = JSON.parse(o.text); st.myApps[pk] = { state: "done", apps: new Set(Array.isArray(v.apps) ? v.apps.map(String) : []) }; }
+  catch { st.myApps[pk] = { state: "done", apps: null, failed: true }; }
+  render();
+}
+async function saveMyApps(apps) {
+  const a = acc(), sn = snap(), at = Math.floor(Date.now() / 1000), list = [...new Set([...apps].map(x => x.trim()).filter(Boolean))].sort();
+  await writeEntry(a, sn.relays, SUS.D, JSON.stringify({ v: 1, apps: list }), null, 0, at);
+  st.myApps[a.pubkey] = { state: "done", apps: new Set(list) };
+  delete st.opened[okey(a.pubkey, SUS.D)];
+}
+const SUS_ICON = { app: "?", profile: "◉", follows: "☰", relays: "◎", deletions: "⌫", zaps: "⚡" };
+function susTitle(n) {
+  if (n.kind === "app") return T("sus_app", n.app);
+  if (n.kind === "profile") return T("sus_profile");
+  if (n.kind === "follows") return n.before != null && n.before !== n.after ? T("sus_follows_d", (n.after > n.before ? "+" : "−") + Math.abs(n.after - n.before)) : T("sus_follows");
+  if (n.kind === "relays") return T("sus_relays");
+  if (n.kind === "deletions") return TP("sus_deletions", n.events.length);
+  return TP("sus_zaps", n.events.length);
+}
+function susMeta(n) {
+  const when = ago(n.events[0].created_at);
+  if (n.kind === "app") return `${TP("sus_events", n.events.length)} · ${when}`;
+  if (n.kind === "profile") return when + (n.fields.length ? " · " + n.fields.map(f => T("pf_" + f)).join(", ") : "");
+  if (n.kind === "follows" || n.kind === "relays") return when + (n.before != null && n.before !== n.after ? ` · ${n.before} → ${n.after}` : ` · ${n.after}`);
+  if (n.kind === "zaps") return `${T("sus_recent")} · ${n.sats.toLocaleString(lang)} sats`;
+  return `${T("sus_recent")} · ${when}`;
+}
+function susView(sn) {
+  const pk = sn.pubkey, my = st.myApps[pk];
+  if (!sn.act?.done || !my || my.state === "loading") { if (sn.act?.done && !my) loadMyApps(sn); return `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("act_loading")}</p></div>`; }
+  const apps = appsOf([...sn.act.events.values()].filter(e => e.pubkey === pk));
+  let h = `<p class="small muted">${T("sus_intro")}</p>`;
+  if (!my.apps && apps.length) h += canSign(acc()) ? `<button class="row warnrow" data-a="myappsopen"><span class="ico w">?</span><span class="t"><div class="n">${T("myapps_ask")}</div><div class="m">${TP("myapps_ask_sub", apps.length)}</div></span><span class="chev">›</span></button>`
+    : `<p class="small muted">${T(my.locked ? "myapps_readonly" : "myapps_none")}</p>`;
+  const ns = susNotices(sn);
+  if (!ns.length) h += `<p class="muted" style="padding:8px 10px">${T("sus_none")}</p>`;
+  h += ns.map(n => `<div class="group sus"><button class="row" data-a="susopen" data-x="${esc(n.key)}"><span class="ico w">${SUS_ICON[n.kind]}</span><span class="t"><div class="n">${esc(susTitle(n))}</div><div class="m">${esc(susMeta(n))}</div></span><span class="chev">›</span></button>
+    <div class="acts"><button class="btn t" data-a="susmine" data-x="${esc(n.key)}">${T("sus_mine")}</button><button class="btn t danger" data-a="go" data-x='${J({ v: "notmine", key: n.key })}'>${T("sus_notmine")}</button></div></div>`).join("");
+  if (my.apps && canSign(acc())) h += `<button class="btn t" data-a="myappsopen">${T("myapps_edit")}</button>`;
+  return h;
+}
+function myAppsView(sn) {
+  const pk = sn.pubkey, apps = appsOf([...sn.act?.events.values() || []].filter(e => e.pubkey === pk)), my = st.myApps[pk];
+  st.myPick ||= new Set(my?.apps || []);
+  return `<p class="small">${T("myapps_intro")}</p><div class="group" style="padding:4px 8px">${apps.map((a, i) => `${i ? '<hr class="divider">' : ""}<label class="row click"><input type="checkbox" data-a="myapptog" data-x="${esc(a.name)}" ${st.myPick.has(a.name) ? "checked" : ""}><span class="t"><div class="n">${esc(a.name)}</div><div class="m">${TP("sus_events", a.n)} · ${ago(a.last)}</div></span></label>`).join("") || `<p class="muted">${T("myapps_empty")}</p>`}</div>
+    <p class="small muted">${T("myapps_note")}</p><button class="btn p block" data-a="myappsave">${T("myapps_save")}</button>`;
+}
+function notMineView(sn, r) {
+  const n = susNotices(sn).find(x => x.key === r.key);
+  return `<div class="center"><div class="big bad">⚠</div><h3>${T("notmine_title")}</h3>${n?.app ? `<p class="small">${T("notmine_app", `<b>${esc(nameOf(acc()))}</b>`, `<b>${esc(n.app)}</b>`)}</p>` : ""}</div>
+    <div class="group"><b>${T("todo_title")}</b><ol class="small todo"><li>${T("notmine_check")}</li><li>${T("notmine_revoke")}</li><li>${T("notmine_else")}</li></ol></div>
+    <div class="acts"><button class="btn" data-a="back">${T("close")}</button>${canSign(acc()) ? `<button class="btn p" data-a="go" data-x='{"v":"leak"}'>${T("notmine_go")}</button>` : ""}</div>`;
 }
 /** Todo lo firmado de la cuenta, una línea por evento, tal cual (también lo que solo está en caché). */
 function allSigned(sn) {
@@ -1298,6 +1491,7 @@ async function toTrash(pubkey, label, events, id) {
 
 // ---------- Operaciones (se pueden retomar al volver de Amber) ----------
 const OPS = {
+  async savemyapps({ apps }) { await saveMyApps(apps); toast(T("myapps_saved")); },
   async open({ d }) {
     const a = acc(), e = snap()?.entries.find(x => x.d === d); if (!e) throw new TErr("unreadable");
     await openEntry(a, e);
@@ -1725,7 +1919,7 @@ function render() {
   else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
   else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
   else if (r.v === "trash") h += trashView();
-  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, tools }[r.v] || home)(sn, r);
+  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[r.v] || home)(sn, r);
   // La actividad se lee al entrar en Actividad, Relés o Herramientas (o en lo que cuelga de ellas)
   if (sn && !sn.act && ["activity", "relays", "tools"].includes(st.route[0].v)) setTimeout(() => loadActivity(sn.pubkey), 0);
   // Lo descifrado para buscar se olvida al salir de la búsqueda (TAN-004)
@@ -1747,7 +1941,7 @@ const SEL_VIEWS = ["home", "folder", "lists", "risk", "act"];
 // Abajo, siempre: Datos · Actividad · Relés · Herramientas (punto si hay algo en riesgo)
 const TABS = [["home", "▣", "tab_data"], ["activity", "✎", "tab_activity"], ["relays", "◎", "tab_relays"], ["tools", "⚒", "tab_tools"]];
 function navBar(sn) {
-  const at = st.route[0].v, dot = riskOf(sn).length > 0;
+  const at = st.route[0].v, dot = riskOf(sn).length > 0 || susNotices(sn).length > 0;
   return `<nav class="bnav">${TABS.map(([v, i, l]) => `<button class="${at === v ? "on" : ""}" data-a="tab" data-x="${v}"><i>${i}${v === "tools" && dot ? '<b class="dot" aria-label="⚠"></b>' : ""}</i>${T(l)}</button>`).join("")}</nav>`;
 }
 function folderKeys(r) {
@@ -1766,7 +1960,7 @@ function topBar(r) {
   if (root) {
     const extra = r.v === "relays" ? `<button class="icon-btn" data-a="addrelaydlg" aria-label="${T("ri_add_relay")}">＋</button>` : r.v === "tools" ? "" : `<button class="icon-btn" data-a="go" data-x='{"v":"search"}' aria-label="${T("sa_title")}">⌕</button>`;
     const selb = SEL_VIEWS.includes(r.v) && snap() && r.v === "home" ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☑</button>` : "";
-    return `<div class="top"><button class="chip acc" data-a="accounts">${avatar(a)}<span>${esc(nameOf(a))}</span> ▾</button><span class="sp"></span>${selb}${extra}<button class="icon-btn" data-a="go" data-x='{"v":"settings"}' aria-label="${T("settings")}">⋮</button></div>`;
+    return `<div class="top"><button class="chip acc" data-a="accounts">${avatar(a)}<span>${esc(nameOf(a))}</span> ▾</button><span class="sp"></span>${selb}${extra}<button class="icon-btn" data-a="moremenu" aria-label="${T("settings")}">⋮</button></div>`;
   }
   const findb = r.v === "act" ? `<button class="icon-btn" data-a="actsearch" aria-label="${T("act_q")}">⌕</button>` : "";
   const selb = SEL_VIEWS.includes(r.v) && snap() ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☐</button>` : "";
@@ -1784,6 +1978,10 @@ function title(r) {
   if (r.v === "act") return T("act_f_" + r.k);
   if (r.v === "ev") { const e = actEv(r.id); return e ? T("act_f_" + folderOf(e)) : ""; }
   if (r.v === "trash") return T("trash");
+  if (r.v === "leak") return T("leak_title");
+  if (r.v === "sus") return T("sus_title");
+  if (r.v === "myapps") return T("myapps_title");
+  if (r.v === "notmine") return T("sus_notmine");
   if (r.v === "risk") return T("risk_title");
   if (r.v === "search") return T("sa_title");
   if (r.v === "list") { const e = sn?.lists.find(x => address(x) === r.addr); return e ? listTitle(e) : ""; }
@@ -2011,6 +2209,39 @@ const ACT = {
   shade(el, ev) { if (ev.target === el) closeLayer(); },
   ok() { const f = pendingOk; pendingOk = null; closeLayer(); f?.(); },
   go(el) { go(JSON.parse(el.dataset.x)); },
+  // ⋮: la cuenta (cambiar, ¿clave filtrada?, quitar) y Ajustes (TAN-007, como en la demo)
+  moremenu() {
+    const a = acc();
+    sheet(`<div class="row">${avatar(a, "l")}<span class="t"><div class="n">${esc(nameOf(a))}</div><div class="m">${shortNpub(a.pubkey)} · ${methodLabel(a.method)}</div></span></div>
+      <button class="row" data-a="accounts"><span class="ico">👥</span><span class="t"><div class="n">${T("acc_switch")}</div></span></button>
+      ${canSign(a) ? `<button class="row" data-a="leakopen"><span class="ico">🔑</span><span class="t"><div class="n">${T("leak_menu")}</div></span></button>` : ""}
+      <button class="row" data-a="removeask" data-x="${a.pubkey}"><span class="ico">✕</span><span class="t"><div class="n danger">${T("acc_remove")}</div></span></button>
+      <hr class="divider"><button class="row" data-a="settingsgo"><span class="ico">⚙</span><span class="t"><div class="n">${T("settings")}</div></span><span class="chev">›</span></button>`);
+  },
+  settingsgo() { closeLayer(); go({ v: "settings" }); },
+  leakopen() { closeLayer(); if (st.leak?.pk !== acc()?.pubkey || !["wait", "sign"].includes(st.leak.phase)) st.leak = { pk: acc().pubkey, phase: "intro" }; go({ v: "leak" }); },
+  leakgo() { leakCheck(); },
+  leakevs() {
+    const evs = st.leak?.res?.events || [];
+    sheet(`<h3>${TP("leak_see", evs.length)}</h3>${evs.map((e, i) => `<button class="row" data-a="leakev" data-x="${i}"><span class="t"><div class="n">kind ${e.kind} · ${esc(fmtDate(e.created_at * 1000))}</div><div class="m">${esc(String(e.content || "").slice(0, 120))}</div></span><span class="chev">›</span></button>`).join("")}`);
+  },
+  leakev(el) { const e = st.leak?.res?.events?.[+el.dataset.x]; if (e) sheet(`<h3>kind ${e.kind}</h3><pre class="code">${esc(JSON.stringify(e, null, 2))}</pre>`); },
+  susopen(el) {
+    const n = susNotices(snap()).find(x => x.key === el.dataset.x); if (!n) return;
+    if (n.events.length === 1) return go({ v: "ev", id: n.events[0].id });
+    sheet(`<h3>${esc(susTitle(n))}</h3>${n.events.slice(0, 100).map(e => `<button class="row" data-a="susev" data-x="${e.id}"><span class="t"><div class="n">${esc(evTitle(e))}</div><div class="m">${esc(ago(e.created_at))}</div></span><span class="chev">›</span></button>`).join("")}`);
+  },
+  susev(el) { closeLayer(); go({ v: "ev", id: el.dataset.x }); },
+  async susmine(el) {
+    const sn = snap(), n = susNotices(sn).find(x => x.key === el.dataset.x); if (!n) return;
+    if (n.kind === "app" && canSign(acc()) && st.myApps[sn.pubkey]?.apps) {
+      await run("savemyapps", { apps: [...st.myApps[sn.pubkey].apps, n.app] });
+    } else susDismiss(sn.pubkey, n);
+    render();
+  },
+  myappsopen() { st.myPick = null; go({ v: "myapps" }); },
+  myapptog(el) { const x = el.dataset.x; st.myPick ||= new Set(); st.myPick.has(x) ? st.myPick.delete(x) : st.myPick.add(x); },
+  async myappsave() { await run("savemyapps", { apps: [...(st.myPick || [])] }); if (st.myApps[snap()?.pubkey]?.apps) { st.myPick = null; back(); } },
   sec(el) { go({ v: "settings", sec: el.dataset.x }); },
   clearq() { st.q = ""; render(); },
   view(el) { LS.set(P + "view", el.dataset.x); render(); },

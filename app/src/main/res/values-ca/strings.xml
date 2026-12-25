@@ -394,6 +394,82 @@
     <string name="list_interest_set">Conjunt d\'interessos</string>
     <string name="list_emoji_set">Conjunt d\'emojis</string>
     <string name="list_other">Llista</string>
+    <string name="close">Tanca</string>
+    <string name="acc_switch">Canvia de compte</string>
+    <string name="acc_remove">Treu aquest compte</string>
+    <string name="leak_menu">Clau filtrada? Comprova…</string>
+    <string name="leak_title">Clau filtrada?</string>
+    <string name="leak_before">Abans de preguntar</string>
+    <string name="leak_intro">Tansu pregunta al servei de BigBrotr si la clau de %s apareix a les filtracions que coneix.</string>
+    <string name="leak_n_public">La consulta es publica signada per aquest compte: els relays i el servei veuran que %s ha preguntat.</string>
+    <string name="leak_n_known">Només cobreix les filtracions que el servei coneix: «no és a la seva llista» no vol dir que la clau sigui segura.</string>
+    <string name="leak_n_third">És un servei de tercers: pot no ser-hi.</string>
+    <string name="leak_n_nsec">Mai no es demana la nsec: signa el teu signant (Amber, bunker o extensió). La resposta arriba xifrada només per a tu.</string>
+    <string name="leak_n_relays">S\'envia només als relays del servei (damus, nos.lol, primal, mostr).</string>
+    <string name="leak_go">Signa i pregunta</string>
+    <string name="leak_last">Última comprovació: %1$s · %2$s</string>
+    <string name="leak_last_safe">no era a la seva llista</string>
+    <string name="leak_last_leaked">filtrada</string>
+    <string name="leak_signing">Esperant el teu signant…</string>
+    <string name="leak_wait">Esperant la resposta del servei…</string>
+    <string name="leak_wait_s">%1$s s · fins a %2$s s</string>
+    <string name="leak_wait_note">Pots sortir d\'aquesta pantalla: si no respon, dirà «El servei no respon», sense donar res per bo.</string>
+    <string name="leak_noresp">El servei no respon</string>
+    <string name="leak_noresp_body">No ha respost en %s s. Això no diu res de la teva clau: ni que estigui filtrada ni que no.</string>
+    <string name="leak_safe">No és a la seva llista</string>
+    <string name="leak_safe_body">El servei no ha trobat la clau de %s a les filtracions que coneix.</string>
+    <string name="leak_safe_note">Només cobreix el que coneix; no garanteix que la clau sigui segura.</string>
+    <string name="leak_when">Comprovat el %s · resposta del servei, xifrada només per a tu</string>
+    <string name="leak_leaked">La clau apareix en una filtració</string>
+    <string name="leak_found">El servei l\'ha trobada a:</string>
+    <string name="leak_c_profile">una nsec escrita en un perfil</string>
+    <string name="leak_c_note">una nota publicada</string>
+    <string name="leak_c_bot">un bot que recull claus</string>
+    <string name="leak_c_dm">un missatge</string>
+    <string name="leak_c_tag">les etiquetes d\'un esdeveniment</string>
+    <string name="todo_title">Què fer</string>
+    <string name="todo_key">Nostr no permet canviar la clau: qui la tingui pot signar com tu.</string>
+    <string name="todo_new">Crea un compte nou (amb Amber o el teu bunker).</string>
+    <string name="todo_warn">Avisa des del vell de quin és el nou, com més aviat millor.</string>
+    <string name="todo_move">Mou les teves dades: còpia d\'apps i llistes al compte nou (Dades › tria › Copia a un altre compte).</string>
+    <string name="todo_stop">Deixa de fer servir el vell a les teves apps.</string>
+    <string name="tl_sus">Activitat que potser no és teva · %s</string>
+    <string name="sus_title">Potser no és teva</string>
+    <string name="sus_sub_none">Res de nou</string>
+    <string name="sus_intro">Són pistes, no proves: el normal és que tot sigui teu.</string>
+    <string name="sus_none">Res a revisar.</string>
+    <string name="sus_app">App nova: %s</string>
+    <string name="sus_profile">Perfil canviat</string>
+    <string name="sus_follows">Seguits canviats</string>
+    <string name="sus_follows_d">Seguits: %s comptes</string>
+    <string name="sus_relays">Relays canviats</string>
+    <string name="sus_recent">últims 7 dies</string>
+    <string name="sus_mine">És meu</string>
+    <string name="sus_notmine">No és meu</string>
+    <string name="pf_name">nom</string>
+    <string name="pf_display_name">nom visible</string>
+    <string name="pf_picture">foto</string>
+    <string name="pf_banner">portada</string>
+    <string name="pf_about">descripció</string>
+    <string name="pf_nip05">NIP-05</string>
+    <string name="pf_lud16">adreça lightning</string>
+    <string name="pf_website">web</string>
+    <string name="myapps_title">Les meves apps</string>
+    <string name="myapps_ask">Les meves apps: quines fas servir?</string>
+    <string name="myapps_intro">La teva activitat està signada amb aquestes apps (etiqueta client). Marca les teves: després només s\'avisa de les altres.</string>
+    <string name="myapps_note">No ve res marcat. Es desa xifrat per a aquest compte (NIP-78), així serveix igual a Android i al web. Dels esdeveniments sense etiqueta client no s\'avisa.</string>
+    <string name="myapps_save">Desa les meves apps</string>
+    <string name="myapps_saved">Apps desades</string>
+    <string name="myapps_edit">Canvia les meves apps</string>
+    <string name="myapps_empty">Cap dels teus esdeveniments porta etiqueta client.</string>
+    <string name="myapps_readonly">Compte de només lectura: no es poden triar «Les meves apps» (cal signar).</string>
+    <string name="myapps_none">Tria «Les meves apps» perquè avisi de les apps que no són teves.</string>
+    <string name="notmine_title">Potser algú té la teva clau</string>
+    <string name="notmine_app">Algú ha signat com a %1$s amb %2$s.</string>
+    <string name="notmine_check">Comprova si la clau s\'ha filtrat (⋮ › el compte).</string>
+    <string name="notmine_revoke">Revisa a quines apps i webs has donat la clau o l\'accés del bunker, i treu-los-el.</string>
+    <string name="notmine_else">Si no ho aclareixes: compte nou, avisa des del vell i mou les teves dades (Nostr no permet canviar la clau).</string>
+    <string name="notmine_go">Comprova la clau</string>
     <string name="tab_data">Dades</string>
     <string name="tab_activity">Activitat</string>
     <string name="tab_relays">Relés</string>
@@ -665,5 +741,33 @@
     <plurals name="spam_title">
         <item quantity="one">%d compte com a spam</item>
         <item quantity="other">%d comptes com a spam</item>
+    </plurals>
+    <plurals name="leak_see">
+        <item quantity="one">Veure on va aparèixer (%d esdeveniment)</item>
+        <item quantity="other">Veure on va aparèixer (%d esdeveniments)</item>
+    </plurals>
+    <plurals name="sus_deletions">
+        <item quantity="one">%d esborrat demanat</item>
+        <item quantity="other">%d esborrats demanats</item>
+    </plurals>
+    <plurals name="sus_zaps">
+        <item quantity="one">%d zap enviat</item>
+        <item quantity="other">%d zaps enviats</item>
+    </plurals>
+    <plurals name="sus_events">
+        <item quantity="one">%d esdeveniment</item>
+        <item quantity="other">%d esdeveniments</item>
+    </plurals>
+    <plurals name="myapps_ask_sub">
+        <item quantity="one">%d app a la teva activitat</item>
+        <item quantity="other">%d apps a la teva activitat</item>
+    </plurals>
+    <plurals name="sus_sub_apps">
+        <item quantity="one">%d app nova</item>
+        <item quantity="other">%d apps noves</item>
+    </plurals>
+    <plurals name="sus_sub_changes">
+        <item quantity="one">%d canvi recent</item>
+        <item quantity="other">%d canvis recents</item>
     </plurals>
 </resources>

@@ -394,6 +394,82 @@
     <string name="list_interest_set">Interest set</string>
     <string name="list_emoji_set">Emoji set</string>
     <string name="list_other">List</string>
+    <string name="close">Close</string>
+    <string name="acc_switch">Switch account</string>
+    <string name="acc_remove">Remove this account</string>
+    <string name="leak_menu">Leaked key? Check…</string>
+    <string name="leak_title">Leaked key?</string>
+    <string name="leak_before">Before asking</string>
+    <string name="leak_intro">Tansu asks BigBrotr\'s service whether the key of %s appears in the leaks it knows about.</string>
+    <string name="leak_n_public">The question is published signed by this account: the relays and the service will see that %s asked.</string>
+    <string name="leak_n_known">It only covers the leaks the service knows: «not on its list» does not mean the key is safe.</string>
+    <string name="leak_n_third">It is a third-party service: it may not be there.</string>
+    <string name="leak_n_nsec">Your nsec is never asked for: your signer signs (Amber, bunker or extension). The answer comes encrypted only for you.</string>
+    <string name="leak_n_relays">It is sent only to the service\'s relays (damus, nos.lol, primal, mostr).</string>
+    <string name="leak_go">Sign and ask</string>
+    <string name="leak_last">Last check: %1$s · %2$s</string>
+    <string name="leak_last_safe">not on its list</string>
+    <string name="leak_last_leaked">leaked</string>
+    <string name="leak_signing">Waiting for your signer…</string>
+    <string name="leak_wait">Waiting for the service\'s answer…</string>
+    <string name="leak_wait_s">%1$s s · up to %2$s s</string>
+    <string name="leak_wait_note">You can leave this screen: if it does not answer, it says «The service is not answering», without assuming anything.</string>
+    <string name="leak_noresp">The service is not answering</string>
+    <string name="leak_noresp_body">It has not answered in %s s. This says nothing about your key: neither that it leaked nor that it did not.</string>
+    <string name="leak_safe">Not on its list</string>
+    <string name="leak_safe_body">The service has not found the key of %s in the leaks it knows about.</string>
+    <string name="leak_safe_note">It only covers what it knows; it does not guarantee that the key is safe.</string>
+    <string name="leak_when">Checked on %s · answer from the service, encrypted only for you</string>
+    <string name="leak_leaked">The key appears in a leak</string>
+    <string name="leak_found">The service found it in:</string>
+    <string name="leak_c_profile">an nsec written in a profile</string>
+    <string name="leak_c_note">a published note</string>
+    <string name="leak_c_bot">a bot that collects keys</string>
+    <string name="leak_c_dm">a message</string>
+    <string name="leak_c_tag">the tags of an event</string>
+    <string name="todo_title">What to do</string>
+    <string name="todo_key">Nostr does not let you change the key: whoever has it can sign as you.</string>
+    <string name="todo_new">Create a new account (with Amber or your bunker).</string>
+    <string name="todo_warn">From the old one, tell people which is the new one, as soon as possible.</string>
+    <string name="todo_move">Move your data: copy app data and lists to the new account (Data › choose › Copy to another account).</string>
+    <string name="todo_stop">Stop using the old one in your apps.</string>
+    <string name="tl_sus">Activity that may not be yours · %s</string>
+    <string name="sus_title">May not be yours</string>
+    <string name="sus_sub_none">Nothing new</string>
+    <string name="sus_intro">Hints, not proof: normally everything is yours.</string>
+    <string name="sus_none">Nothing to check.</string>
+    <string name="sus_app">New app: %s</string>
+    <string name="sus_profile">Profile changed</string>
+    <string name="sus_follows">Follows changed</string>
+    <string name="sus_follows_d">Follows: %s accounts</string>
+    <string name="sus_relays">Relays changed</string>
+    <string name="sus_recent">last 7 days</string>
+    <string name="sus_mine">It\'s mine</string>
+    <string name="sus_notmine">Not mine</string>
+    <string name="pf_name">name</string>
+    <string name="pf_display_name">display name</string>
+    <string name="pf_picture">picture</string>
+    <string name="pf_banner">banner</string>
+    <string name="pf_about">about</string>
+    <string name="pf_nip05">NIP-05</string>
+    <string name="pf_lud16">lightning address</string>
+    <string name="pf_website">website</string>
+    <string name="myapps_title">My apps</string>
+    <string name="myapps_ask">My apps: which ones do you use?</string>
+    <string name="myapps_intro">Your activity is signed with these apps (client tag). Tick yours: after that you are only warned about the others.</string>
+    <string name="myapps_note">Nothing comes ticked. Saved encrypted for this account (NIP-78), so it is the same on Android and on the web. Events without a client tag are not warned about.</string>
+    <string name="myapps_save">Save my apps</string>
+    <string name="myapps_saved">My apps saved</string>
+    <string name="myapps_edit">Change my apps</string>
+    <string name="myapps_empty">None of your events has a client tag.</string>
+    <string name="myapps_readonly">Read-only account: «My apps» cannot be chosen (it needs signing).</string>
+    <string name="myapps_none">Choose «My apps» to be warned about apps that are not yours.</string>
+    <string name="notmine_title">Someone may have your key</string>
+    <string name="notmine_app">Someone has signed as %1$s with %2$s.</string>
+    <string name="notmine_check">Check whether the key has leaked (⋮ › the account).</string>
+    <string name="notmine_revoke">Review which apps and websites you have given the key or bunker access to, and revoke it.</string>
+    <string name="notmine_else">If you cannot clear it up: new account, tell people from the old one and move your data (Nostr does not let you change the key).</string>
+    <string name="notmine_go">Check the key</string>
     <string name="tab_data">Data</string>
     <string name="tab_activity">Activity</string>
     <string name="tab_relays">Relays</string>
@@ -665,5 +741,33 @@
     <plurals name="spam_title">
         <item quantity="one">%d account as spam</item>
         <item quantity="other">%d accounts as spam</item>
+    </plurals>
+    <plurals name="leak_see">
+        <item quantity="one">See where it appeared (%d event)</item>
+        <item quantity="other">See where it appeared (%d events)</item>
+    </plurals>
+    <plurals name="sus_deletions">
+        <item quantity="one">%d deletion requested</item>
+        <item quantity="other">%d deletions requested</item>
+    </plurals>
+    <plurals name="sus_zaps">
+        <item quantity="one">%d zap sent</item>
+        <item quantity="other">%d zaps sent</item>
+    </plurals>
+    <plurals name="sus_events">
+        <item quantity="one">%d event</item>
+        <item quantity="other">%d events</item>
+    </plurals>
+    <plurals name="myapps_ask_sub">
+        <item quantity="one">%d app in your activity</item>
+        <item quantity="other">%d apps in your activity</item>
+    </plurals>
+    <plurals name="sus_sub_apps">
+        <item quantity="one">%d new app</item>
+        <item quantity="other">%d new apps</item>
+    </plurals>
+    <plurals name="sus_sub_changes">
+        <item quantity="one">%d recent change</item>
+        <item quantity="other">%d recent changes</item>
     </plurals>
 </resources>
