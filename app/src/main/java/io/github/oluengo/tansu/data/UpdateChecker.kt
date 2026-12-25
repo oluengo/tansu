@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Aviso de versiones nuevas (TAN-008). Solo con el aviso activado, como mucho una vez al día y al abrir la app;
  * nunca en segundo plano. Tiempo de espera corto y sin reintentos: nunca bloquea la app. Solo se conecta a
- * api.github.com y no envía ningún dato del usuario. No descarga ni instala nada.
+ * api.github.com y no envía ningún dato del usuario. La descarga e instalación van aparte (Installer), solo al pulsar «Actualizar».
  */
 class UpdateChecker(private val context: Context, http: OkHttpClient, private val settings: SettingsRepository) {
     sealed interface Result {
@@ -53,7 +53,7 @@ class UpdateChecker(private val context: Context, http: OkHttpClient, private va
             http.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) return@withContext Result.Offline
                 val rel = Updates.parse(r.body?.string().orEmpty(), beta) ?: return@withContext Result.Offline
-                if (Updates.newer(rel.version, installed)) Result.New(rel) else Result.UpToDate(installed.substringBefore("-debug"))
+                if (Updates.newer(rel.version, installed)) { found = rel; Result.New(rel) } else Result.UpToDate(installed.substringBefore("-debug"))
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { Result.Offline }
     }
@@ -75,12 +75,16 @@ class UpdateChecker(private val context: Context, http: OkHttpClient, private va
     fun canNotify(): Boolean = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    /** Notificación «Tansu X disponible»: al tocarla, la página de esa release en el navegador. */
+    /** La última versión nueva encontrada (para abrir «Actualizar a X» desde la notificación). */
+    @Volatile var found: Updates.Release? = null
+        private set
+
+    /** Notificación «Tansu X disponible»: al tocarla, Tansu abre «Actualizar a X». */
     private fun notify(rel: Updates.Release): Boolean {
         if (!canNotify() || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.upd_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, 1, Intent(Intent.ACTION_VIEW, Uri.parse(rel.url)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(context, 1, Intent(context, io.github.oluengo.tansu.MainActivity::class.java).setAction(ACTION_UPDATE).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_update)
             .setContentTitle(context.getString(R.string.upd_notif_title, rel.version))
@@ -90,5 +94,5 @@ class UpdateChecker(private val context: Context, http: OkHttpClient, private va
         return runCatching { nm.notify(ID, n); true }.getOrDefault(false)
     }
 
-    private companion object { const val CHANNEL = "updates"; const val ID = 5 }
+    companion object { private const val CHANNEL = "updates"; private const val ID = 5; const val ACTION_UPDATE = "io.github.oluengo.tansu.UPDATE" }
 }

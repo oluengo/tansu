@@ -383,11 +383,12 @@ private fun UpdatesSection(c: AppContainer) {
         }) { Text(stringResource(if (checking) R.string.upd_checking else R.string.upd_check)) }
         when (val r = result) {
             is io.github.oluengo.tansu.data.UpdateChecker.Result.New -> Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp).clickable { openUrl(ctx, r.release.url) }.padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(top = 8.dp).clickable { c.installer.open(r.release) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.upd_new, r.release.version), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                Text("↗", color = Ts.colors.muted)
+                // «Actualizar a X» dentro de la app (como Mimamori)
+                Text(stringResource(R.string.upd_new_btn, r.release.version), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Text("›", color = Ts.colors.muted)
             }
             is io.github.oluengo.tansu.data.UpdateChecker.Result.UpToDate -> Text(stringResource(R.string.upd_ok, r.version), modifier = Modifier.padding(top = 8.dp))
             io.github.oluengo.tansu.data.UpdateChecker.Result.Offline -> Text(stringResource(R.string.upd_offline), color = Ts.colors.danger, modifier = Modifier.padding(top = 8.dp))
@@ -409,7 +410,14 @@ private fun PrivacySection(c: AppContainer) {
             stringResource(if (s.updates) R.string.priv_github_on else R.string.priv_github_off),
             stringResource(R.string.priv_images),
             stringResource(R.string.priv_nip05),
+            stringResource(R.string.priv_github_dl),
         ).forEach { l ->
+            Row(Modifier.padding(top = 6.dp)) { Text("•", Modifier.padding(end = 8.dp)); Text(l, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+    Group {
+        Text(stringResource(R.string.priv_perms), fontWeight = FontWeight.SemiBold)
+        listOf(stringResource(R.string.priv_perm_notif), stringResource(R.string.priv_perm_install)).forEach { l ->
             Row(Modifier.padding(top = 6.dp)) { Text("•", Modifier.padding(end = 8.dp)); Text(l, style = MaterialTheme.typography.bodyMedium) }
         }
     }

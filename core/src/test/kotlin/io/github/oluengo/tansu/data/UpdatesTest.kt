@@ -26,4 +26,27 @@ class UpdatesTest {
         assertFalse(Updates.due(false, 0, 10 * Updates.DAY_MS))
         assertTrue(Updates.due(true, 0, Updates.DAY_MS)); assertFalse(Updates.due(true, Updates.DAY_MS, Updates.DAY_MS + 1000))
     }
+
+    // Actualizar dentro de la app (Oscar, 25-12-2026): el APK de su canal, con tamaño y SHA-256 de GitHub
+    @Test fun apkDeLaRelease() {
+        val sha = "b0d2db5c42d463c67e65f317ad4176edd4022bfc1ea6ca223e75531cdfe21544"
+        val st = Updates.parse("""{"tag_name":"v0.5.2","html_url":"https://github.com/oluengo/tansu/releases/tag/v0.5.2","assets":[
+            {"name":"tansu-0.5.2-debug.apk","browser_download_url":"https://github.com/oluengo/tansu/releases/download/v0.5.2/tansu-0.5.2-debug.apk","size":9},
+            {"name":"tansu-0.5.2.apk","browser_download_url":"https://github.com/oluengo/tansu/releases/download/v0.5.2/tansu-0.5.2.apk","size":2516763,"digest":"sha256:$sha"}]}""", beta = false)!!
+        assertEquals("https://github.com/oluengo/tansu/releases/download/v0.5.2/tansu-0.5.2.apk", st.apk); assertEquals(2516763L, st.size); assertEquals(sha, st.sha256)
+        // La beta solo coge el APK de la beta
+        val b = Updates.parse("""{"tag_name":"tansu-beta","name":"Tansu Beta 0.5.3-beta.1","html_url":"u","assets":[
+            {"name":"tansu-0.5.3-beta.1.apk","browser_download_url":"https://github.com/oluengo/tansu/releases/download/tansu-beta/tansu-0.5.3-beta.1.apk"},
+            {"name":"tansu-beta-0.5.3-beta.1.apk","browser_download_url":"https://github.com/oluengo/tansu/releases/download/tansu-beta/tansu-beta-0.5.3-beta.1.apk"}]}""", beta = true)!!
+        assertTrue(b.apk!!.endsWith("/tansu-beta-0.5.3-beta.1.apk")); assertNull(b.sha256)
+        // De otro sitio que no sea GitHub, no
+        assertNull(Updates.parse("""{"tag_name":"v0.5.2","html_url":"u","assets":[{"name":"tansu-0.5.2.apk","browser_download_url":"https://example.com/tansu-0.5.2.apk"}]}""", beta = false)!!.apk)
+    }
+
+    @Test fun firma() {
+        assertTrue(Updates.signatureOk(setOf("aa"), setOf("aa")))
+        assertFalse(Updates.signatureOk(setOf("aa"), setOf("bb")))
+        assertFalse(Updates.signatureOk(setOf("aa"), emptySet())); assertFalse(Updates.signatureOk(emptySet(), emptySet()))
+        assertTrue(Updates.digestOk(null, "x")); assertTrue(Updates.digestOk("AB", "ab")); assertFalse(Updates.digestOk("ab", "cd"))
+    }
 }

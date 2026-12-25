@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Aviso de versiones nuevas (TAN-008): solo se pide al activarlo en Ajustes › Actualizaciones. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Actualizar dentro de la app: Android solo lo da al pulsar «Actualizar» (ajuste «Instalar apps desconocidas»). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Para encontrar Amber (NIP-55) en Android 11+ -->
     <queries>
@@ -49,5 +51,8 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
+            <receiver
+            android:name=".data.UpdateReceiver"
+            android:exported="false" />
     </application>
 </manifest>

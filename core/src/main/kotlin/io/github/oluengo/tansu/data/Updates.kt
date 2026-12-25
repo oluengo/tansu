@@ -14,7 +14,13 @@ object Updates {
     const val BETA_URL = "https://api.github.com/repos/oluengo/tansu/releases/tags/tansu-beta"
     const val DAY_MS = 24 * 3600 * 1000L
 
-    data class Release(val version: String, val url: String)
+    /**
+     * Una release: [url] es su página (novedades); [apk], el APK de su canal (tansu-X.apk o tansu-beta-X.apk),
+     * con su tamaño y su SHA-256 si GitHub lo publica («digest» del archivo).
+     */
+    data class Release(val version: String, val url: String, val apk: String? = null, val size: Long? = null, val sha256: String? = null)
+
+    const val DOWNLOADS = "https://github.com/oluengo/tansu/releases/download/"
 
     /** «v0.5.0» → 0.5.0; beta: «Tansu Beta 0.5.0-beta.12» → 0.5.0-beta.12. */
     fun parse(json: String, beta: Boolean): Release? = runCatching {
@@ -22,8 +28,19 @@ object Updates {
         val url = o["html_url"]?.jsonPrimitive?.contentOrNull ?: return null
         val v = if (beta) o["name"]?.jsonPrimitive?.contentOrNull?.trim()?.substringAfterLast(' ')
         else o["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v")
-        v?.takeIf { key(it) != null }?.let { Release(it, url) }
+        v?.takeIf { key(it) != null }?.let { ver ->
+            // Solo el APK de este canal y de esta versión, y solo descargado de las releases de Tansu en GitHub
+            val name = (if (beta) "tansu-beta-" else "tansu-") + ver + ".apk"
+            val asset = (o["assets"] as? kotlinx.serialization.json.JsonArray)?.map { it.jsonObject }?.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == name }
+            val dl = asset?.get("browser_download_url")?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith(DOWNLOADS) && it.endsWith("/$name") }
+            val sha = asset?.get("digest")?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase()?.takeIf { Regex("^[0-9a-f]{64}$").matches(it) }
+            Release(ver, url, dl, asset?.get("size")?.jsonPrimitive?.contentOrNull?.toLongOrNull()?.takeIf { dl != null }, sha?.takeIf { dl != null })
+        }
     }.getOrNull()
+
+    /** ¿Se puede instalar? Mismo certificado que la app instalada (ninguno vacío) y, si la release lo publica, mismo SHA-256 del archivo. */
+    fun signatureOk(installed: Set<String>, apk: Set<String>): Boolean = installed.isNotEmpty() && apk.isNotEmpty() && installed == apk
+    fun digestOk(expected: String?, actual: String): Boolean = expected == null || expected.equals(actual, ignoreCase = true)
 
     /** Números de la versión: 0.5.0-beta.12 → [0, 5, 0, 12]; estable → [x, y, z, ∞]. */
     private fun key(v: String): List<Long>? {

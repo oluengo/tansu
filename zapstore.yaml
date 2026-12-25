@@ -32,12 +32,14 @@ description: |
   - **Activity that may not be yours:** apps that are not yours and recent changes to your profile, follows and relays.
   - **Local relays (ws://)** only to private addresses (Tailscale, home network), labelled «Local / Tailscale».
   - **New version notices**, off by default: at most once a day when you open it, never in the background.
+  - **Update inside the app:** «Update to X» downloads the APK from GitHub, checks the signature is the same as the installed app's and lets Android install it after you confirm (your data is kept). Same APK and signature as here, so it works for Zapstore installs too.
 
   **Privacy**
 
   - Never publishes anything readable: everything Tansu writes is encrypted with NIP-44 for the account itself.
   - Never sees your nsec: Amber (NIP-55) or a bunker (NIP-46) sign and encrypt.
-  - Connects only to your relays, BigBrotr's service when you ask, and GitHub if new version notices are on.
+  - Connects only to your relays, BigBrotr's service when you ask, and GitHub if new version notices are on (and to download an update when you tap «Update»).
+  - Permissions: notifications (only when you turn on new version notices) and «Install unknown apps» (only when you tap «Update», after explaining it). Tansu never installs anything by itself.
   - Decrypted content only lives in memory while the app is open. No servers of its own, no trackers: just your relays.
 
   Also in the browser: https://oluengo.github.io/tansu/app/

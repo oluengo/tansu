@@ -202,19 +202,8 @@ private fun UpdatesAsk(c: AppContainer) {
             }) { Text(stringResource(R.string.upd_ask_yes)) }
         },
     )
+    // El aviso dentro de la app (sin permiso de notificaciones) abre directamente «Actualizar a X»
     val rel by c.updates.inApp.collectAsStateWithLifecycle()
-    rel?.let { r ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { c.updates.dismissInApp() },
-            title = { Text(stringResource(R.string.upd_notif_title, r.version)) },
-            text = { Text(stringResource(R.string.upd_notif_body, c.updates.installed.substringBefore("-debug"))) },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { c.updates.dismissInApp() }) { Text(stringResource(R.string.close)) } },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    c.updates.dismissInApp()
-                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(r.url))) }
-                }) { Text(stringResource(R.string.upd_see)) }
-            },
-        )
-    }
+    androidx.compose.runtime.LaunchedEffect(rel) { rel?.let { c.installer.open(it); c.updates.dismissInApp() } }
+    UpdateSheet(c)
 }

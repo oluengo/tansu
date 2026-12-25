@@ -58,6 +58,7 @@ class AppContainer(app: Application) {
     val profiles = io.github.oluengo.tansu.data.Profiles(vault, accounts, appScope)
     val relayInfo = io.github.oluengo.tansu.nostr.RelayInfoClient(http)
     val updates = io.github.oluengo.tansu.data.UpdateChecker(app, http, settings)
+    val installer = io.github.oluengo.tansu.data.Installer(app, http, appScope)
     val explorer = Explorer(relayInfo, relays, accounts, signer, vault, Trash(File(app.filesDir, "trash.json")), appScope,
         io.github.oluengo.tansu.data.RelayStats(File(app.filesDir, "relaystats.json")), io.github.oluengo.tansu.data.RelayReputation(relays),
         File(app.filesDir, "activity"), http)

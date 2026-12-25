@@ -59,7 +59,8 @@ APK certificate SHA-256 fingerprint (also in Settings → About): `E3:71:51:7A:B
 - **Never sees your nsec:** Amber (NIP-55), the browser extension (NIP-07) or a bunker (NIP-46) sign and encrypt.
 - **Activity cache:** what the account has signed (already public or already encrypted, as the relays return it) is kept on this device so «only in cache» items can be uploaded again. It never leaves the device unless you upload or export it.
 - **Leaked key?** Only when you ask: the question is published signed by the account to the service's relays; the answer comes encrypted for you.
-- **Updates:** off by default; with them on, Tansu only contacts api.github.com, once a day, and sends nothing about you.
+- **Updates:** off by default; with them on, Tansu only contacts api.github.com, once a day, and sends nothing about you. On Android, «Update to X» downloads the APK of your channel from GitHub, checks that it is signed with the same certificate as the installed app (and its SHA-256, when the release publishes it) and hands it to Android, which asks you to confirm; your data is kept. It works even if you installed Tansu from Zapstore or Obtainium (same APK, same signature). Tansu never installs anything by itself.
+- **Permissions (Android):** notifications, asked only when you turn on new version notices; «Install unknown apps» (`REQUEST_INSTALL_PACKAGES`), asked only when you tap «Update», after explaining it (Android opens its settings the first time).
 - **Spam:** muting goes to the encrypted part of your mute list. Nothing is added to any public list; a NIP-56 report is published only if you tick it.
 - Decrypted content only lives in memory while the app is open. No servers of its own, no trackers: just your relays.
 
