@@ -528,6 +528,8 @@
     <string name="ri_ws_short">unencrypted (ws://): Android app only</string>
     <string name="ri_ws_web">This relay does not use encryption (ws://) and the browser does not allow connecting to it from a secure website. Open it from the Android app.</string>
     <string name="det_you">You</string>
+    <string name="det_ref_loading">Looking for the original note…</string>
+    <string name="det_ref_none">Original note not found on these relays</string>
     <string name="det_reply_to">%1$s, replying to %2$s</string>
     <string name="det_reacted">To a note by %s</string>
     <string name="det_repost">Repost of %s</string>

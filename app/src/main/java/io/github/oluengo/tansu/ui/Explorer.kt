@@ -236,14 +236,16 @@ private fun TopBar(
     ) {
         if (root) {
             // Arriba, siempre: la cuenta (tocar para cambiar), buscar en todo y ⋮ (ajustes)
-            Row(
-                Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).clickable(onClick = onAccounts).padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Avatar(account, profile, 30.dp)
-                Text(accountName(account, profile) + " ▾", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // El nombre ocupa lo que sobra (sin dejar hueco al final): los iconos quedan pegados a la derecha
+            Box(Modifier.weight(1f)) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onAccounts).padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Avatar(account, profile, 30.dp)
+                    Text(accountName(account, profile) + " ▾", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            Spacer(Modifier.weight(1f))
         } else {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
             Text(title(route, snap), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

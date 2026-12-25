@@ -79,6 +79,8 @@ class Explorer(
         /** TAN-010: personas que salen en Actividad (nombre y NIP-05 comprobado) y eventos a los que va cada cosa. */
         val people: Map<String, Person> = emptyMap(),
         val refs: Map<String, Event> = emptyMap(),
+        /** Notas buscadas que no estaban en ningún relé. */
+        val refsMissing: Set<String> = emptySet(),
     ) {
         val snapshot: Snapshot? get() = (load as? Load.Ready)?.snapshot
     }
@@ -708,11 +710,15 @@ class Explorer(
         val have = _state.value.refs.keys + snap.activity?.events?.keys.orEmpty()
         val ids = events.mapNotNull { Detail.refOf(it) }.filter { it !in have && refsAsked.add(it) }.distinct()
         if (ids.isEmpty()) return
+        // Las notas de otros suelen estar en sus relés: los de la cuenta, las pistas de la etiqueta «e» y los de Tansu
+        val hints = events.flatMap { ev -> ev.tags.filter { it.size > 2 && it[0] == "e" && it[2].startsWith("wss://") }.map { it[2] } }.distinct().take(20)
+        val relays = (snap.relays + hints + RelayPool.DEFAULT).distinct()
         scope.launch {
             for (part in ids.chunked(150)) {
-                val got = try { pool.query(snap.relays, listOf(io.github.oluengo.tansu.nostr.Filter(ids = part)), 6000) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+                val got = try { pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(ids = part)), 6000) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
                 val ok = got.filter { io.github.oluengo.tansu.nostr.EventSigning.verify(it) }
-                _state.update { it.copy(refs = it.refs + ok.associateBy { e -> e.id }) }
+                val found = ok.map { it.id }.toSet()
+                _state.update { it.copy(refs = it.refs + ok.associateBy { e -> e.id }, refsMissing = it.refsMissing + part.filter { id -> id !in found }) }
                 loadPeople(ok.map { it.pubkey })
             }
         }
@@ -725,6 +731,9 @@ class Explorer(
         val id = Detail.refOf(e) ?: return null
         return st.refs[id] ?: st.snapshot?.activity?.events?.get(id)
     }
+
+    /** ¿Se buscó ya la nota a la que va [e] y no estaba? */
+    fun refMissing(e: Event): Boolean = Detail.refOf(e)?.let { it in _state.value.refsMissing && refEvent(e) == null } ?: false
 
     // ---------- ¿Clave filtrada? (TAN-007) ----------
 

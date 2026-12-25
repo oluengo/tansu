@@ -405,6 +405,10 @@ try {
   await page.waitForSelector(".row.evd:has-text('@ana (npub1')", { timeout: 8000 }).catch(() => {});
   const rep = await page.locator(".row.evd", { hasText: "Gracias! La versión 0.12" }).first().textContent();
   ok(/en respuesta a @ana \(npub1\S+…\S+\)/.test(rep), "a quién: nombre y npub juntos — " + rep.slice(0, 100));
+  // Bien estructurado: quién → nota original (o «Buscando…/no está») → mensaje → pie con fecha y relés
+  const rowParts = await page.locator(".row.evd", { hasText: "Gracias! La versión 0.12" }).first().evaluate(b => [...b.querySelector(".t").children].map(x => x.className));
+  ok(rowParts[0] === "who" && /quote/.test(rowParts[1]) && rowParts[2] === "txt" && rowParts[3] === "mini", "fila: quién, nota original, mensaje y pie — " + rowParts.join(","));
+  await page.screenshot({ path: "/tmp/web-11-notas.png" });
   await page.locator(".row", { hasText: "Probando el nuevo diseño" }).click();
   await page.waitForSelector(".evlink");
   const link = await page.locator("[data-a=evshare]").getAttribute("data-x");

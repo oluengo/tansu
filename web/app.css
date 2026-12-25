@@ -246,3 +246,6 @@ pre.code{margin:0;padding:12px;font-size:12px;white-space:pre-wrap;word-break:br
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin-top:6px;align-items:center}.kv>span:nth-child(odd){color:var(--muted)}
 .av.l{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:600;flex:none}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.quote .qwho{display:block;font-weight:600;color:var(--ink,inherit);font-size:12px}
+.row.evd .mini{margin-top:5px}
+.top>.icon-btn:last-child{margin-right:-8px}

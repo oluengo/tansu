@@ -535,6 +535,8 @@ s('ri_ws_short','unencrypted (ws://): Android app only','sin cifrar (ws://): sol
 s('ri_ws_web','This relay does not use encryption (ws://) and the browser does not allow connecting to it from a secure website. Open it from the Android app.','Este relé no usa cifrado (ws://) y el navegador no deja conectar desde una web segura. Ábrelo desde la app de Android.','Aquest relay no fa servir xifratge (ws://) i el navegador no deixa connectar-s\'hi des d\'un web segur. Obre\'l des de l\'app d\'Android.')
 # ---------- TAN-010: Actividad más completa y enlace a cada evento ----------
 s('det_you','You','Tú','Tu')
+s('det_ref_loading','Looking for the original note…','Buscando la nota original…','Cercant la nota original…')
+s('det_ref_none','Original note not found on these relays','La nota original no está en estos relés','La nota original no és en aquests relés')
 s('det_reply_to','%1$s, replying to %2$s','%1$s, en respuesta a %2$s','%1$s, en resposta a %2$s')
 s('det_reacted','To a note by %s','A una nota de %s','A una nota de %s')
 s('det_repost','Repost of %s','Repost de %s','Repost de %s')

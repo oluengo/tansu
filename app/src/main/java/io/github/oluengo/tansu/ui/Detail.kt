@@ -112,7 +112,7 @@ private fun pTo(e: Event) = e.tag("p")
 
 /** «Tú, en respuesta a @ana · hace 2 d · Primal». */
 @Composable
-internal fun whoLine(c: AppContainer, e: Event): AnnotatedString {
+internal fun whoLine(c: AppContainer, e: Event, withTail: Boolean = true): AnnotatedString {
     val ctx = LocalContext.current
     val ref = c.explorer.refEvent(e)
     val who = ref?.pubkey ?: pTo(e)
@@ -132,9 +132,13 @@ internal fun whoLine(c: AppContainer, e: Event): AnnotatedString {
     }
     return buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(head) }
-        append(tail)
+        if (withTail) append(tail)
     }
 }
+
+/** Cuándo y con qué app (pie de cada evento). */
+@Composable
+internal fun whenApp(e: Event): String = ago(LocalContext.current, e.createdAt) + (Suspicious.clientOf(e)?.let { " · $it" } ?: "")
 
 @Composable
 internal fun bodyOf(c: AppContainer, e: Event): String = when (e.kind) {
@@ -146,12 +150,25 @@ internal fun bodyOf(c: AppContainer, e: Event): String = when (e.kind) {
 }
 
 /** Trozo de la nota a la que va (con barra a la izquierda). */
+/** Hueco de la nota original mientras se busca (o si no está). */
+@Composable
+internal fun QuotePending(missing: Boolean) {
+    Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
+        Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Ts.colors.line))
+        Text(stringResource(if (missing) R.string.det_ref_none else R.string.det_ref_loading), color = Ts.colors.muted,
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 9.dp))
+    }
+}
+
 @Composable
 internal fun Quote(c: AppContainer, ref: Event, lines: Int = 2) {
     Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
         Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Ts.colors.line))
-        Text(personLabel(c, ref.pubkey) + ": " + plainText(c, Detail.embedded(ref)?.content ?: ref.content).take(400), color = Ts.colors.muted,
-            style = MaterialTheme.typography.bodySmall, maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp))
+        Column(Modifier.padding(start = 9.dp)) {
+            Text(personLabel(c, ref.pubkey), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(plainText(c, Detail.embedded(ref)?.content ?: ref.content).take(400), color = Ts.colors.muted,
+                style = MaterialTheme.typography.bodySmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

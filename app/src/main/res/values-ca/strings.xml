@@ -528,6 +528,8 @@
     <string name="ri_ws_short">sense xifrar (ws://): només a l\'app d\'Android</string>
     <string name="ri_ws_web">Aquest relay no fa servir xifratge (ws://) i el navegador no deixa connectar-s\'hi des d\'un web segur. Obre\'l des de l\'app d\'Android.</string>
     <string name="det_you">Tu</string>
+    <string name="det_ref_loading">Cercant la nota original…</string>
+    <string name="det_ref_none">La nota original no és en aquests relés</string>
     <string name="det_reply_to">%1$s, en resposta a %2$s</string>
     <string name="det_reacted">A una nota de %s</string>
     <string name="det_repost">Repost de %s</string>

@@ -528,6 +528,8 @@
     <string name="ri_ws_short">sin cifrar (ws://): solo en la app de Android</string>
     <string name="ri_ws_web">Este relé no usa cifrado (ws://) y el navegador no deja conectar desde una web segura. Ábrelo desde la app de Android.</string>
     <string name="det_you">Tú</string>
+    <string name="det_ref_loading">Buscando la nota original…</string>
+    <string name="det_ref_none">La nota original no está en estos relés</string>
     <string name="det_reply_to">%1$s, en respuesta a %2$s</string>
     <string name="det_reacted">A una nota de %s</string>
     <string name="det_repost">Repost de %s</string>

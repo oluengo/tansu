@@ -755,16 +755,22 @@ function refEvent(e) {
   if (e.kind === 6) { try { const o = JSON.parse(e.content); if (o?.id && N.verify(o)) refs.set(o.id, o); } catch {} }
   const id = refOf(e); return id ? refs.get(id) || actEv(id) || null : null;
 }
+/** ¿Se buscó ya la nota a la que va (y no estaba)? */
+function refMissing(e) { const id = refOf(e); return !!id && refs.has(id) && refs.get(id) === null && !actEv(id);
+}
 async function loadRefs(evs) {
   evs.forEach(e => refEvent(e));
   const ids = [...new Set(evs.map(refOf).filter(id => id && !refs.has(id) && !actEv(id) && !refsAsk.has(id)))];
   if (!ids.length) return;
   ids.forEach(id => refsAsk.add(id));
-  const sn = snap();
+  // Las notas de otros suelen estar en sus relés: los de la cuenta, las pistas de la etiqueta «e» y los de Tansu
+  const sn = snap(), hints = evs.flatMap(e => e.tags.filter(t => t[0] === "e" && /^wss:\/\//.test(t[2] || "")).map(t => t[2]));
+  const relays = [...new Set([...sn.relays, ...hints.slice(0, 20), ...BUILTIN])].filter(u => !wsBlocked(u));
   for (let i = 0; i < ids.length; i += 150) {
-    try { (await N.query(sn.relays, [{ ids: ids.slice(i, i + 150) }], 6000)).filter(x => N.verify(x)).forEach(x => refs.set(x.id, x)); } catch {}
+    try { (await N.query(relays, [{ ids: ids.slice(i, i + 150) }], 6000)).filter(x => N.verify(x)).forEach(x => refs.set(x.id, x)); } catch {}
   }
-  loadPeople([...refs.values()].map(x => x.pubkey)); render();
+  ids.forEach(id => { if (!refs.has(id)) refs.set(id, null); });
+  loadPeople([...refs.values()].filter(Boolean).map(x => x.pubkey)); render();
 }
 /** Texto con las menciones nostr: cambiadas por nombres. */
 function richText(t) {
@@ -783,10 +789,12 @@ function eventLink(sn, e) {
   if (e.kind === 9734) { const rc = sn.act?.receipt?.[e.id]; return rc ? `${SITE}/e/#${N.eventCode(rc, relays)}` : null; }
   return `${SITE}/e/#${N.eventCode(e, relays)}`;
 }
-/** Línea «quién y a quién» de cada evento. */
-function whoLine(e) {
-  const me = `<b>${T("det_you")}</b>`, to = pTo(e), when = esc(ago(e.created_at)), app = clientOf(e);
-  const tail = ` · ${when}${app ? " · " + esc(app) : ""}`;
+/** Cuándo y con qué app (va al pie de cada evento). */
+const whenApp = e => esc(ago(e.created_at)) + (clientOf(e) ? " · " + esc(clientOf(e)) : "");
+/** Línea «quién y a quién» de cada evento (sin la fecha: [tail] la añade si se pide). */
+function whoLine(e, withTail = true) {
+  const me = `<b>${T("det_you")}</b>`, to = pTo(e);
+  const tail = withTail ? " · " + whenApp(e) : "";
   const ref = refEvent(e), who = ref ? ref.pubkey : to;
   if (e.kind === 1 && isReply(e)) return T("det_reply_to", me, who ? personHtml(who) : "?") + tail;
   if (e.kind === 7) return T("det_reacted", who ? personHtml(who) : "?") + tail;
@@ -854,7 +862,11 @@ const evRow = (sn, e) => { const k = "v:" + e.id;
   if (!RICH.has(e.kind)) return `<button ${selAttrs(k, { v: "ev", id: e.id })}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="n">${esc(evTitle(e).slice(0, 140))}</div><div class="m">${esc(evMeta(e))}</div>${dotsOf(sn, e)}</span>${evBadge(sn, e)}</button>`;
   const ref = refEvent(e), body = bodyOf(e), c = sn.act.counts[e.id], R = repliesOf(e.id);
   const nums = [c && !c.loading ? `♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} · ⟲ ${c.reposts || 0}` : "", R?.length ? "↳ " + R.length : ""].filter(Boolean).join(" · ");
-  return `<button ${selAttrs(k, { v: "ev", id: e.id }).replace('class="row', 'class="row evd')}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="who">${whoLine(e)}</div>${ref && e.kind !== 1059 ? `<div class="quote">${esc(personLabel(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 220))}</div>` : ""}${e.kind === 4 || e.kind === 1059 ? `<div class="m">${T("det_dm_note")}</div>` : body ? `<div class="txt">${esc(body.slice(0, 600))}</div>` : `<div class="txt">${esc(evTitle(e))}</div>`}<div class="mini">${nums ? `<span>${nums}</span>` : ""}${dotsOf(sn, e)}</div></span>${evBadge(sn, e)}</button>`; };
+  // Bien estructurado: 1) quién y a quién · 2) la nota a la que va · 3) el mensaje · 4) cuándo, app, recuentos y relés
+  const quote = ref && e.kind !== 1059 ? `<div class="quote"><span class="qwho">${esc(personLabel(ref.pubkey))}</span>${esc(plain(ref.content).slice(0, 280))}</div>`
+    : refOf(e) && e.kind !== 1059 ? `<div class="quote muted">${T(refMissing(e) ? "det_ref_none" : "det_ref_loading")}</div>` : "";
+  const msg = e.kind === 4 || e.kind === 1059 ? `<div class="m">${T("det_dm_note")}</div>` : `<div class="txt">${esc((body || evTitle(e)).slice(0, 600))}</div>`;
+  return `<button ${selAttrs(k, { v: "ev", id: e.id }).replace('class="row', 'class="row evd')}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="who">${whoLine(e, false)}</div>${quote}${msg}<div class="mini"><span>${whenApp(e)}</span>${nums ? `<span>${nums}</span>` : ""}${dotsOf(sn, e)}</div></span>${evBadge(sn, e)}</button>`; };
 function actLoading(sn) {
   const a = sn.act;
   if (!a || a.loading) return `<div class="center"><div class="spin" style="margin:24px auto 10px"></div><p class="small muted">${T("act_loading")}</p></div>`;

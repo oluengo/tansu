@@ -77,6 +77,7 @@ import io.github.oluengo.tansu.AppContainer
 import io.github.oluengo.tansu.R
 import io.github.oluengo.tansu.data.Account
 import io.github.oluengo.tansu.data.Activity
+import io.github.oluengo.tansu.data.Detail
 import io.github.oluengo.tansu.data.AppSettings
 import io.github.oluengo.tansu.data.Explorer
 import io.github.oluengo.tansu.data.Jsonl
@@ -303,14 +304,16 @@ internal fun EvRow(c: AppContainer, snap: Snapshot, e: Event, sel: Selection?, o
         if (sel?.active == true) Checkbox(checked = on, onCheckedChange = null)
         if (e.kind in RICH) Column(Modifier.weight(1f)) {
             // TAN-010: quién y a quién, cuándo y con qué app; un trozo de la nota a la que va; hasta 3 líneas
-            Text(whoLine(c, e), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            c.explorer.refEvent(e)?.takeIf { e.kind != 1059 }?.let { Quote(c, it) }
+            // Bien estructurado: 1) quién y a quién · 2) la nota a la que va · 3) el mensaje · 4) cuándo, app, recuentos y relés
+            Text(whoLine(c, e, withTail = false), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val ref = c.explorer.refEvent(e)
+            if (e.kind != 1059) { if (ref != null) Quote(c, ref) else if (Detail.refOf(e) != null) QuotePending(c.explorer.refMissing(e)) }
             val body = bodyOf(c, e)
             if (e.kind == 4 || e.kind == 1059) Text(stringResource(R.string.det_dm_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
             else Text(body.ifEmpty { evTitle(ctx, e) }, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val nums = listOfNotNull(st.counts[e.id]?.let { (l, r, _, sats) -> "♥ $l · ⚡ ${"%,d".format(sats)} · ⟲ $r" }, replies?.size?.takeIf { it > 0 }?.let { "↳ $it" }).joinToString(" · ")
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (nums.isNotEmpty()) Text(nums, color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(listOf(whenApp(e), nums).filter { it.isNotEmpty() }.joinToString(" · "), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Dots(snap, e)
             }
         } else Column(Modifier.weight(1f)) {
