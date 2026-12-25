@@ -45,9 +45,19 @@ class UpdateTest {
 
     init { c.installer.dryRun = true }
 
-    @After fun end() { runCatching { server.close() }; c.installer.allowSameVersion = false; c.installer.dryRun = false; c.installer.close(); appop("default") }
+    @After fun end() { waitFor(20_000) { it.phase != Installer.Phase.DOWNLOADING && it.phase != Installer.Phase.VERIFYING }
+        ins.runOnMainSync { c.installer.close() }
+        endRest() }
+    private fun endRest() { runCatching { server.close() }; c.installer.allowSameVersion = false; c.installer.dryRun = false; c.installer.close(); appop("default") }
 
-    private fun appop(mode: String) = ins.uiAutomation.executeShellCommand("appops set ${ctx.packageName} REQUEST_INSTALL_PACKAGES $mode").close()
+    /** Da o quita «Instalar apps desconocidas» y espera a que Android lo aplique (leer la salida hace esperar al comando). */
+    private fun appop(mode: String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand("appops set ${ctx.packageName} REQUEST_INSTALL_PACKAGES $mode")).use { it.readBytes() }
+        if (mode == "default") return
+        val want = mode == "allow"; val t0 = System.currentTimeMillis()
+        while (c.installer.canInstall() != want && System.currentTimeMillis() - t0 < 10_000) Thread.sleep(200)
+        assertEquals("permiso «Instalar apps desconocidas» = $mode", want, c.installer.canInstall())
+    }
 
     private fun sha(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
 

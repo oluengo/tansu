@@ -116,7 +116,7 @@ class ScreensTest {
         back()
         tap(text(s(R.string.set_support), false)); waitFor(text(s(R.string.support_zap), true)); shot("14-apoyar")
         // Actualizar dentro de la app: «Actualizar a X» y, sin permiso, la explicación
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("appops set ${app.packageName} REQUEST_INSTALL_PACKAGES deny").close()
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("appops set ${app.packageName} REQUEST_INSTALL_PACKAGES deny")).use { it.readBytes() }
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             c.installer.open(io.github.oluengo.tansu.data.Updates.Release("0.6.0", "https://github.com/oluengo/tansu/releases/tag/v0.6.0", "https://github.com/oluengo/tansu/releases/download/v0.6.0/tansu-0.6.0.apk", 2_516_763, null))
         }
