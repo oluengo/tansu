@@ -78,6 +78,9 @@ class Explorer(
         val susTick: Int = 0,
         /** TAN-010: personas que salen en Actividad (nombre y NIP-05 comprobado) y eventos a los que va cada cosa. */
         val people: Map<String, Person> = emptyMap(),
+        val followers: Map<String, Followers> = emptyMap(),
+        /** A cuántas personas sigue cada una (-1: no se encontró su lista). */
+        val theirFollows: Map<String, Int> = emptyMap(),
         val refs: Map<String, Event> = emptyMap(),
         /** Notas buscadas que no estaban en ningún relé. */
         val refsMissing: Set<String> = emptySet(),
@@ -86,7 +89,9 @@ class Explorer(
     }
 
     /** [at]: cuándo se buscó (ms); si no se encontró nombre, se vuelve a buscar pasado un día. */
-    data class Person(val name: String?, val nip05: String?, val nip05ok: Boolean = false, val at: Long = 0)
+    data class Person(val name: String?, val nip05: String?, val nip05ok: Boolean = false, val at: Long = 0, val about: String = "")
+    /** «Te siguen» de una cuenta (aproximado): quién tiene su npub en su lista de seguidos (kind 3). */
+    data class Followers(val loading: Boolean = false, val failed: Boolean = false, val list: Map<String, Long> = emptyMap(), val capped: Boolean = false)
 
     enum class LeakPhase { INTRO, SIGN, WAIT, TIMEOUT, SAFE, LEAKED }
     data class LeakState(val pubkey: String, val phase: LeakPhase, val t0: Long = 0, val result: Leak.Result? = null, val at: Long = 0, val error: Throwable? = null)
@@ -95,6 +100,7 @@ class Explorer(
     /** Paso actual de una operación larga (p. ej. «3 de 5» firmas). */
     data class Progress(val step: Int, val total: Int)
 
+    private val FOLLOWERS_MAX = 2000
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     private val _progress = MutableStateFlow<Progress?>(null)
@@ -647,7 +653,7 @@ class Explorer(
         o.mapValues { (_, v) ->
             val p = v as kotlinx.serialization.json.JsonObject
             fun f(k: String) = (p[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
-            Person(f("name"), f("nip05"), (p["ok"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", (p["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull() ?: 0)
+            Person(f("name"), f("nip05"), (p["ok"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", (p["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull() ?: 0, f("about").orEmpty())
         }
     }.getOrDefault(emptyMap())
 
@@ -656,7 +662,7 @@ class Explorer(
         peopleFile?.let { f ->
             f.parentFile?.mkdirs()
             f.writeText(kotlinx.serialization.json.buildJsonObject {
-                keep.forEach { (k, p) -> put(k, kotlinx.serialization.json.buildJsonObject { p.name?.let { put("name", kotlinx.serialization.json.JsonPrimitive(it)) }; p.nip05?.let { put("nip05", kotlinx.serialization.json.JsonPrimitive(it)) }; put("ok", kotlinx.serialization.json.JsonPrimitive(p.nip05ok)); put("at", kotlinx.serialization.json.JsonPrimitive(p.at)) }) }
+                keep.forEach { (k, p) -> put(k, kotlinx.serialization.json.buildJsonObject { p.name?.let { put("name", kotlinx.serialization.json.JsonPrimitive(it)) }; p.nip05?.let { put("nip05", kotlinx.serialization.json.JsonPrimitive(it)) }; if (p.about.isNotEmpty()) put("about", kotlinx.serialization.json.JsonPrimitive(p.about)); put("ok", kotlinx.serialization.json.JsonPrimitive(p.nip05ok)); put("at", kotlinx.serialization.json.JsonPrimitive(p.at)) }) }
             }.toString())
         }
     }
@@ -691,7 +697,7 @@ class Explorer(
                     val e = evs.filter { it.pubkey == pk && io.github.oluengo.tansu.nostr.EventSigning.verify(it) }.maxByOrNull { it.createdAt }
                     val o = e?.let { Spam.profileOf(it) }
                     val nip05 = e?.let { ev -> runCatching { ((io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(ev.content) as kotlinx.serialization.json.JsonObject)["nip05"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.take(100) }.getOrNull() }
-                    Person(o?.first?.trim()?.take(60)?.takeIf { it.isNotEmpty() }, nip05, false, System.currentTimeMillis())
+                    Person(o?.first?.trim()?.take(60)?.takeIf { it.isNotEmpty() }, nip05, false, System.currentTimeMillis(), o?.second?.take(300).orEmpty())
                 }
                 // Los nombres, en cuanto llegan; el NIP-05 se comprueba después, en paralelo
                 _state.update { it.copy(people = it.people + got) }
@@ -701,6 +707,43 @@ class Explorer(
             savePeople(_state.value.people)
         }
     }
+
+    // «Sigues» y «Te siguen» (pedido por Oscar el 25-12-2026): solo para ver y abrir; Tansu no cambia la lista de seguidos.
+    // «Te siguen» es aproximado: listas de seguidos (kind 3) con la npub de la cuenta, en sus relés y los de Tansu (hasta 2.000).
+    fun loadFollowers(force: Boolean = false) {
+        val st = _state.value
+        val pk = st.pubkey ?: return
+        val cur = st.followers[pk]
+        if (cur != null && !force) return
+        val relays = (st.snapshot?.relays.orEmpty() + RelayPool.DEFAULT).distinct()
+        _state.update { it.copy(followers = it.followers + (pk to Followers(loading = true, list = cur?.list.orEmpty()))) }
+        scope.launch {
+            val f = try {
+                val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(3), tags = mapOf("p" to listOf(pk)), limit = FOLLOWERS_MAX)), 8000)
+                    .filter { it.pubkey != pk && io.github.oluengo.tansu.nostr.EventSigning.verify(it) }
+                val m = HashMap<String, Long>(); evs.forEach { e -> if ((m[e.pubkey] ?: -1) < e.createdAt) m[e.pubkey] = e.createdAt }
+                Followers(list = m, capped = evs.size >= FOLLOWERS_MAX)
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { Followers(failed = true) }
+            _state.update { it.copy(followers = it.followers + (pk to f)) }
+        }
+    }
+
+    fun loadTheirFollows(pk: String) {
+        if (pk in _state.value.theirFollows) return
+        _state.update { it.copy(theirFollows = it.theirFollows + (pk to 0)) }
+        val relays = (RelayPool.INDEXERS + _state.value.snapshot?.relays.orEmpty() + RelayPool.DEFAULT).distinct()
+        scope.launch {
+            val n = try {
+                pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(3), authors = listOf(pk), limit = 1)), 6000)
+                    .filter { io.github.oluengo.tansu.nostr.EventSigning.verify(it) }.maxByOrNull { it.createdAt }?.tagValues("p")?.size ?: -1
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { -1 }
+            _state.update { it.copy(theirFollows = it.theirFollows + (pk to n)) }
+        }
+    }
+
+    /** Lo tuyo que va a [pk]: respuestas, reacciones, zaps y menciones (etiqueta p). */
+    fun activityWith(pk: String): List<Event> =
+        _state.value.snapshot?.activity?.folders?.values?.flatten().orEmpty().filter { e -> e.kind != 3 && e.tags.any { it.size > 1 && it[0] == "p" && it[1] == pk } }.sortedByDescending { it.createdAt }
 
     /** Los eventos a los que van respuestas, reacciones, reposts y zaps (un trozo de su texto en la lista). */
     fun loadRefs(events: Collection<Event>) {

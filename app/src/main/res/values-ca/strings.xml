@@ -587,6 +587,7 @@
     <string name="pp_follows_you">Et segueix</string>
     <string name="pp_they_follow">segueix %1$s</string>
     <string name="pp_with_you">La seva activitat amb tu</string>
+    <string name="pp_no_app">No hi ha cap app de Nostr per obrir-ho. Copia la npub i enganxa-la a la teva app.</string>
     <string name="pp_last">l\'última: %1$s</string>
     <string name="tab_data">Dades</string>
     <string name="tab_activity">Activitat</string>

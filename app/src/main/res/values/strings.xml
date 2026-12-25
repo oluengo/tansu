@@ -587,6 +587,7 @@
     <string name="pp_follows_you">Follows you</string>
     <string name="pp_they_follow">follows %1$s</string>
     <string name="pp_with_you">Your activity with them</string>
+    <string name="pp_no_app">No Nostr app to open it. Copy the npub and paste it in your app.</string>
     <string name="pp_last">the latest: %1$s</string>
     <string name="tab_data">Data</string>
     <string name="tab_activity">Activity</string>

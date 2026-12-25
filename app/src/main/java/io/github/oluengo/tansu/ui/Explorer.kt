@@ -158,9 +158,14 @@ fun ExplorerScreen(
         }, onBack = if (root) null else back)
         else TopBar(
             route, account, profiles[account.pubkey], st.snapshot, back, onAccounts, onSettings, root = root,
-            onLeak = { go(Route.Leak) }, onRemove = { c.removeAccount(account.pubkey) },
+            onLeak = { go(Route.Leak) }, onRemove = { c.removeAccount(account.pubkey) }, onPeople = { go(Route.People("follows")) },
+            titleOverride = when (route) {
+                is Route.Person -> personName(c, route.pk)
+                is Route.People -> stringResource(if (route.k == "follows") R.string.pp_follows else R.string.pp_followers) + " · " + (if (route.k == "followers") "≈ " else "") + "%,d".format(peopleOf(c, route.k).size)
+                else -> null
+            },
             onSelect = if (selRoute && snap != null && (!root || route == Route.Home)) ({ sel.start(emptyList()) }) else null,
-            onSearch = if (route is Route.ActFolder) ({ actSearch = !actSearch; if (!actSearch) actQ = "" }) else if (root && route != Route.Tools && route != Route.Relays) ({ go(Route.Search("")) }) else null,
+            onSearch = if (route is Route.ActFolder || route is Route.People) ({ actSearch = !actSearch; if (!actSearch) actQ = "" }) else if (root && route != Route.Tools && route != Route.Relays) ({ go(Route.Search("")) }) else null,
         )
         Box(Modifier.weight(1f)) {
         when {
@@ -179,6 +184,9 @@ fun ExplorerScreen(
                 Route.Activity -> ActivityScreen(c, snap, go)
                 is Route.ActFolder -> ActFolderScreen(c, snap, route.k, actF, { actF = it }, actQ, { actQ = it }, actSearch, risky, go, sel)
                 is Route.Ev -> EvScreen(c, account, route.id, back)
+                is Route.People -> PeopleScreen(c, snap, route.k, actF, { actF = it }, actQ, { actQ = it }, actSearch, go)
+                is Route.Person -> PersonScreen(c, snap, route.pk, go)
+                is Route.PAct -> PActScreen(c, snap, route.pk, go)
                 Route.Tools -> ToolsScreen(c, snap, risky.size, go)
                 Route.Leak -> LeakScreen(c, account, back)
                 Route.Sus -> SusScreen(c, account, go)
@@ -226,7 +234,7 @@ private fun TopBar(
     route: Route, account: Account, profile: io.github.oluengo.tansu.data.Profile?, snap: Snapshot?,
     back: () -> Unit, onAccounts: () -> Unit, onSettings: () -> Unit, root: Boolean = route == Route.Home,
     onSelect: (() -> Unit)? = null, onSearch: (() -> Unit)? = null,
-    onLeak: () -> Unit = {}, onRemove: () -> Unit = {},
+    onLeak: () -> Unit = {}, onRemove: () -> Unit = {}, onPeople: () -> Unit = {}, titleOverride: String? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
@@ -248,7 +256,7 @@ private fun TopBar(
             }
         } else {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
-            Text(title(route, snap), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(titleOverride ?: title(route, snap), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         if (onSearch != null) IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, stringResource(if (route is Route.ActFolder) R.string.act_q else R.string.sa_title)) }
         if (onSelect != null) IconButton(onClick = onSelect) { Icon(Icons.Outlined.Checklist, stringResource(R.string.sel_start)) }
@@ -265,6 +273,7 @@ private fun TopBar(
                 }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(R.string.acc_switch)) }, onClick = { menu = false; onAccounts() })
+                DropdownMenuItem(text = { Text("👤 " + stringResource(R.string.pp_menu)) }, onClick = { menu = false; onPeople() })
                 if (account.canSign) DropdownMenuItem(text = { Text("🔑 " + stringResource(R.string.leak_menu)) }, onClick = { menu = false; onLeak() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.acc_remove), color = Ts.colors.danger) }, onClick = { menu = false; removing = true })
                 HorizontalDivider()
@@ -296,6 +305,8 @@ private fun title(route: Route, snap: Snapshot?): String = when (route) {
     Route.MyApps -> stringResource(R.string.myapps_title)
     is Route.NotMine -> stringResource(R.string.sus_notmine)
     is Route.ActFolder -> actFolderLabel(route.k)
+    is Route.People -> stringResource(if (route.k == "follows") R.string.pp_follows else R.string.pp_followers)
+    is Route.PAct -> stringResource(R.string.pp_with_you)
     is Route.Ev -> snap?.activity?.events?.get(route.id)?.let { actFolderLabel(io.github.oluengo.tansu.data.Activity.folderOf(it)) } ?: ""
     Route.Risk -> stringResource(R.string.risk_title)
     is Route.Search -> stringResource(R.string.sa_title)

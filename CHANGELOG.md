@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
+## [0.5.1]
+
 - Activity, more complete: each event shows who and to whom (the name and the npub of the person you reply to, react to or zap, with their NIP-05 when it checks out), a piece of the note it goes to, when and with which app, and up to 3 lines of text. The sheet adds the author, the whole text with mentions as names, «Details» (exact date, type, app, mentions, tags, id, signature) and a link to the event with Copy · Share · Open. (TAN-010)
 - Event links: `oluengo.github.io/tansu/e/#nevent1…` (naddr for articles, nprofile for the profile; up to 3 relays inside). The public page shows the event, read by the visitor's browser from those relays, with «Open in a Nostr app» and «Copy». Private messages never get a link; zaps link to their receipt. (TAN-010)
 - Settings: the Tansu block at the top is collapsible. It starts collapsed («▸ Tansu · Accounts · View») and Tansu remembers if you left it open.
+- Activity rows, well structured: who and to whom · the original note in a box, with its author («Looking for the original note…» or «not on these relays») · your message, up to 3 lines · when, app, counts and relay dots. Original notes are also looked for on the relays the reply points to and on Tansu's relays.
+- Following and followers: two new folders in Activity › Account (also from ⋮ › the account). Each person with name and npub, NIP-05 and whether you follow each other; ↗ opens them in your default Nostr app. Filters (mutual, don't follow you / you don't follow, no NIP-05, possible spam), search and export to `.csv`. Each person's sheet: «Open in a Nostr app» (`nostr:npub…`), «View profile on the web» (`oluengo.github.io/tansu/e/#nprofile1…`), copy npub, share, how many they follow and your activity with them. «Followers» is approximate: Nostr doesn't store followers, so Tansu looks for the follow lists that include you on your relays and Tansu's (up to 2,000). View only: Tansu never changes your follow list.
+- The ⋮ menu at the top right sits flush with the edge, like the other icons.
 
 ## [0.5.0]
 

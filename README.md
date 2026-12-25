@@ -41,7 +41,7 @@
 
 ## Latest version
 
-**0.5.0** — activity in four tabs, spam in replies, «Leaked key?», «Activity that may not be yours», common Settings, new version notices and local ws:// relays. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
+**0.5.1** — following and followers (with links to each profile), activity rows with the original note and the message, an event link page (`/tansu/e/`) and a collapsible Tansu block in Settings. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
 
 ## Install
 

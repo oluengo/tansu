@@ -29,6 +29,7 @@
 10. **New version notices (TAN-008).** Off by default. With them on, Tansu contacts api.github.com at most once a day; GitHub sees your IP address, nothing else is sent.
 
 11. **Event links (TAN-010).** The link to an event (`oluengo.github.io/tansu/e/#nevent1…`) carries the event's identifier and up to 3 relays after «#», so it never reaches GitHub's servers; whoever opens it reads the (already public) event from those relays in their own browser. Private messages never get a link. To show names, Tansu reads the profiles of the people in your activity and checks their NIP-05 on their own website (only the name is sent).
+12. **Following and followers.** View only: Tansu never changes your follow list. «Followers» is found by asking your relays and Tansu's for follow lists (kind 3, public) that include your npub, so those relays see that question; nothing is published. «Open in a Nostr app» hands `nostr:npub…` to the app you choose on your device.
 
 ## Recommendations
 

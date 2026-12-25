@@ -25,7 +25,8 @@ const notes = [
   ev(1, AM, "Nota vieja de 2024 que solo está en un relé.", 500 * DAY),
   ev(1, [["client", "bot-tool"]], "Gana sats gratis en https://example.com", 2 * DAY),
 ];
-const reply = ev(1, [["e", "ab".repeat(32)], ["p", getPublicKey(F1)], ...AM], "¡Totalmente de acuerdo!", 10 * DAY);
+const anaNote = ev(1, [], "Los relés pequeños también cuentan: guarda tus notas en más de uno.", 11 * DAY, F1);
+const reply = ev(1, [["e", anaNote.id, "", "reply"], ["p", getPublicKey(F1)], ...AM], "¡Totalmente de acuerdo!", 10 * DAY);
 const article = ev(30023, [["d", "relays"], ["title", "Relés, copias y riesgo"], ["summary", "Cómo no perder tus datos"], ...AM], "Texto del artículo…", 60 * DAY);
 const draft = ev(30024, [["d", "borrador"], ["title", "Borrador sin publicar"]], "…", 5 * DAY);
 const reaction = ev(7, [["e", "cd".repeat(32)], ["p", getPublicKey(F1)], ...AM], "+", 8 * DAY);
@@ -49,6 +50,10 @@ const others = [
   ev(1, [["e", n1.id], ["p", PK]], spam, 2 * DAY, B2),
   ...[1, 2, 3].map(i => ev(1, [], spam, 2 * DAY + i, B1)),
   ev(7, [["e", n1.id], ["p", PK]], "+", DAY, F1),
+  anaNote,
+  // «Te siguen»: ana (a la que sigues) y una cuenta sin perfil a la que no sigues
+  ev(3, [["p", PK]], "", 30 * DAY, F1),
+  ev(3, [["p", PK]], "", 3 * DAY, B2),
 ];
 const mine = [profile, relays, follows, ...notes, reply, article, draft, reaction, repost, deletion, zr, other, mute, ...appData];
 const onlyA = new Set([notes[3].id, article.id, appData[1].id]);

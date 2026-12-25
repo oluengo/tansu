@@ -76,6 +76,10 @@ sealed interface Route {
     data object Sus : Route
     data object MyApps : Route
     data class NotMine(val key: String) : Route
+    // «Sigues» y «Te siguen»: la lista, la ficha de una persona y lo tuyo que va a ella
+    data class People(val k: String) : Route
+    data class Person(val pk: String) : Route
+    data class PAct(val pk: String) : Route
 }
 
 /** Las 4 pestañas de abajo: Datos · Actividad · Relés · Herramientas. */

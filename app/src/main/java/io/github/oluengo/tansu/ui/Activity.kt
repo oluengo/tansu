@@ -55,6 +55,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -240,6 +241,25 @@ internal fun ActivityScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit
             item { Text(stringResource(R.string.act_intro), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) }
             Activity.GROUPS.forEach { (g, folders) ->
                 item(key = "g:$g") { Section(str(ctx, "act_g_$g")) }
+                if (g == "acct") item(key = "people") {
+                    // «Sigues» y «Te siguen» (solo ver y abrir)
+                    LaunchedEffect(st.pubkey) { c.explorer.loadFollowers() }
+                    val fol = st.followers[st.pubkey]
+                    listOf("follows" to remember(st.snapshot) { peopleOf(c, "follows").size.let { "%,d".format(it) } },
+                        "followers" to when { fol == null || fol.loading -> "…"; fol.failed -> "?"; else -> "≈ " + "%,d".format(fol.list.size) }).forEach { (k, n) ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { go(Route.People(k)) }.padding(10.dp).testTag("act_$k"),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { Text(if (k == "follows") "👥" else "👤", fontSize = 18.sp) }
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(if (k == "follows") R.string.pp_follows else R.string.pp_followers), fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(if (k == "follows") R.string.pp_s_follows else R.string.pp_s_followers), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            }
+                            Text(n, color = Ts.colors.muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
                 items(folders, key = { "f:" + it.key }) { f ->
                     val l = act.folders[f.key].orEmpty()
                     val sub = when (f.key) {

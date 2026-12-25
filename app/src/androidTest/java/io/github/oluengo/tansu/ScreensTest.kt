@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
@@ -90,6 +93,13 @@ class ScreensTest {
         tap(text(s(R.string.f_relays))); shot("05-ficha-reles")
         tap(text(s(R.string.f_replies))); waitFor(text("Me gusta mucho")); shot("06-ficha-respuestas")
         back(); back()
+        // «Sigues» y «Te siguen»
+        fun toAct(tag: String) { waitFor(text(s(R.string.act_f_notes), false)); compose.onAllNodes(hasScrollAction(), useUnmergedTree = true)[0].performScrollToNode(hasTestTag(tag)); tap(hasTestTag(tag)) }
+        toAct("act_follows"); waitFor(text("@ana (npub1")); shot("06b-sigues")
+        tap(text("@ana (npub1")); waitFor(text(s(R.string.pp_open_app), false)); waitFor(text(s(R.string.pp_mutual_long), false)); shot("06c-persona")
+        back(); back()
+        toAct("act_followers"); waitFor(text(s(R.string.pp_notfollowed_one))); shot("06d-te-siguen")
+        back()
 
         tap(text(s(R.string.tab_relays), false)); waitFor(text("10.0.2.2")); shot("07-reles")
         tap(text(s(R.string.tab_tools), false)); waitFor(text(s(R.string.tl_export), false)); shot("08-herramientas")
