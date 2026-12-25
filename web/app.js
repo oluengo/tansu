@@ -727,6 +727,8 @@ async function checkNip05(pk) {
 }
 /** Perfiles (kind 0) de las personas que salen, por tandas y en caché (en este navegador). */
 const str = v => typeof v === "string" ? v.trim() : "";
+/** El evento más reciente con firma válida (solo se comprueba lo necesario, no todas las copias de todos los relés). */
+const latestValid = l => [...new Map(l.map(e => [e.id, e])).values()].sort((a, b) => b.created_at - a.created_at).find(e => N.verify(e));
 async function loadPeople(pks) {
   // Solo claves válidas (una «p» mal formada hace que el relé rechace la tanda entera) y en tandas de 50
   const DAY = 864e5, miss = [...new Set(pks.map(pk => String(pk || "").trim().toLowerCase()))].filter(pk => /^[0-9a-f]{64}$/.test(pk) && Date.now() - (peopleAsk.get(pk) || 0) > 120e3 && (!people[pk] || (!people[pk].name && Date.now() - (people[pk].at || 0) > DAY)));
@@ -740,7 +742,7 @@ async function loadPeople(pks) {
     // Si no llega nada de la tanda (relés que no contestan), no se apunta como «sin nombre»: se vuelve a pedir pasados 2 minutos
     if (!evs.length) continue;
     for (const pk of part) {
-      const e = evs.filter(x => x.pubkey === pk && N.verify(x)).sort((a, b) => b.created_at - a.created_at)[0];
+      const e = latestValid(evs.filter(x => x.pubkey === pk && x.kind === 0));
       let o = null; try { o = JSON.parse(e?.content || "{}"); } catch {}
       if (!o || typeof o !== "object") o = {};
       people[pk] = { name: (str(o.display_name) || str(o.name)).slice(0, 60) || null, nip05: str(o.nip05).slice(0, 100) || null, about: str(o.about).slice(0, 300), at: Date.now() };
@@ -806,9 +808,10 @@ async function loadFollowers(pk, force) {
   fol[pk] = { loading: true, list: fol[pk]?.list || new Map() };
   const sn = snap(), relays = [...new Set([...(sn?.relays || []), ...appRelays()])];
   try {
-    const evs = (await N.query(relays, [{ kinds: [3], "#p": [pk], limit: FOL_MAX }], 8000)).filter(e => e.pubkey !== pk && N.verify(e));
-    const m = new Map(); for (const e of evs) if (!m.has(e.pubkey) || m.get(e.pubkey) < e.created_at) m.set(e.pubkey, e.created_at);
-    fol[pk] = { done: true, list: m, capped: evs.length >= FOL_MAX };
+    const evs = (await N.query(relays, [{ kinds: [3], "#p": [pk], limit: FOL_MAX }], 8000)).filter(e => e.pubkey !== pk && e.kind === 3);
+    const by = new Map(); for (const e of evs) (by.get(e.pubkey) || by.set(e.pubkey, []).get(e.pubkey)).push(e);
+    const m = new Map(); for (const [a, l] of by) { const e = latestValid(l); if (e) m.set(a, e.created_at); }
+    fol[pk] = { done: true, list: m, capped: by.size >= FOL_MAX };
   } catch { fol[pk] = { done: true, failed: true, list: new Map() }; }
   render();
 }

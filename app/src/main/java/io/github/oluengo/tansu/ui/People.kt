@@ -125,8 +125,12 @@ internal fun PeopleScreen(c: AppContainer, snap: Snapshot, k: String, f: String,
         else -> true
     }
     val ql = q.trim().lowercase()
-    val list = all.filter { p -> match(p, f) && (ql.isEmpty() || (pLabelOf(c, p.pk) + " " + Nip19.hexToNpub(p.pk) + " " + (st.people[p.pk]?.nip05 ?: "")).lowercase().contains(ql)) }
-        .sortedBy { pNameOf(c, it.pk).removePrefix("@").lowercase() }
+    // Filtrar y ordenar solo cuando cambia algo (no en cada repintado): con miles de personas pesa
+    val list = remember(all, f, ql, st.people) {
+        all.filter { p -> match(p, f) && (ql.isEmpty() || (pLabelOf(c, p.pk) + " " + Nip19.hexToNpub(p.pk) + " " + (st.people[p.pk]?.nip05 ?: "")).lowercase().contains(ql)) }
+            .map { it to pNameOf(c, it.pk).removePrefix("@").lowercase() }.sortedBy { it.second }.map { it.first }
+    }
+    val counts = remember(all, st.people) { FILTERS[k].orEmpty().associateWith { x -> all.count { match(it, x) } } }
     // Los nombres de toda la lista (no solo de lo que se ve): si no, al ordenar por nombre faltarían los de abajo
     LaunchedEffect(all.size) { c.explorer.loadPeople(all.take(2000).map { it.pk }) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -146,7 +150,7 @@ internal fun PeopleScreen(c: AppContainer, snap: Snapshot, k: String, f: String,
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FILTERS[k].orEmpty().forEach { x ->
                     val label = stringResource(when (x) { "mutual" -> R.string.pp_c_mutual; "notback" -> R.string.pp_c_notback; "notfollowed" -> R.string.pp_c_notfollowed; "nonip" -> R.string.pp_c_nonip; "spam" -> R.string.pp_c_spam; else -> R.string.pp_c_all })
-                    FilterChip(selected = f == x, onClick = { setF(x) }, label = { Text(if (x == "all") label else "$label · ${all.count { match(it, x) }}") })
+                    FilterChip(selected = f == x, onClick = { setF(x) }, label = { Text(if (x == "all") label else "$label · ${counts[x] ?: 0}") })
                 }
             }
         }

@@ -17,7 +17,13 @@ const AM = [["client", "Amethyst"]];
 
 const profile = ev(0, AM, JSON.stringify({ name: "oscar", about: "Pruebas de Tansu", picture: "" }), 2 * DAY);
 const relays = ev(10002, [["r", A], ["r", B]], "", 200 * DAY);
-const follows = ev(3, [["p", getPublicKey(F1)], ["p", "npub1malformada"], ["p", getPublicKey(F1).toUpperCase()]], "", 400 * DAY);
+// Lista grande, para probar que «Sigues» y «Te siguen» aguantan (Oscar, 25-12-2026: se cerraba al cargar mucha información)
+const MANY = Array.from({ length: 1500 }, (_, i) => { const k = new Uint8Array(32); k[0] = 7; k[1] = i >> 8; k[2] = i & 255; k[31] = 1; return k; });
+const follows = ev(3, [["p", getPublicKey(F1)], ["p", "npub1malformada"], ["p", getPublicKey(F1).toUpperCase()], ...MANY.map(k => ["p", getPublicKey(k)])], "", 400 * DAY);
+const crowd = [
+  ...MANY.map((k, i) => ev(0, [], JSON.stringify({ name: "persona " + String(i).padStart(4, "0"), about: "Cuenta de prueba ".repeat(10) }), 50 * DAY, k)),
+  ...MANY.slice(0, 900).map(k => ev(3, [["p", PK]], "", 40 * DAY, k)),
+];
 const notes = [
   ev(1, AM, "Primera nota del año: probando Tansu para ver dónde está cada cosa.", 3 * DAY),
   ev(1, AM, "Las copias de Usus y Wavestr ya salen en Datos, cada una en su carpeta.", 40 * DAY),
@@ -59,7 +65,7 @@ const others = [
 const mine = [profile, relays, follows, ...notes, reply, article, draft, reaction, repost, deletion, zr, other, mute, ...appData];
 const onlyA = new Set([notes[3].id, article.id, appData[1].id]);
 writeFileSync(new URL("seed.json", import.meta.url), JSON.stringify({
-  7777: [...mine, receipt, wrap, ...others],
-  7778: [...mine.filter(e => !onlyA.has(e.id)), receipt, ...others.slice(0, 2)],
+  7777: [...mine, receipt, wrap, ...others, ...crowd],
+  7778: [...mine.filter(e => !onlyA.has(e.id)), receipt, ...others.slice(0, 2), ...crowd],
 }));
 console.log("seed.json:", PK);

@@ -95,10 +95,14 @@ class ScreensTest {
         back(); back()
         // «Sigues» y «Te siguen»
         fun toAct(tag: String) { waitFor(text(s(R.string.act_f_notes), false)); compose.onAllNodes(hasScrollAction(), useUnmergedTree = true)[0].performScrollToNode(hasTestTag(tag)); tap(hasTestTag(tag)) }
-        toAct("act_follows"); waitFor(text("@ana (npub1")); shot("06b-sigues")
+        // 1.500 personas: tiene que cargar los nombres sin cerrarse ni bloquearse
+        toAct("act_follows"); waitFor(text("@ana (npub1")); waitFor(text("@persona 0000"), 60_000); shot("06b-sigues")
+        compose.onAllNodes(hasScrollAction(), useUnmergedTree = true)[0].performScrollToNode(hasText("@persona 0400", substring = true)); shot("06b2-sigues-abajo")
+        compose.onAllNodes(hasScrollAction(), useUnmergedTree = true)[0].performScrollToNode(hasText("@ana (npub1", substring = true))
         tap(text("@ana (npub1")); waitFor(text(s(R.string.pp_open_app), false)); waitFor(text(s(R.string.pp_mutual_long), false)); shot("06c-persona")
         back(); back()
-        toAct("act_followers"); waitFor(text(s(R.string.pp_notfollowed_one))); shot("06d-te-siguen")
+        toAct("act_followers"); waitFor(text("≈ 902"), 60_000)
+        tap(text(s(R.string.pp_c_notfollowed))); waitFor(text(s(R.string.pp_notfollowed_one))); shot("06d-te-siguen")
         back()
 
         tap(text(s(R.string.tab_relays), false)); waitFor(text("10.0.2.2")); shot("07-reles")

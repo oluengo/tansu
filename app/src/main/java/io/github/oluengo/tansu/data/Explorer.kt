@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withPermit
 import io.github.oluengo.tansu.nostr.Signer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -101,6 +102,13 @@ class Explorer(
     data class Progress(val step: Int, val total: Int)
 
     private val FOLLOWERS_MAX = 2000
+    /** Comprobar NIP-05: como mucho 4 webs a la vez (con listas grandes, 50 a la vez agotaban la memoria). */
+    private val nip05Gate = kotlinx.coroutines.sync.Semaphore(4)
+    /** Lo pesado (firmas, JSON) fuera del hilo de la pantalla: con miles de eventos, Android cerraba la app por no responder. */
+    private suspend fun <T> cpu(block: () -> T): T = withContext(Dispatchers.Default) { block() }
+    /** De cada autor, su evento más reciente con firma válida (solo se comprueba lo necesario, no todas las copias). */
+    private fun latestValidByAuthor(evs: List<Event>): Map<String, Event> =
+        evs.groupBy { it.pubkey }.mapNotNull { (pk, l) -> l.distinctBy { it.id }.sortedByDescending { it.createdAt }.firstOrNull { io.github.oluengo.tansu.nostr.EventSigning.verify(it) }?.let { pk to it } }.toMap()
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     private val _progress = MutableStateFlow<Progress?>(null)
@@ -660,7 +668,8 @@ class Explorer(
     }.getOrDefault(emptyMap())
 
     private fun savePeople(m: Map<String, Person>) = runCatching {
-        val keep = m.entries.toList().takeLast(800)
+        // Hasta 3.000 personas (antes 800: con listas grandes, los nombres se perdían y se volvían a pedir)
+        val keep = m.entries.toList().takeLast(3000)
         peopleFile?.let { f ->
             f.parentFile?.mkdirs()
             f.writeText(kotlinx.serialization.json.buildJsonObject {
@@ -672,14 +681,17 @@ class Explorer(
     private suspend fun checkNip05(pk: String, nip05: String): Boolean = withContext(Dispatchers.IO) {
         val m = Regex("""^([^@\s]+)@([a-z0-9.-]+\.[a-z]{2,})$""", RegexOption.IGNORE_CASE).matchEntire(nip05) ?: return@withContext false
         val c = http ?: return@withContext false
-        runCatching {
+        nip05Gate.withPermit { runCatching {
             c.newBuilder().callTimeout(5, java.util.concurrent.TimeUnit.SECONDS).build()
                 .newCall(okhttp3.Request.Builder().url("https://${m.groupValues[2]}/.well-known/nostr.json?name=${java.net.URLEncoder.encode(m.groupValues[1], "UTF-8")}").build())
                 .execute().use { r ->
-                    val o = io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(r.body?.string().orEmpty()) as kotlinx.serialization.json.JsonObject
+                    // Algunas webs devuelven su lista entera (varios MB): más de 256 kB, no se lee y queda «sin comprobar»
+                    val src = r.body?.source() ?: return@use false
+                    if (src.request(256L * 1024 + 1)) return@use false
+                    val o = io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(src.buffer.readUtf8()) as kotlinx.serialization.json.JsonObject
                     ((o["names"] as? kotlinx.serialization.json.JsonObject)?.get(m.groupValues[1]) as? kotlinx.serialization.json.JsonPrimitive)?.content == pk
                 }
-        }.getOrDefault(false)
+        }.getOrDefault(false) }
     }
 
     /** Perfiles (kind 0) de las personas que salen, por tandas y en caché. NIP-05 solo si se comprueba. */
@@ -698,18 +710,20 @@ class Explorer(
                 val evs = try { pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(0), authors = part)), 8000) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
                 // Si no llega nada de la tanda (relés que no contestan), no se apunta como «sin nombre»: se vuelve a pedir pasados 2 minutos
                 if (evs.isEmpty()) continue
-                val got = part.associateWith { pk ->
-                    val e = evs.filter { it.pubkey == pk && io.github.oluengo.tansu.nostr.EventSigning.verify(it) }.maxByOrNull { it.createdAt }
+                val latest = cpu { latestValidByAuthor(evs.filter { it.kind == 0 }) }
+                val got = cpu { part.associateWith { pk ->
+                    val e = latest[pk]
                     val o = e?.let { Spam.profileOf(it) }
                     val nip05 = e?.let { ev -> runCatching { ((io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(ev.content) as kotlinx.serialization.json.JsonObject)["nip05"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.take(100) }.getOrNull() }
                     Person(o?.first?.trim()?.take(60)?.takeIf { it.isNotEmpty() }, nip05, false, System.currentTimeMillis(), o?.second?.take(300).orEmpty())
-                }
+                } }
                 // Los nombres, en cuanto llegan; el NIP-05 se comprueba después, en paralelo
                 _state.update { it.copy(people = it.people + got) }
                 val checked = got.filterValues { it.nip05 != null }.map { (pk, p) -> async { pk to p.copy(nip05ok = checkNip05(pk, p.nip05!!)) } }.awaitAll()
                 if (checked.isNotEmpty()) _state.update { it.copy(people = it.people + checked) }
             }
-            savePeople(_state.value.people)
+            val all = _state.value.people
+            withContext(Dispatchers.IO) { savePeople(all) }
         }
     }
 
@@ -725,9 +739,8 @@ class Explorer(
         scope.launch {
             val f = try {
                 val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(3), tags = mapOf("p" to listOf(pk)), limit = FOLLOWERS_MAX)), 8000)
-                    .filter { it.pubkey != pk && io.github.oluengo.tansu.nostr.EventSigning.verify(it) }
-                val m = HashMap<String, Long>(); evs.forEach { e -> if ((m[e.pubkey] ?: -1) < e.createdAt) m[e.pubkey] = e.createdAt }
-                Followers(list = m, capped = evs.size >= FOLLOWERS_MAX)
+                val m = cpu { latestValidByAuthor(evs.filter { it.pubkey != pk && it.kind == 3 }).mapValues { it.value.createdAt } }
+                Followers(list = m, capped = evs.distinctBy { it.pubkey }.size >= FOLLOWERS_MAX)
             } catch (e: CancellationException) { throw e } catch (_: Exception) { Followers(failed = true) }
             _state.update { it.copy(followers = it.followers + (pk to f)) }
         }
@@ -739,8 +752,8 @@ class Explorer(
         val relays = (RelayPool.INDEXERS + _state.value.snapshot?.relays.orEmpty() + RelayPool.DEFAULT).distinct()
         scope.launch {
             val n = try {
-                pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(3), authors = listOf(pk), limit = 1)), 6000)
-                    .filter { io.github.oluengo.tansu.nostr.EventSigning.verify(it) }.maxByOrNull { it.createdAt }?.tagValues("p")?.size ?: -1
+                val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(3), authors = listOf(pk), limit = 1)), 6000)
+                cpu { latestValidByAuthor(evs.filter { it.kind == 3 })[pk]?.tagValues("p")?.size ?: -1 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { -1 }
             _state.update { it.copy(theirFollows = it.theirFollows + (pk to n)) }
         }
@@ -764,7 +777,8 @@ class Explorer(
         scope.launch {
             for (part in ids.chunked(150)) {
                 val got = try { pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(ids = part)), 6000) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
-                val ok = got.filter { io.github.oluengo.tansu.nostr.EventSigning.verify(it) }
+                val want = part.toSet()
+                val ok = cpu { got.filter { it.id in want }.distinctBy { it.id }.filter { io.github.oluengo.tansu.nostr.EventSigning.verify(it) } }
                 val found = ok.map { it.id }.toSet()
                 _state.update { it.copy(refs = it.refs + ok.associateBy { e -> e.id }, refsMissing = it.refsMissing + part.filter { id -> id !in found }) }
                 loadPeople(ok.map { it.pubkey })
