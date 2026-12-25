@@ -172,13 +172,21 @@ private fun Index(c: AppContainer, onOpen: (Section) -> Unit) {
         Section.CODE -> ctx.getString(R.string.code_sum)
         Section.SUPPORT -> ctx.getString(R.string.support_sum)
     }
+    val scope = rememberCoroutineScope()
     BLOCKS.forEachIndexed { bi, (label, block) ->
         if (label != null) SectionLabel(stringResource(label))
-        // El bloque propio de Tansu va arriba y destacado
+        // El bloque propio de Tansu va arriba, destacado y plegable: sale plegado («▸ Tansu · Cuentas · Vista») y se recuerda si se dejó abierto
         val top = bi == 0
+        val open = !top || s.settingsTopOpen
         Group(Modifier.then(if (top) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) else Modifier)) {
-            if (top) Text(stringResource(R.string.set_tansu), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-            block.forEachIndexed { i, sec ->
+            if (top) Row(
+                Modifier.fillMaxWidth().clickable { scope.launch { c.settings.setSettingsTopOpen(!s.settingsTopOpen) } }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text((if (open) "▾ " else "▸ ") + stringResource(R.string.set_tansu), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                if (!open) Text(" · " + block.joinToString(" · ") { ctx.getString(it.title) }, color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (open) block.forEachIndexed { i, sec ->
                 if (i > 0) HorizontalDivider(color = Ts.colors.line)
                 Row(
                     Modifier.fillMaxWidth().clickable { onOpen(sec) }.padding(vertical = 10.dp),

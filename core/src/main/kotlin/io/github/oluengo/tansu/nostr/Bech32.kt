@@ -83,6 +83,28 @@ object Nip19 {
     }
 
     fun shortNpub(hex: String): String = hexToNpub(hex).let { it.take(10) + "…" + it.takeLast(4) }
+
+    // TAN-010: enlaces a eventos (NIP-19 con TLV): 0 = id/clave/identificador, 1 = relé, 2 = autor, 3 = kind.
+    // En el mismo orden que nostr-tools (3, 2, 1…, 0), para que Android y la web den el mismo enlace.
+    private fun tlv(vararg items: Pair<Int, ByteArray>): ByteArray = items.flatMap { (t, v) -> listOf(t.toByte(), v.size.toByte()) + v.toList() }.toByteArray()
+    private fun kindBytes(k: Int) = byteArrayOf((k ushr 24).toByte(), (k ushr 16).toByte(), (k ushr 8).toByte(), k.toByte())
+    private fun relayItems(relays: List<String>) = relays.distinct().take(3).map { 1 to it.toByteArray(Charsets.UTF_8) }.toTypedArray()
+
+    fun nevent(id: String, author: String, kind: Int, relays: List<String> = emptyList()): String =
+        Bech32.encode("nevent", tlv(3 to kindBytes(kind), 2 to author.hexToBytes(), *relayItems(relays), 0 to id.hexToBytes()))
+
+    fun naddr(kind: Int, author: String, identifier: String, relays: List<String> = emptyList()): String =
+        Bech32.encode("naddr", tlv(3 to kindBytes(kind), 2 to author.hexToBytes(), *relayItems(relays), 0 to identifier.toByteArray(Charsets.UTF_8)))
+
+    fun nprofile(pubkey: String, relays: List<String> = emptyList()): String =
+        Bech32.encode("nprofile", tlv(*relayItems(relays), 0 to pubkey.hexToBytes()))
+
+    /** naddr para los reemplazables con «d» (30000–39999), nprofile para el perfil, nevent para el resto. */
+    fun eventCode(e: Event, relays: List<String> = emptyList()): String = when {
+        e.kind == 0 -> nprofile(e.pubkey, relays)
+        e.kind in 30000..39999 -> naddr(e.kind, e.pubkey, e.tag("d").orEmpty(), relays)
+        else -> nevent(e.id, e.pubkey, e.kind, relays)
+    }
 }
 
 fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }

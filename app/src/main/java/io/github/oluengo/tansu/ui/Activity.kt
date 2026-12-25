@@ -298,10 +298,22 @@ internal fun EvRow(c: AppContainer, snap: Snapshot, e: Event, sel: Selection?, o
                 onClick = { if (sel?.active == true) sel.toggle(listOf(key)) else onClick() },
                 onLongClick = sel?.let { s -> { s.start(listOf(key)) } },
             ).padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = if (e.kind in RICH) Alignment.Top else Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (sel?.active == true) Checkbox(checked = on, onCheckedChange = null)
-        Column(Modifier.weight(1f)) {
+        if (e.kind in RICH) Column(Modifier.weight(1f)) {
+            // TAN-010: quién y a quién, cuándo y con qué app; un trozo de la nota a la que va; hasta 3 líneas
+            Text(whoLine(c, e), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            c.explorer.refEvent(e)?.takeIf { e.kind != 1059 }?.let { Quote(c, it) }
+            val body = bodyOf(c, e)
+            if (e.kind == 4 || e.kind == 1059) Text(stringResource(R.string.det_dm_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+            else Text(body.ifEmpty { evTitle(ctx, e) }, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            val nums = listOfNotNull(st.counts[e.id]?.let { (l, r, _, sats) -> "♥ $l · ⚡ ${"%,d".format(sats)} · ⟲ $r" }, replies?.size?.takeIf { it > 0 }?.let { "↳ $it" }).joinToString(" · ")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (nums.isNotEmpty()) Text(nums, color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+                Dots(snap, e)
+            }
+        } else Column(Modifier.weight(1f)) {
             Text(evTitle(ctx, e), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(evMeta(ctx, e, replies?.size), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Dots(snap, e)
@@ -330,6 +342,7 @@ internal fun ActFolderScreen(
     val all = snap.activity?.folders?.get(k).orEmpty()
     LaunchedEffect(k, all.size) { if (k == "notes" || k == "articles") c.explorer.loadReplies(all) }
     val list = actList(snap, k, f, q, risky, st.replies)
+    LaunchedEffect(list.size, k, f) { val v = list.take(200); c.explorer.loadRefs(v); c.explorer.loadPeople(v.mapNotNull { it.tag("p") }) }
     var lim by rememberSaveable(k, f, q) { mutableStateOf(200) }
     val years = remember(all) { all.map(::year).distinct().sortedDescending() }
     val chips = (if (k == "notes") listOf("all", "posts", "replies", "withreplies") else listOf("all")) + years.map { it.toString() } + "risk"
@@ -398,6 +411,10 @@ internal fun EvScreen(c: AppContainer, account: Account, id: String, back: () ->
             1 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) { RelayCopiesGroup(c, listOf(e), evTitle(ctx, e).take(60)) }
             2 -> RepliesTab(c, account, e)
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // TAN-010: autor, a qué va, texto entero, enlace y «Detalles»
+                LaunchedEffect(e.id) { c.explorer.loadRefs(listOf(e)); c.explorer.loadPeople(listOf(e.pubkey) + e.tags.filter { it.size > 1 && it[0] == "p" }.map { it[1] }.take(50)) }
+                EvHeader(c, snap, e)
+                EvDetails(c, e)
                 Group {
                     val cacheOnly = snap.activity?.cacheOnly?.contains(e.id) == true
                     Text(fullDate(e.createdAt) + " · " + actFolderLabel(Activity.folderOf(e)) + " · kind ${e.kind}" + if (cacheOnly) " · " + stringResource(R.string.act_b_cache) else "",
@@ -414,7 +431,7 @@ internal fun EvScreen(c: AppContainer, account: Account, id: String, back: () ->
                     Spacer(Modifier.size(8.dp))
                     SelectionContainer {
                         if (!settings.visual) Text(pretty(e.toJson().toString()), fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.horizontalScroll(rememberScrollState()))
-                        else EvVisual(ctx, e)
+                        else if (e.kind !in setOf(1, 1063, 20, 21, 22)) EvVisual(ctx, e)
                     }
                 }
                 if (snap.activity?.cacheOnly?.contains(e.id) == true) Text(stringResource(R.string.act_cache_body), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)

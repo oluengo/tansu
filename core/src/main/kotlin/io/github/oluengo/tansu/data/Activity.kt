@@ -55,12 +55,13 @@ object Activity {
         val at = HashMap<String, MutableSet<String>>()
         fun add(url: String, e: Event) { events[e.id] = e; at.getOrPut(url) { HashSet() }.add(e.id) }
         val reached = HashSet<String>()
+        val receiptOf = HashMap<String, Event>()
         for (r in mine) { if (r.reached) reached += r.url; for (e in r.events) if (e.pubkey == pubkey && isActKind(e.kind) && good(e)) add(r.url, e) }
         for (r in wraps) for (e in r.events) if (e.kind == 1059 && e.tags.any { it.size > 1 && it[0] == "p" && it[1] == pubkey } && good(e)) add(r.url, e)
         for (r in receipts) for (rc in r.events) {
             if (rc.kind != Kinds.ZAP_RECEIPT || !good(rc)) continue
             val z = rc.tag("description")?.let(Event::fromJson) ?: continue
-            if (z.kind == Kinds.ZAP_REQUEST && z.pubkey == pubkey && good(z)) add(r.url, z)
+            if (z.kind == Kinds.ZAP_REQUEST && z.pubkey == pubkey && good(z)) { add(r.url, z); receiptOf[z.id] = rc }
         }
         val newest = HashMap<String, Event>()
         for (e in events.values) if (isRepl(e.kind)) { val o = newest[e.address]; if (o == null || e.createdAt > o.createdAt) newest[e.address] = e }
@@ -69,7 +70,7 @@ object Activity {
             ids.mapNotNull(events::get).filter { isRepl(it.kind) }.groupBy { it.address }
                 .mapValues { (_, l) -> l.maxWith(compareBy<Event> { it.createdAt }.thenByDescending { it.id }).let { it.id to it.createdAt } }
         }
-        return ActivitySnapshot(events, at.mapValues { it.value.filter(events::containsKey).toSet() }, addr, reached, emptySet())
+        return ActivitySnapshot(events, at.mapValues { it.value.filter(events::containsKey).toSet() }, addr, reached, emptySet(), receiptOf)
     }
 
     /** Respuestas de otros a [targets] (notas por id y artículos por dirección): id de la nota → respuestas. */
@@ -106,6 +107,8 @@ data class ActivitySnapshot(
     val addr: Map<String, Map<String, Pair<String, Long>>>,
     val reached: Set<String>,
     val cacheOnly: Set<String>,
+    /** Zaps enviados: id de la petición (9734) → su recibo (9735), que es lo que está en los relés (para el enlace). */
+    val receipts: Map<String, Event> = emptyMap(),
 ) {
     /** Por carpeta, de lo más nuevo a lo más viejo. */
     val folders: Map<String, List<Event>> by lazy { events.values.sortedByDescending { it.createdAt }.groupBy(Activity::folderOf) }
@@ -190,5 +193,32 @@ object Jsonl {
             out[e.id] = e
         }
         return Read(out.values.toList(), bad, other)
+    }
+}
+
+/**
+ * TAN-010: más detalle en Actividad. A qué evento va cada cosa (respuesta, reacción, repost, zap) y el enlace público
+ * a cada evento (oluengo.github.io/tansu/e/#nevent1…). Nunca a los mensajes privados ni a los borradores.
+ */
+object Detail {
+    const val SITE = "https://oluengo.github.io/tansu"
+    private val LINKED = setOf(0, 1, 6, 7, 16, 20, 21, 22, 1063, 30023, Kinds.ZAP_REQUEST)
+
+    /** Id del evento al que va [e]: la marca «reply», o la única raíz de una nota, o la última «e». */
+    fun refOf(e: Event): String? {
+        val es = e.tags.filter { it.size > 1 && it[0] == "e" && it[1].isNotEmpty() }
+        if (es.isEmpty()) return null
+        return (es.firstOrNull { it.getOrNull(3) == "reply" } ?: es.firstOrNull { it.getOrNull(3) == "root" && e.kind == 1 && es.size == 1 } ?: es.last())[1]
+    }
+
+    /** Un repost (6) puede llevar dentro la nota compartida. */
+    fun embedded(e: Event): Event? = if (e.kind == 6 && e.content.startsWith("{")) Event.fromJson(e.content)?.takeIf { EventSigning.verify(it) } else null
+
+    /** Enlace público, o null si ese tipo no lleva enlace. Hasta 3 relés wss:// que lo tienen. */
+    fun link(e: Event, relays: List<String>, receipt: Event? = null): String? {
+        if (e.kind !in LINKED) return null
+        val r = relays.filter { it.startsWith("wss://") }.take(3)
+        val target = if (e.kind == Kinds.ZAP_REQUEST) receipt ?: return null else e
+        return "$SITE/e/#" + io.github.oluengo.tansu.nostr.Nip19.eventCode(target, r)
     }
 }

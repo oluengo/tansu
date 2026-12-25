@@ -60,7 +60,7 @@ class AppContainer(app: Application) {
     val updates = io.github.oluengo.tansu.data.UpdateChecker(app, http, settings)
     val explorer = Explorer(relayInfo, relays, accounts, signer, vault, Trash(File(app.filesDir, "trash.json")), appScope,
         io.github.oluengo.tansu.data.RelayStats(File(app.filesDir, "relaystats.json")), io.github.oluengo.tansu.data.RelayReputation(relays),
-        File(app.filesDir, "activity"))
+        File(app.filesDir, "activity"), http)
 
     fun start() {
         explorer.start()

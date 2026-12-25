@@ -1,6 +1,9 @@
 package io.github.oluengo.tansu.data
 
 import io.github.oluengo.tansu.nostr.Event
+import io.github.oluengo.tansu.nostr.RelayPool
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.oluengo.tansu.nostr.Signer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +32,8 @@ class Explorer(
     private val reputation: RelayReputation,
     /** Copia local de la actividad firmada de cada cuenta (TAN-006), tal cual; lo privado sigue cifrado. */
     private val activityDir: java.io.File? = null,
+    /** Para comprobar NIP-05 (TAN-010). */
+    private val http: okhttp3.OkHttpClient? = null,
 ) {
     sealed interface Load {
         data object Loading : Load
@@ -69,9 +74,14 @@ class Explorer(
         val myApps: Map<String, MyAppsState> = emptyMap(),
         /** Cambia al marcar «Es mío» (para volver a pintar). */
         val susTick: Int = 0,
+        /** TAN-010: personas que salen en Actividad (nombre y NIP-05 comprobado) y eventos a los que va cada cosa. */
+        val people: Map<String, Person> = emptyMap(),
+        val refs: Map<String, Event> = emptyMap(),
     ) {
         val snapshot: Snapshot? get() = (load as? Load.Ready)?.snapshot
     }
+
+    data class Person(val name: String?, val nip05: String?, val nip05ok: Boolean = false)
 
     enum class LeakPhase { INTRO, SIGN, WAIT, TIMEOUT, SAFE, LEAKED }
     data class LeakState(val pubkey: String, val phase: LeakPhase, val t0: Long = 0, val result: Leak.Result? = null, val at: Long = 0, val error: Throwable? = null)
@@ -618,6 +628,92 @@ class Explorer(
             todo.forEach { e -> _progress.value = Progress(++step, total); if (runCatching { vault.copyTo(listOf(r), listOf(e)) }.isSuccess) { done++; markAt(r, listOf(e), true) } }
             RelayOutcome(r, done, todo.size - done, if (done < todo.size) pool.rejections[r] else null)
         }
+    }
+
+    // ---------- Más detalle en Actividad (TAN-010) ----------
+
+    private val peopleAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val refsAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val peopleFile get() = activityDir?.let { java.io.File(it, "people.json") }
+
+    /** Caché de nombres en el dispositivo (solo nombre y NIP-05 de quien sale en tu actividad). */
+    private fun readPeople(): Map<String, Person> = runCatching {
+        val o = io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(peopleFile!!.readText()) as kotlinx.serialization.json.JsonObject
+        o.mapValues { (_, v) ->
+            val p = v as kotlinx.serialization.json.JsonObject
+            fun f(k: String) = (p[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+            Person(f("name"), f("nip05"), (p["ok"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true")
+        }
+    }.getOrDefault(emptyMap())
+
+    private fun savePeople(m: Map<String, Person>) = runCatching {
+        val keep = m.entries.toList().takeLast(800)
+        peopleFile?.let { f ->
+            f.parentFile?.mkdirs()
+            f.writeText(kotlinx.serialization.json.buildJsonObject {
+                keep.forEach { (k, p) -> put(k, kotlinx.serialization.json.buildJsonObject { p.name?.let { put("name", kotlinx.serialization.json.JsonPrimitive(it)) }; p.nip05?.let { put("nip05", kotlinx.serialization.json.JsonPrimitive(it)) }; put("ok", kotlinx.serialization.json.JsonPrimitive(p.nip05ok)) }) }
+            }.toString())
+        }
+    }
+
+    private suspend fun checkNip05(pk: String, nip05: String): Boolean = withContext(Dispatchers.IO) {
+        val m = Regex("""^([^@\s]+)@([a-z0-9.-]+\.[a-z]{2,})$""", RegexOption.IGNORE_CASE).matchEntire(nip05) ?: return@withContext false
+        val c = http ?: return@withContext false
+        runCatching {
+            c.newBuilder().callTimeout(5, java.util.concurrent.TimeUnit.SECONDS).build()
+                .newCall(okhttp3.Request.Builder().url("https://${m.groupValues[2]}/.well-known/nostr.json?name=${java.net.URLEncoder.encode(m.groupValues[1], "UTF-8")}").build())
+                .execute().use { r ->
+                    val o = io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(r.body?.string().orEmpty()) as kotlinx.serialization.json.JsonObject
+                    ((o["names"] as? kotlinx.serialization.json.JsonObject)?.get(m.groupValues[1]) as? kotlinx.serialization.json.JsonPrimitive)?.content == pk
+                }
+        }.getOrDefault(false)
+    }
+
+    /** Perfiles (kind 0) de las personas que salen, por tandas y en caché. NIP-05 solo si se comprueba. */
+    fun loadPeople(pubkeys: Collection<String>) {
+        if (_state.value.people.isEmpty()) readPeople().takeIf { it.isNotEmpty() }?.let { m -> _state.update { it.copy(people = m + it.people) } }
+        val miss = pubkeys.filter { it.length == 64 && it !in _state.value.people && peopleAsked.add(it) }.distinct()
+        if (miss.isEmpty()) return
+        val relays = (RelayPool.INDEXERS + (_state.value.snapshot?.relays.orEmpty()) + RelayPool.DEFAULT).distinct()
+        scope.launch {
+            for (part in miss.chunked(100)) {
+                val evs = try { pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(0), authors = part)), 6000) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+                val got = part.associateWith { pk ->
+                    val e = evs.filter { it.pubkey == pk && io.github.oluengo.tansu.nostr.EventSigning.verify(it) }.maxByOrNull { it.createdAt }
+                    val o = e?.let { Spam.profileOf(it) }
+                    val nip05 = e?.let { ev -> runCatching { ((io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(ev.content) as kotlinx.serialization.json.JsonObject)["nip05"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.take(100) }.getOrNull() }
+                    Person(o?.first?.trim()?.take(60)?.takeIf { it.isNotEmpty() }, nip05, nip05?.let { checkNip05(pk, it) } ?: false)
+                }
+                _state.update { it.copy(people = it.people + got) }
+            }
+            savePeople(_state.value.people)
+        }
+    }
+
+    /** Los eventos a los que van respuestas, reacciones, reposts y zaps (un trozo de su texto en la lista). */
+    fun loadRefs(events: Collection<Event>) {
+        val snap = _state.value.snapshot ?: return
+        val emb = events.mapNotNull { Detail.embedded(it) }
+        if (emb.isNotEmpty()) _state.update { it.copy(refs = it.refs + emb.associateBy { e -> e.id }) }
+        val have = _state.value.refs.keys + snap.activity?.events?.keys.orEmpty()
+        val ids = events.mapNotNull { Detail.refOf(it) }.filter { it !in have && refsAsked.add(it) }.distinct()
+        if (ids.isEmpty()) return
+        scope.launch {
+            for (part in ids.chunked(150)) {
+                val got = try { pool.query(snap.relays, listOf(io.github.oluengo.tansu.nostr.Filter(ids = part)), 6000) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+                val ok = got.filter { io.github.oluengo.tansu.nostr.EventSigning.verify(it) }
+                _state.update { it.copy(refs = it.refs + ok.associateBy { e -> e.id }) }
+                loadPeople(ok.map { it.pubkey })
+            }
+        }
+    }
+
+    /** El evento al que va [e] (si ya se tiene). */
+    fun refEvent(e: Event): Event? {
+        val st = _state.value
+        Detail.embedded(e)?.let { return it }
+        val id = Detail.refOf(e) ?: return null
+        return st.refs[id] ?: st.snapshot?.activity?.events?.get(id)
     }
 
     // ---------- ¿Clave filtrada? (TAN-007) ----------

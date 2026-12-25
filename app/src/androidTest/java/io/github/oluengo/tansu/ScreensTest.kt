@@ -86,7 +86,7 @@ class ScreensTest {
 
         tap(text(s(R.string.tab_activity), false)); waitFor(text(s(R.string.act_f_notes), false)); shot("02-actividad")
         tap(text(s(R.string.act_f_notes), false)); waitFor(text("Primera nota")); shot("03-notas")
-        tap(text("Primera nota")); waitFor(text(s(R.string.f_content), false)); shot("04-ficha-contenido")
+        tap(text("Primera nota")); waitFor(text(s(R.string.det_details), false)); shot("04-ficha-contenido")
         tap(text(s(R.string.f_relays))); shot("05-ficha-reles")
         tap(text(s(R.string.f_replies))); waitFor(text("Me gusta mucho")); shot("06-ficha-respuestas")
         back(); back()
@@ -99,6 +99,7 @@ class ScreensTest {
         tap(text(s(R.string.tab_data), false)); waitFor(text("Wavestr"))
         tap(hasContentDescription(s(R.string.settings))); waitFor(text(s(R.string.acc_switch), false)); shot("10-menu")
         tap(text(s(R.string.settings), false)); waitFor(text(s(R.string.set_updates), false)); shot("11-ajustes")
+        tap(text("▸ " + s(R.string.set_tansu))); waitFor(text(s(R.string.accounts), false)); shot("11b-ajustes-abierto")
         tap(text(s(R.string.set_updates), false)); waitFor(text(s(R.string.upd_toggle), false)); shot("12-actualizaciones")
         back()
         tap(text(s(R.string.set_privacy), false)); waitFor(text(s(R.string.priv_never), false)); shot("13-privacidad")
