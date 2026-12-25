@@ -37,8 +37,9 @@ class LocalRelayTest {
                 if (request.getHeader("Upgrade") == "websocket") MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         val sub = text.substringAfter("[\"REQ\",\"").substringBefore('"')
-                        webSocket.send("[\"EVENT\",\"$sub\",${note.toJson()}]"); webSocket.send("[\"EOSE\",\"$sub\"]")
+                        if (text.startsWith("[\"REQ\"")) { webSocket.send("[\"EVENT\",\"$sub\",${note.toJson()}]"); webSocket.send("[\"EOSE\",\"$sub\"]") }
                     }
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
                 })
                 else MockResponse().setHeader("Content-Type", "application/nostr+json").setBody("""{"name":"Citrine","supported_nips":[1,11]}""")
         }
@@ -49,7 +50,7 @@ class LocalRelayTest {
             val r = RelayPool(http).queryEach(listOf(url), listOf(Filter(authors = listOf(pk))), 5_000).single()
             assertTrue(r.reached); assertEquals(listOf(note.id), r.events.map { it.id })
             assertEquals("Citrine", RelayInfoClient(http).fetch(url)?.name)
-        } finally { server.shutdown() }
+        } finally { runCatching { server.shutdown() } }
     }
 
     @Test fun relePublicoSinCifrarSeRechaza() = runBlocking {
