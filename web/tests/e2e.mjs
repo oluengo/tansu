@@ -398,7 +398,24 @@ try {
   await page.waitForSelector(".row:has-text('Probando el nuevo diseño')");
   await page.waitForFunction(() => document.querySelector("#app").textContent.includes("2 spam?"), null, { timeout: 15000 });
   const r1 = await page.locator(".row", { hasText: "Probando el nuevo diseño" }).textContent();
-  ok(r1.includes("3 respuestas") && r1.includes("2 spam?"), "nota con «↳ 3 respuestas» y «2 spam?»");
+  ok(r1.includes("↳ 3") && r1.includes("2 spam?"), "nota con «↳ 3» respuestas y «2 spam?»");
+  // TAN-010: quién y a quién, texto y enlace a cada evento
+  ok(r1.includes("Tú") && (await page.locator(".row.evd .txt", { hasText: "Probando el nuevo diseño" }).count()) === 1, "fila con «Tú · …» y el texto de la nota");
+  await page.locator(".row", { hasText: "Probando el nuevo diseño" }).click();
+  await page.waitForSelector(".evlink");
+  const link = await page.locator("[data-a=evshare]").getAttribute("data-x");
+  ok(/^https:\/\/oluengo\.github\.io\/tansu\/e\/#nevent1/.test(link), "enlace al evento: oluengo.github.io/tansu/e/#nevent1…");
+  ok(await page.locator(".kv", { hasText: "válida" }).count() === 1 && await page.locator(".kv", { hasText: "kind 1" }).count() === 1, "ficha: «Detalles» con tipo y firma");
+  await page.screenshot({ path: "/tmp/web-10-ficha.png", fullPage: true });
+  const ep = await ctx.newPage();
+  await ep.route("**/tansu/e/", r => r.fulfill({ contentType: "text/html", body: readFileSync(path.join(WEB, "../site/e/index.html"), "utf8") }));
+  await ep.route("**/tansu/app/nostr.js", r => r.fulfill({ contentType: "text/javascript", body: readFileSync(path.join(WEB, "nostr.js"), "utf8") + FAKE() }));
+  await ep.goto("http://127.0.0.1:8099/tansu/e/" + link.slice(link.indexOf("#")));
+  await ep.waitForSelector("text=Probando el nuevo diseño", { timeout: 15000 });
+  ok(await ep.locator("text=Leído de").count() === 1 && await ep.locator("a[href^='nostr:nevent1']").count() === 1, "página pública /tansu/e/: la nota, de qué relés y «Abrir en una app de Nostr»");
+  await ep.screenshot({ path: "/tmp/web-10-e.png", fullPage: true });
+  await ep.close();
+  await page.click("button[aria-label='Volver']");
   ok(await page.locator(".row", { hasText: "Probando" }).locator(".dots i").count() === 3, "puntos por relay (3 relays de la cuenta)");
   await page.click(".chips.filters button:text('Respuestas')");
   ok(await page.locator("#app .row").count() === 1 && (await page.locator("#app .row").textContent()).includes("Gracias"), "filtro Respuestas: solo la respuesta propia");
@@ -555,6 +572,10 @@ try {
   const order = ["Cuentas", "Vista", "General", "Idioma", "Tema", "Nostr", "Cuenta", "Relés", "Actualizaciones", "Privacidad", "Acerca de", "Versión y novedades", "Código y licencia", "Apoyar al creador"];
   ok(order.every((w, i) => i === 0 || setIdx.indexOf(w, setIdx.indexOf(order[i - 1])) > setIdx.indexOf(order[i - 1])), "Ajustes (TAN-008): bloques en el orden común");
   ok(await page.locator(".group.settop", { hasText: "Cuentas" }).count() === 1, "Ajustes: Cuentas y Vista arriba y destacados");
+  ok((await page.locator(".settoggle").textContent()).includes("▸ Tansu · Cuentas · Vista") && await page.locator("[data-a=sec][data-x=accounts]").count() === 0, "bloque de Tansu: sale plegado, con lo que hay dentro");
+  await page.click(".settoggle");
+  ok(await page.locator("[data-a=sec][data-x=accounts]").count() === 1 && await page.evaluate(() => localStorage.getItem("tansu.settop")) === "true", "se abre al tocarlo y se recuerda abierto");
+  await page.click(".settoggle");
   ok(!setIdx.includes("Papelera") && !setIdx.includes("Relays de Tansu"), "Ajustes: sin papelera ni relés de Tansu (tienen su pestaña)");
   await page.click("[data-a=sec][data-x=updates]");
   ok(await page.locator("text=La web se actualiza sola").count() === 1 && await page.locator("#app .seg").count() === 0, "Web › Actualizaciones: sin selector, «La web se actualiza sola»");

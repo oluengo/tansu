@@ -235,3 +235,14 @@ pre.code{margin:0;padding:12px;font-size:12px;white-space:pre-wrap;word-break:br
 /* TAN-008: Ajustes — el bloque propio de Tansu, arriba y destacado */
 .group.settop{border:1.5px solid color-mix(in srgb,var(--accent) 35%,transparent)}.settag{color:var(--accent);font-weight:600;padding:6px 10px 0}
 .badge.accent{background:var(--accent-soft);color:var(--accent)}
+/* TAN-010: Actividad más completa */
+.row.evd{align-items:flex-start}.row.evd .t{white-space:normal}
+.who{font-size:12.5px;color:var(--muted)}.who b{color:var(--ink,inherit);font-weight:600}
+.txt{font-size:14px;line-height:1.4;margin:2px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;word-break:break-word}
+.quote{border-left:3px solid var(--line);padding:2px 0 2px 9px;margin:4px 0;font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.mini{display:flex;gap:10px;font-size:12px;color:var(--muted);margin-top:3px;align-items:center;flex-wrap:wrap}
+.mention{color:var(--accent);font-weight:500;text-decoration:none}
+.evlink{background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;word-break:break-all}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin-top:6px;align-items:center}.kv>span:nth-child(odd){color:var(--muted)}
+.av.l{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:600;flex:none}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}

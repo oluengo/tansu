@@ -568,7 +568,7 @@ async function loadActivity(pk, force) {
     for (const r of receipts) for (const rc of r.events) {
       if (!good(rc)) continue;
       let z; try { z = JSON.parse(tag(rc, "description") || ""); } catch { continue; }
-      if (z?.kind === 9734 && z.pubkey === pk && good(z)) add(r.url, z);
+      if (z?.kind === 9734 && z.pubkey === pk && good(z)) { add(r.url, z); (act.receipt ||= {})[z.id] = rc; }
     }
     // Reemplazables (perfil, seguidos, relays…): solo la versión más nueva, y por dirección en el índice de cada relay
     act.addr = {};
@@ -697,6 +697,111 @@ async function loadCounts(e) {
   render();
 }
 
+// ---------- Actividad más completa y enlace a cada evento (TAN-010) ----------
+// Nombres de las personas a las que respondes, reaccionas o haces zap (perfil, kind 0; NIP-05 solo si se comprueba),
+// la nota a la que va cada cosa (un trozo) y un enlace público a cada evento: oluengo.github.io/tansu/e/#nevent1…
+const SITE = "https://oluengo.github.io/tansu";
+const people = LS.get(P + "people", {}), peopleAsk = new Set(), refs = new Map(), refsAsk = new Set();
+const savePeople = () => { const k = Object.keys(people); if (k.length > 800) k.slice(0, k.length - 800).forEach(x => delete people[x]); LS.set(P + "people", people); };
+function personName(pk) {
+  if (!pk) return "?";
+  const a = st.accounts.find(x => x.pubkey === pk); if (a) return nameOf(a);
+  const p = people[pk] || actOf()?.rep?.profiles?.[pk];
+  return p?.name ? "@" + p.name : shortNpub(pk);
+}
+const personNip05 = pk => people[pk]?.nip05ok ? people[pk].nip05.replace(/^_@/, "") : null;
+const personHtml = pk => `<b>${esc(personName(pk))}</b>${personNip05(pk) ? ` <span class="muted">· ${esc(personNip05(pk))} ✓</span>` : ""}`;
+/** Comprueba NIP-05: el dominio dice que ese nombre es esta clave. Si no se puede comprobar, no se enseña. */
+async function checkNip05(pk) {
+  const p = people[pk], m = /^([^@\s]+)@([a-z0-9.-]+\.[a-z]{2,})$/i.exec(p?.nip05 || "");
+  if (!m) return;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch(`https://${m[2]}/.well-known/nostr.json?name=${encodeURIComponent(m[1])}`, { signal: ctl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+    clearTimeout(t);
+    const j = await r.json(); p.nip05ok = j?.names?.[m[1]] === pk || j?.names?.[m[1].toLowerCase()] === pk;
+  } catch { p.nip05ok = false; }
+}
+/** Perfiles (kind 0) de las personas que salen, por tandas y en caché (en este navegador). */
+async function loadPeople(pks) {
+  const miss = [...new Set(pks)].filter(pk => /^[0-9a-f]{64}$/.test(pk || "") && !(pk in people) && !peopleAsk.has(pk));
+  if (!miss.length) return;
+  miss.forEach(pk => peopleAsk.add(pk));
+  const sn = snap(), relays = [...new Set([...INDEXERS, ...(sn?.relays || []), ...appRelays()])];
+  for (let i = 0; i < miss.length; i += 100) {
+    const part = miss.slice(i, i + 100);
+    try {
+      const evs = await N.query(relays, [{ kinds: [0], authors: part }], 6000);
+      for (const pk of part) {
+        const e = evs.filter(x => x.pubkey === pk && N.verify(x)).sort((a, b) => b.created_at - a.created_at)[0];
+        let o = {}; try { o = JSON.parse(e?.content || "{}"); } catch {}
+        people[pk] = { name: (o.display_name || o.name || "").trim().slice(0, 60) || null, nip05: typeof o.nip05 === "string" ? o.nip05.trim().slice(0, 100) : null, at: Date.now() };
+      }
+      await Promise.all(part.filter(pk => people[pk]?.nip05).map(checkNip05));
+    } catch {}
+  }
+  savePeople(); render();
+}
+/** A qué evento va cada cosa: la nota respondida, reaccionada, compartida o con zap. */
+function refOf(e) {
+  const es = e.tags.filter(t => t[0] === "e" && t[1]);
+  if (!es.length) return null;
+  return (es.find(t => t[3] === "reply") || es.find(t => t[3] === "root" && e.kind === 1 && es.length === 1) || es[es.length - 1])[1];
+}
+function refEvent(e) {
+  if (e.kind === 6) { try { const o = JSON.parse(e.content); if (o?.id && N.verify(o)) refs.set(o.id, o); } catch {} }
+  const id = refOf(e); return id ? refs.get(id) || actEv(id) || null : null;
+}
+async function loadRefs(evs) {
+  evs.forEach(e => refEvent(e));
+  const ids = [...new Set(evs.map(refOf).filter(id => id && !refs.has(id) && !actEv(id) && !refsAsk.has(id)))];
+  if (!ids.length) return;
+  ids.forEach(id => refsAsk.add(id));
+  const sn = snap();
+  for (let i = 0; i < ids.length; i += 150) {
+    try { (await N.query(sn.relays, [{ ids: ids.slice(i, i + 150) }], 6000)).filter(x => N.verify(x)).forEach(x => refs.set(x.id, x)); } catch {}
+  }
+  loadPeople([...refs.values()].map(x => x.pubkey)); render();
+}
+/** Texto con las menciones nostr: cambiadas por nombres. */
+function richText(t) {
+  return esc(t).replace(/nostr:((?:npub|nprofile|note|nevent|naddr)1[02-9ac-hj-np-z]+)/g, (m, code) => {
+    const d = N.decodeCode(code);
+    if (d?.type === "npub" || d?.type === "nprofile") { const pk = d.type === "npub" ? d.data : d.data.pubkey; return `<span class="mention">${esc(personName(pk))}</span>`; }
+    return `<a class="mention" href="${SITE}/e/#${code}" target="_blank" rel="noopener">${esc(code.slice(0, 12))}…</a>`;
+  });
+}
+const plain = t => String(t || "").replace(/nostr:((?:npub|nprofile)1[02-9ac-hj-np-z]+)/g, (m, code) => { const d = N.decodeCode(code); return d ? personName(d.type === "npub" ? d.data : d.data.pubkey) : m; });
+const LINKED = new Set([0, 1, 6, 7, 16, 20, 21, 22, 1063, 30023, 9734]);
+/** Enlace público al evento (nunca a los mensajes privados ni a los borradores). Hasta 3 relés (wss://) que lo tienen. */
+function eventLink(sn, e) {
+  if (!LINKED.has(e.kind)) return null;
+  const relays = holdersOf(sn, e).filter(r => r.startsWith("wss://"));
+  if (e.kind === 9734) { const rc = sn.act?.receipt?.[e.id]; return rc ? `${SITE}/e/#${N.eventCode(rc, relays)}` : null; }
+  return `${SITE}/e/#${N.eventCode(e, relays)}`;
+}
+/** Línea «quién y a quién» de cada evento. */
+function whoLine(e) {
+  const me = `<b>${T("det_you")}</b>`, to = pTo(e), when = esc(ago(e.created_at)), app = clientOf(e);
+  const tail = ` · ${when}${app ? " · " + esc(app) : ""}`;
+  const ref = refEvent(e), who = ref ? ref.pubkey : to;
+  if (e.kind === 1 && isReply(e)) return T("det_reply_to", me, who ? personHtml(who) : "?") + tail;
+  if (e.kind === 7) return T("det_reacted", who ? personHtml(who) : "?") + tail;
+  if (e.kind === 6 || e.kind === 16) return T("det_repost", who ? personHtml(who) : "?") + tail;
+  if (e.kind === 9734) { const m = +(tag(e, "amount") || 0); return T("det_zap", `<b>${m ? Math.floor(m / 1000).toLocaleString(lang) : "?"} sats</b>`, to ? personHtml(to) : "?") + tail; }
+  if (e.kind === 4) return T("det_dm_to", to ? personHtml(to) : "?") + tail;
+  if (e.kind === 1059) return T("det_dm17") + tail;
+  return me + tail;
+}
+function bodyOf(e) {
+  const k = e.kind;
+  if (k === 1 || k === 1063 || k === 20 || k === 21 || k === 22) return plain(e.content).trim();
+  if (k === 30023 || k === 30024) return [tag(e, "title"), tag(e, "summary")].filter(Boolean).join(" — ");
+  if (k === 9734) return e.content ? T("det_zap_comment", e.content) : "";
+  if (k === 7) return !e.content || e.content === "+" ? "♥" : e.content.slice(0, 40);
+  return "";
+}
+
 // ---------- Vistas de Actividad ----------
 const firstLine = t => String(t || "").split("\n").map(x => x.trim()).find(Boolean) || "";
 const pTo = e => tag(e, "p");
@@ -740,8 +845,13 @@ function evBadge(sn, e) {
   if (h === 1 && tot > 1) return `<span class="badge lock">${T("act_b_one")}</span>`;
   return `<span class="small muted">${h}/${tot}</span>`;
 }
+// TAN-010: quién y a quién, cuándo y con qué app; un trozo de la nota a la que va; hasta 3 líneas de texto
+const RICH = new Set([1, 6, 7, 16, 9734, 4, 1059, 20, 21, 22, 1063, 30023, 30024]);
 const evRow = (sn, e) => { const k = "v:" + e.id;
-  return `<button ${selAttrs(k, { v: "ev", id: e.id })}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="n">${esc(evTitle(e).slice(0, 140))}</div><div class="m">${esc(evMeta(e))}</div>${dotsOf(sn, e)}</span>${evBadge(sn, e)}</button>`; };
+  if (!RICH.has(e.kind)) return `<button ${selAttrs(k, { v: "ev", id: e.id })}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="n">${esc(evTitle(e).slice(0, 140))}</div><div class="m">${esc(evMeta(e))}</div>${dotsOf(sn, e)}</span>${evBadge(sn, e)}</button>`;
+  const ref = refEvent(e), body = bodyOf(e), c = sn.act.counts[e.id], R = repliesOf(e.id);
+  const nums = [c && !c.loading ? `♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} · ⟲ ${c.reposts || 0}` : "", R?.length ? "↳ " + R.length : ""].filter(Boolean).join(" · ");
+  return `<button ${selAttrs(k, { v: "ev", id: e.id }).replace('class="row', 'class="row evd')}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="who">${whoLine(e)}</div>${ref && e.kind !== 1059 ? `<div class="quote">${esc(personName(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 220))}</div>` : ""}${e.kind === 4 || e.kind === 1059 ? `<div class="m">${T("det_dm_note")}</div>` : body ? `<div class="txt">${esc(body.slice(0, 600))}</div>` : `<div class="txt">${esc(evTitle(e))}</div>`}<div class="mini">${nums ? `<span>${nums}</span>` : ""}${dotsOf(sn, e)}</div></span>${evBadge(sn, e)}</button>`; };
 function actLoading(sn) {
   const a = sn.act;
   if (!a || a.loading) return `<div class="center"><div class="spin" style="margin:24px auto 10px"></div><p class="small muted">${T("act_loading")}</p></div>`;
@@ -780,6 +890,7 @@ function actFolder(sn, r) {
   if (r.k === "dms") h += `<p class="small muted" style="padding:4px 10px">${T("act_dms_note")}</p>`;
   if (r.k === "other") h += `<p class="small muted" style="padding:4px 10px">${T("act_other_note")}</p>`;
   const l = actList(sn, r), LIM = r.lim || 200;
+  if (l.length) setTimeout(() => { const v = l.slice(0, LIM); loadRefs(v); loadPeople(v.map(pTo).filter(Boolean)); }, 0);
   if (!l.length) return h + `<p class="muted" style="padding:10px">${T(all.length ? "act_none_filter" : "act_none")}</p>`;
   if (r.k === "other") { for (const k of [...new Set(l.map(e => e.kind))].sort((a, b) => a - b)) { const ks = l.filter(e => e.kind === k); h += `<div class="sec">kind ${k} · ${ks.length}</div>` + ks.slice(0, LIM).map(e => evRow(sn, e)).join(""); } }
   else h += l.slice(0, LIM).map(e => evRow(sn, e)).join("");
@@ -810,10 +921,31 @@ function evItem(sn, r) {
   if (tab === "relays") return h + relaysGroup(sn, [e], key);
   if (tab === "replies" && hasRep) return h + repliesView(sn, r, e);
   const view = LS.get(P + "view", "visual"), c = sn.act.counts[e.id];
+  setTimeout(() => { loadRefs([e]); loadPeople([e.pubkey, pTo(e), ...e.tags.filter(t => t[0] === "p").map(t => t[1])].filter(Boolean).slice(0, 50)); }, 0);
+  // TAN-010: autor, a qué va, texto entero con menciones, recuentos, enlace y «Detalles»
+  const author = e.kind === 1059 ? null : e.pubkey, ref = refEvent(e), link = eventLink(sn, e);
+  h += `<div class="group">`;
+  if (author) h += `<div class="row" style="padding:0">${st.accounts.find(x => x.pubkey === author) ? avatar(st.accounts.find(x => x.pubkey === author), "l") : `<span class="av l">${esc(personName(author).replace("@", "").slice(0, 1).toUpperCase())}</span>`}<span class="t"><div class="n">${esc(personName(author))}</div><div class="m">${personNip05(author) ? esc(personNip05(author)) + " ✓ · " : ""}${shortNpub(author)}</div></span></div>`;
+  if (ref) h += `<div class="small muted" style="margin-top:8px">${whoLine(e)}</div><div class="quote">${esc(personName(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 400))}</div>`;
+  if (e.kind === 1 || e.kind === 1063 || e.kind === 20 || e.kind === 21 || e.kind === 22) h += `<p class="note" style="white-space:pre-wrap">${richText(e.content)}</p>`;
+  if (c && !c.loading && hasRep) h += `<div class="small muted">♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} sats · ⟲ ${c.reposts || 0}${R ? " · ↳ " + TP("act_replies", R.length) : ""} <span class="muted">(${T("act_counts_note")})</span></div>`;
+  if (link) h += `<div class="evlink">🔗 <span class="mono">${esc(link.replace("https://", "").slice(0, 44))}…</span></div><div class="acts"><button class="btn" data-a="copytext" data-x="${esc(link)}">${T("det_copy_link")}</button><button class="btn" data-a="evshare" data-x="${esc(link)}">${T("det_share")}</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${T("det_open")}</a></div>`;
+  else if (e.kind === 4 || e.kind === 1059) h += `<p class="small muted">${T("det_no_link_dm")}</p>`;
+  h += `</div>`;
+  const ment = [...new Set(e.tags.filter(t => t[0] === "p" && t[1]).map(t => t[1]))], tt = [...new Set(e.tags.filter(t => t[0] === "t" && t[1]).map(t => "#" + t[1]))];
+  h += `<div class="group"><b>${T("det_details")}</b><div class="kv">
+    <span>${T("det_date")}</span><span>${esc(new Date(e.created_at * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "medium" }))}</span>
+    <span>${T("det_type")}</span><span>${esc(T("act_f_" + folderOf(e)))} (kind ${e.kind})</span>
+    ${clientOf(e) ? `<span>${T("det_app")}</span><span>${esc(clientOf(e))}</span>` : ""}
+    ${ment.length && e.kind !== 3 ? `<span>${T("det_mentions")}</span><span>${ment.slice(0, 12).map(pk => esc(personName(pk))).join(", ")}${ment.length > 12 ? " +" + (ment.length - 12) : ""}</span>` : ""}
+    ${tt.length ? `<span>${T("det_tags")}</span><span>${esc(tt.slice(0, 20).join(" "))}</span>` : ""}
+    <span>Id</span><span><button class="btn t mono small" data-a="copytext" data-x="${e.id}">${e.id.slice(0, 8)}…${e.id.slice(-6)} ⧉</button></span>
+    <span>${T("det_sig")}</span><span class="${N.verify(e) ? "ok" : "danger"}">${N.verify(e) ? "✓ " + T("det_sig_ok") : "✗ " + T("det_sig_bad")}</span>
+  </div></div>`;
   h += `<div class="group"><div class="small muted">${esc(fullDate(e.created_at))} · ${esc(T("act_f_" + folderOf(e)))} · kind ${e.kind}${sn.act.cacheOnly.has(e.id) ? ` · <span class="danger">${T("act_b_cache")}</span>` : ""}</div>`;
-  if (c && !c.loading && hasRep) h += `<div class="small muted" style="margin-top:4px">♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} sats · ⟲ ${c.reposts || 0} <span class="muted">(${T("act_counts_note")})</span></div>`;
   h += `<div class="seg mini" style="margin:8px 0">${["visual", "code"].map(m => `<button class="${(m === "visual") === (view !== "code") ? "on" : ""}" data-a="view" data-x="${m}">${T(m === "visual" ? "view_visual" : "view_code")}</button>`).join("")}</div>`;
-  h += view === "code" ? `<pre class="content mono">${esc(JSON.stringify(e, null, 2))}</pre>` : evVisual(e);
+  // El texto de notas y medios ya sale arriba (con las menciones): aquí, solo el código si se pide
+  h += view === "code" ? `<pre class="content mono">${esc(JSON.stringify(e, null, 2))}</pre>` : [1, 1063, 20, 21, 22].includes(e.kind) ? "" : evVisual(e);
   h += `</div>`;
   if (sn.act.cacheOnly.has(e.id)) h += `<p class="small muted" style="padding:0 6px">${T("act_cache_body")}</p>`;
   h += `<div class="acts">${canSign(a) ? `<button class="btn" data-a="evcopy" data-x="${e.id}">${T("act_copy_to")}</button>` : ""}<button class="btn" data-a="evexport" data-x="${e.id}">${T("export")}</button>${canSign(a) ? `<button class="btn d" data-a="evdel" data-x="${e.id}">${T("act_delete")}</button>` : ""}</div>`;
@@ -2146,7 +2278,10 @@ function settings(sec) {
       signer: a ? methodLabel(a.method) : "", relays: TP("g_relays", sn ? sn.relays.length : appRelays().length),
       updates: T("upd_sum_web"), privacy: T("priv_sum"), version: T("version", VERSION), code: T("code_sum"), support: T("support_sum"),
     };
-    return SET_BLOCKS.map(([label, b], bi) => `${label ? `<div class="sec">${T(label)}</div>` : ""}<div class="group${bi === 0 ? " settop" : ""}" style="padding:4px 8px">${bi === 0 ? `<div class="small settag">${T("set_tansu")}</div>` : ""}${b.map((x, i) => `${i ? '<hr class="divider">' : ""}<button class="row" data-a="sec" data-x="${x}"><span class="ico">${SET_ICON[x]}</span><span class="t"><div class="n">${T(SET_NAME[x])}</div><div class="m">${esc(sum[x])}</div></span><span class="chev">›</span></button>`).join("")}</div>`).join("");
+    // El bloque propio de Tansu, arriba y plegable: sale plegado y se recuerda si se dejó abierto (en este navegador)
+    const open = LS.get(P + "settop", false);
+    return SET_BLOCKS.map(([label, b], bi) => bi === 0 && !open ? `<div class="group settop" style="padding:4px 8px"><button class="row settoggle" data-a="settop"><span class="t"><div class="n">▸ ${T("set_tansu")} <span class="muted small">· ${b.map(x => T(SET_NAME[x])).join(" · ")}</span></div></span></button></div>`
+      : `${label ? `<div class="sec">${T(label)}</div>` : ""}<div class="group${bi === 0 ? " settop" : ""}" style="padding:4px 8px">${bi === 0 ? `<button class="row settoggle" data-a="settop"><span class="t"><div class="n">▾ ${T("set_tansu")}</div></span></button><hr class="divider">` : ""}${b.map((x, i) => `${i ? '<hr class="divider">' : ""}<button class="row" data-a="sec" data-x="${x}"><span class="ico">${SET_ICON[x]}</span><span class="t"><div class="n">${T(SET_NAME[x])}</div><div class="m">${esc(sum[x])}</div></span><span class="chev">›</span></button>`).join("")}</div>`).join("");
   }
   if (sec === "accounts") return `<div class="group" style="padding:4px 8px">${st.accounts.map((a, i) => `${i ? '<hr class="divider">' : ""}<div class="row click" data-a="setactive" data-x="${a.pubkey}">${avatar(a, "l")}<span class="t"><div class="n">${esc(nameOf(a))}${a.pubkey === acc()?.pubkey ? " ✓" : ""}</div><div class="m">${shortNpub(a.pubkey)} · ${methodLabel(a.method)}</div><div><button class="btn t" data-a="renameask" data-x="${a.pubkey}">${T("rename")}</button><button class="btn t danger" data-a="removeask" data-x="${a.pubkey}">${T("remove")}</button></div></span></div>`).join("")}</div>
     <div class="sec">${T("account_add")}</div>${loginButtons()}<p class="small muted">${T("accounts_note")} ${T("web_storage_note")}</p>`;
@@ -2281,6 +2416,7 @@ const ACT = {
   myapptog(el) { const x = el.dataset.x; st.myPick ||= new Set(); st.myPick.has(x) ? st.myPick.delete(x) : st.myPick.add(x); },
   async myappsave() { await run("savemyapps", { apps: [...(st.myPick || [])] }); if (st.myApps[snap()?.pubkey]?.apps) { st.myPick = null; back(); } },
   sec(el) { if (el.dataset.x === "relays") return ACT.tab({ dataset: { x: "relays" } }); go({ v: "settings", sec: el.dataset.x }); },
+  settop() { LS.set(P + "settop", !LS.get(P + "settop", false)); render(); },
   setview(el) { LS.set(P + "view", el.dataset.x); render(); },
   clearq() { st.q = ""; render(); },
   view(el) { LS.set(P + "view", el.dataset.x); render(); },
@@ -2541,6 +2677,7 @@ const ACT = {
   restoreask(el) { const t = trashCache.find(x => x.id === el.dataset.x); confirmDlg(T("restore_title", t.d), T("restore_body"), T("restore"), () => run("restore", { id: t.id }).then(render)); },
   async rmtrash(el) { await DB.del(el.dataset.x); await loadTrash(); render(); },
   cleartrash() { confirmDlg(T("trash_clear"), T("trash_clear_body"), T("trash_clear"), async () => { await DB.clear(); await loadTrash(); render(); }, true); },
+  async evshare(el) { const u = el.dataset.x; try { if (navigator.share) await navigator.share({ url: u }); else { await navigator.clipboard.writeText(u); toast(T("copied_ok")); } } catch {} },
   async copytext(el) { try { await navigator.clipboard.writeText(el.dataset.x); toast(T("copied_ok")); } catch { toast(el.dataset.x, 6000); } },
   async install() { const p = st.install; if (!p) return; st.install = null; p.prompt(); try { await p.userChoice; } catch {} render(); },
 };

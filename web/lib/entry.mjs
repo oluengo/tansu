@@ -19,6 +19,18 @@ export function toHex(v) {
   try { const d = nip19.decode(v.replace(/^nostr:/, "")); return d.type === "npub" ? d.data : d.type === "nprofile" ? d.data.pubkey : null; } catch { return null; }
 }
 
+/** Enlace NIP-19 de un evento (TAN-010): naddr para los reemplazables con «d», nprofile para el perfil, nevent para el resto. Hasta 3 relés. */
+export function eventCode(ev, relays = []) {
+  const r = [...new Set(relays)].slice(0, 3), k = ev.kind;
+  if (k === 0) return nip19.nprofileEncode({ pubkey: ev.pubkey, relays: r });
+  if ((k >= 30000 && k < 40000)) return nip19.naddrEncode({ kind: k, pubkey: ev.pubkey, identifier: (ev.tags.find(t => t[0] === "d") || [])[1] || "", relays: r });
+  return nip19.neventEncode({ id: ev.id, author: ev.pubkey, kind: k, relays: r });
+}
+/** nevent / naddr / nprofile / note → { type, data } (o null). */
+export function decodeCode(code) {
+  try { return nip19.decode(String(code || "").trim().replace(/^nostr:/, "")); } catch { return null; }
+}
+
 export async function query(relays, filters, maxWait = 7000) {
   const out = new Map();
   await Promise.all(filters.map(f => pool.querySync(relays, f, { maxWait }).then(list => list.forEach(e => out.set(e.id, e))).catch(() => {})));
