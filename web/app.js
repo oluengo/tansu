@@ -1986,7 +1986,7 @@ function title(r) {
   if (r.v === "risk") return T("risk_title");
   if (r.v === "search") return T("sa_title");
   if (r.v === "list") { const e = sn?.lists.find(x => address(x) === r.addr); return e ? listTitle(e) : ""; }
-  if (r.v === "settings") return r.sec ? T({ accounts: "accounts", appearance: "settings_appearance", about: "settings_about" }[r.sec]) : T("settings");
+  if (r.v === "settings") return r.sec ? T(SET_NAME[r.sec] || "settings") : T("settings");
   return "Tansu";
 }
 const J = o => esc(JSON.stringify(o));
@@ -2111,26 +2111,47 @@ function list(sn, r) {
 }
 
 // ---------- Ajustes ----------
+// Ajustes (TAN-008): un índice por bloques, en el mismo orden que Usus, Wavestr y Mimamori; cada bloque abre su pantalla.
+const SET_BLOCKS = [[null, ["accounts", "view"]], ["set_general", ["language", "theme"]], ["set_nostr", ["signer", "relays"]], [null, ["updates"]], [null, ["privacy"]], ["settings_about", ["version", "code", "support"]]];
+const SET_NAME = { accounts: "accounts", view: "set_view", language: "settings_language", theme: "settings_theme", signer: "set_signer", relays: "tab_relays", updates: "set_updates", privacy: "set_privacy", version: "set_version", code: "set_code", support: "set_support" };
+const SET_ICON = { accounts: "👥", view: "🎨", language: "🌐", theme: "◐", signer: "🔑", relays: "◎", updates: "⟳", privacy: "🛡", version: "ℹ", code: "&lt;/&gt;", support: "⚡" };
 function settings(sec) {
   if (!sec) {
-    const blocks = [["accounts"], ["appearance"], ["about"]];
-    const icon = { accounts: "👥", appearance: "🎨", relays: "🛰", trash: "🗑", about: "ℹ" };
+    const a = acc(), sn = snap();
     const sum = {
       accounts: TP("accounts_count", st.accounts.length),
-      appearance: `${T("theme_" + (st.settings.theme === "system" ? "system" : st.settings.theme))} · ${T("accent_" + st.settings.accent)} · ${{ ca: "Català", es: "Español", en: "English" }[LS.get(P + "lang", null)] || T("lang_system")}`,
-      relays: TP("relays_count", appRelays().length), trash: TP("trash_count", trashCache.length), about: T("version", VERSION),
+      view: `${T("accent_" + st.settings.accent)} · ${T(LS.get(P + "view", "visual") === "code" ? "view_code" : "view_visual")}`,
+      language: { ca: "Català", es: "Español", en: "English" }[LS.get(P + "lang", null)] || T("lang_system"),
+      theme: T("theme_" + (st.settings.theme === "system" ? "system" : st.settings.theme)),
+      signer: a ? methodLabel(a.method) : "", relays: TP("relays_count", sn ? sn.relays.length : appRelays().length),
+      updates: T("upd_sum_web"), privacy: T("priv_sum"), version: T("version", VERSION), code: T("code_sum"), support: T("support_sum"),
     };
-    const name = { accounts: "accounts", appearance: "settings_appearance", relays: "settings_relays", trash: "trash", about: "settings_about" };
-    return blocks.map(b => `<div class="group" style="padding:4px 8px">${b.map((s, i) => `${i ? '<hr class="divider">' : ""}<button class="row" data-a="sec" data-x="${s}"><span class="ico">${icon[s]}</span><span class="t"><div class="n">${T(name[s])}</div><div class="m">${esc(sum[s])}</div></span><span class="chev">›</span></button>`).join("")}</div>`).join("");
+    return SET_BLOCKS.map(([label, b], bi) => `${label ? `<div class="sec">${T(label)}</div>` : ""}<div class="group${bi === 0 ? " settop" : ""}" style="padding:4px 8px">${bi === 0 ? `<div class="small settag">${T("set_tansu")}</div>` : ""}${b.map((x, i) => `${i ? '<hr class="divider">' : ""}<button class="row" data-a="sec" data-x="${x}"><span class="ico">${SET_ICON[x]}</span><span class="t"><div class="n">${T(SET_NAME[x])}</div><div class="m">${esc(sum[x])}</div></span><span class="chev">›</span></button>`).join("")}</div>`).join("");
   }
   if (sec === "accounts") return `<div class="group" style="padding:4px 8px">${st.accounts.map((a, i) => `${i ? '<hr class="divider">' : ""}<div class="row click" data-a="setactive" data-x="${a.pubkey}">${avatar(a, "l")}<span class="t"><div class="n">${esc(nameOf(a))}${a.pubkey === acc()?.pubkey ? " ✓" : ""}</div><div class="m">${shortNpub(a.pubkey)} · ${methodLabel(a.method)}</div><div><button class="btn t" data-a="renameask" data-x="${a.pubkey}">${T("rename")}</button><button class="btn t danger" data-a="removeask" data-x="${a.pubkey}">${T("remove")}</button></div></span></div>`).join("")}</div>
     <div class="sec">${T("account_add")}</div>${loginButtons()}<p class="small muted">${T("accounts_note")} ${T("web_storage_note")}</p>`;
-  if (sec === "appearance") {
-    const s = st.settings, cl = LS.get(P + "lang", null);
-    return `<div class="group"><b>${T("settings_theme")}</b><div class="seg">${["light", "dark", "system"].map(m => `<button class="${s.theme === m ? "on" : ""}" data-a="theme" data-x="${m}">${T("theme_" + m)}</button>`).join("")}</div></div>
-      <div class="group"><b>${T("settings_accent")}</b><div class="small muted">${T("accent_" + s.accent)}</div><div class="swatches">${Object.keys(ACCENTS).map(k => `<button class="sw ${s.accent === k ? "on" : ""}" style="background:${ACCENTS[k][0]}" data-a="accent" data-x="${k}" aria-label="${T("accent_" + k)}"></button>`).join("")}</div></div>
-      <div class="sec">${T("settings_language")}</div><div class="group">${[[null, T("lang_system")], ["ca", "Català"], ["es", "Español"], ["en", "English"]].map(([t, l]) => `<button class="radio ${cl === t ? "on" : ""}" data-a="lang" data-x="${t || ""}"><i></i>${l}</button>`).join("")}<p class="small muted">${T("lang_note")}</p></div>`;
+  if (sec === "theme") return `<div class="group"><div class="seg">${["light", "dark", "system"].map(m => `<button class="${st.settings.theme === m ? "on" : ""}" data-a="theme" data-x="${m}">${T("theme_" + m)}</button>`).join("")}</div></div>`;
+  if (sec === "view") {
+    const s = st.settings, v = LS.get(P + "view", "visual");
+    return `<div class="group"><b>${T("settings_accent")}</b><div class="small muted">${T("accent_" + s.accent)}</div><div class="swatches">${Object.keys(ACCENTS).map(k => `<button class="sw ${s.accent === k ? "on" : ""}" style="background:${ACCENTS[k][0]}" data-a="accent" data-x="${k}" aria-label="${T("accent_" + k)}"></button>`).join("")}</div></div>
+      <div class="group"><b>${T("set_view_content")}</b><div class="seg">${["visual", "code"].map(m => `<button class="${v === m ? "on" : ""}" data-a="setview" data-x="${m}">${T("view_" + m)}</button>`).join("")}</div><p class="small muted">${T("set_view_note")}</p></div>`;
   }
+  if (sec === "language") {
+    const cl = LS.get(P + "lang", null);
+    return `<div class="group">${[[null, T("lang_system")], ["es", "Español"], ["ca", "Català"], ["en", "English"]].map(([t, l]) => `<button class="radio ${cl === t ? "on" : ""}" data-a="lang" data-x="${t || ""}"><i></i>${l}</button>`).join("")}<p class="small muted">${T("lang_note")}</p></div>`;
+  }
+  if (sec === "signer") {
+    const a = acc(); if (!a) return "";
+    return `<div class="group"><div class="row">${avatar(a, "l")}<span class="t"><div class="n">${esc(nameOf(a))}</div><div class="m">${shortNpub(a.pubkey)} · ${methodLabel(a.method)}</div></span></div><p class="small">${T(canSign(a) ? "signer_note" : "signer_readonly")}</p></div><p class="small muted">${T("signer_more")}</p>`;
+  }
+  if (sec === "updates") return `<div class="group"><b>${T("version", VERSION)}</b><p class="small">${T("upd_web_note")}</p></div>
+      <div class="sec">${T("about_updates")} · ${T("android_app")}</div>
+      <div class="group" style="padding:4px 8px">
+        <a class="row" href="https://zapstore.dev/apps/io.github.oluengo.tansu" target="_blank" rel="noopener"><span class="ico">⚡</span><span class="t"><div class="n">Zapstore</div><div class="m">${T("about_zapstore_sub")}</div></span>↗</a>
+        <a class="row" href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noopener" data-copylink="${REPO}"><span class="ico">⟳</span><span class="t"><div class="n">Obtainium</div><div class="m">${T("about_obtainium_sub")}</div></span>↗</a>
+        <a class="row" href="${REPO}/releases" target="_blank" rel="noopener"><span class="ico">🤖</span><span class="t"><div class="n">${T("about_releases")}</div><div class="m">${T("about_releases_sub")}</div></span>↗</a>
+      </div>${st.install ? `<div class="group"><button class="btn p block" data-a="install">${T("install_app")}</button><p class="small muted">${T("install_note")}</p></div>` : ""}`;
+  if (sec === "privacy") return `<div class="group"><b>${T("priv_title")}</b><ul class="small leakl"><li>${T("priv_relays")}</li><li>${T("priv_leak")}</li><li>${T("priv_images")}</li></ul></div><p class="small muted">${T("priv_never")} ${T("web_storage_note")}</p>`;
   if (sec === "relays") {
     const mine = appRelays(), sn = snap();
     return `${sn ? `<div class="stack"><button class="btn block" data-a="go" data-x='{"v":"relays"}'>${T("ri_see_all")}</button></div>` : ""}<div class="group"><b>${T("relays_app")}</b><p class="small muted">${T("relays_app_sub")}</p>${mine.map(u => `<div class="tagrow"><div class="v mono">${esc(u)}</div>${mine.length > 1 ? `<button class="icon-btn" data-a="rmrelay" data-x="${esc(u)}" aria-label="${esc(T("relay_remove", u))}">✕</button>` : ""}</div>`).join("")}
@@ -2144,28 +2165,24 @@ function settings(sec) {
     h += `<div class="group" style="padding:4px 12px">${trashCache.map((t, i) => { const o = st.accounts.find(a => a.pubkey === t.pubkey); return `${i ? '<hr class="divider">' : ""}<div class="row"><span class="t"><div class="n mono">${esc(t.d)}</div><div class="m">${esc((o ? nameOf(o) : shortNpub(t.pubkey)) + " · " + ago(Math.floor(t.at / 1000)))}</div></span><button class="btn t" data-a="restoreask" data-x="${esc(t.id)}" ${canSign(o) && t.events.every(e => encoding(e.content) !== "plain") ? "" : "disabled"}>${T("restore")}</button><button class="icon-btn" data-a="rmtrash" data-x="${esc(t.id)}" aria-label="${T("remove")}">✕</button></div>`; }).join("")}</div>`;
     return h + `<button class="btn" data-a="cleartrash">${T("trash_clear")}</button>`;
   }
-  if (sec === "about") {
-    return `<div class="center">${LOGO.replace('class="logo"', 'class="logo" style="width:72px;height:72px;border-radius:18px"')}<h2 style="margin:10px 0 2px">Tansu</h2><div class="muted">${T("version", VERSION)}</div><p class="small muted">${T("about_ai")}</p></div>
-      ${st.install ? `<div class="group"><button class="btn p block" data-a="install">${T("install_app")}</button><p class="small muted">${T("install_note")}</p></div>` : ""}
-      <div class="sec">${T("about_updates")} · ${T("android_app")}</div>
+  if (sec === "version") return `<div class="center">${LOGO.replace('class="logo"', 'class="logo" style="width:72px;height:72px;border-radius:18px"')}<h2 style="margin:10px 0 2px">Tansu</h2><div class="muted">${T("version", VERSION)}</div><p class="small muted">${T("about_ai")}</p></div>
       <div class="group" style="padding:4px 8px">
-        <a class="row" href="https://zapstore.dev/apps/io.github.oluengo.tansu" target="_blank" rel="noopener"><span class="ico">⚡</span><span class="t"><div class="n">Zapstore</div><div class="m">${T("about_zapstore_sub")}</div></span>↗</a>
-        <a class="row" href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noopener" data-copylink="${REPO}"><span class="ico">⟳</span><span class="t"><div class="n">Obtainium</div><div class="m">${T("about_obtainium_sub")}</div></span>↗</a>
+        <a class="row" href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener"><span class="ico">✦</span><span class="t"><div class="n">${T("about_changes")}</div><div class="m">${T("about_changes_sub")}</div></span>↗</a>
         <a class="row" href="${REPO}/releases" target="_blank" rel="noopener"><span class="ico">🤖</span><span class="t"><div class="n">${T("about_releases")}</div><div class="m">${T("about_releases_sub")}</div></span>↗</a>
-      </div>
-      <div class="group" style="padding:4px 8px">
+      </div>`;
+  if (sec === "code") return `<div class="group" style="padding:4px 8px">
         <a class="row" href="${REPO}" target="_blank" rel="noopener"><span class="ico">&lt;/&gt;</span><span class="t"><div class="n">${T("about_source")}</div><div class="m">github.com/oluengo/tansu</div></span>↗</a>
         <a class="row" href="${REPO}/issues/new?labels=bug" target="_blank" rel="noopener"><span class="ico">🐞</span><span class="t"><div class="n">${T("about_bug")}</div><div class="m">${T("about_bug_sub")}</div></span>↗</a>
         <a class="row" href="${REPO}/issues/new?labels=enhancement" target="_blank" rel="noopener"><span class="ico">💡</span><span class="t"><div class="n">${T("about_idea")}</div><div class="m">${T("about_idea_sub")}</div></span>↗</a>
       </div>
       <div class="group"><b>${T("about_license_title")}</b><p class="small">${T("about_license_body")}</p><p class="small">${T("about_warranty")}</p>${lang !== "en" ? `<p class="small muted">${T("about_legal_english")}</p>` : ""}</div>
       <div class="sec">${T("credits_title")}</div>
-      <div class="group" style="padding:4px 8px"><a class="row" href="${NOSTRICH}" target="_blank" rel="noopener">${LOGO.replace('class="logo"', 'class="logo" style="width:36px;height:36px"')}<span class="t"><div class="n">${T("credits_nostrich")}</div><div class="m">${T("credits_nostrich_sub")}</div></span>↗</a></div>
-      <div class="sec">${T("support_title")}</div>
-      <div class="group"><p class="small">${T("support_body")}</p>
+      <div class="group" style="padding:4px 8px"><a class="row" href="${NOSTRICH}" target="_blank" rel="noopener">${LOGO.replace('class="logo"', 'class="logo" style="width:36px;height:36px"')}<span class="t"><div class="n">${T("credits_nostrich")}</div><div class="m">${T("credits_nostrich_sub")}</div></span>↗</a></div>`;
+  // Las mismas direcciones que Usus (src/js/18-ajustes.js) y Wavestr (About.kt): copiar y enviar zap
+  if (sec === "support") return `<div class="group"><p class="small">${T("support_body")}</p>
         <button class="row" data-a="copytext" data-x="${BTC}"><span class="ico" style="background:#F7931A;color:#fff">₿</span><span class="t"><div class="n">Bitcoin</div><div class="m mono">${BTC.slice(0, 12)}…${BTC.slice(-6)}</div></span></button>
-        <button class="row" data-a="copytext" data-x="${LN}"><span class="ico" style="background:#7B3FE4;color:#fff">⚡</span><span class="t"><div class="n">Lightning · zap</div><div class="m mono">${LN}</div></span></button></div>`;
-  }
+        <button class="row" data-a="copytext" data-x="${LN}"><span class="ico" style="background:#7B3FE4;color:#fff">⚡</span><span class="t"><div class="n">Lightning · zap</div><div class="m mono">${LN}</div></span></button>
+        <a class="btn block" href="lightning:${LN}">⚡ ${T("support_zap")}</a></div>`;
   return "";
 }
 function loginButtons() {
@@ -2243,7 +2260,8 @@ const ACT = {
   myappsopen() { st.myPick = null; go({ v: "myapps" }); },
   myapptog(el) { const x = el.dataset.x; st.myPick ||= new Set(); st.myPick.has(x) ? st.myPick.delete(x) : st.myPick.add(x); },
   async myappsave() { await run("savemyapps", { apps: [...(st.myPick || [])] }); if (st.myApps[snap()?.pubkey]?.apps) { st.myPick = null; back(); } },
-  sec(el) { go({ v: "settings", sec: el.dataset.x }); },
+  sec(el) { if (el.dataset.x === "relays") return ACT.tab({ dataset: { x: "relays" } }); go({ v: "settings", sec: el.dataset.x }); },
+  setview(el) { LS.set(P + "view", el.dataset.x); render(); },
   clearq() { st.q = ""; render(); },
   view(el) { LS.set(P + "view", el.dataset.x); render(); },
   jvrows(el) { document.querySelectorAll("." + el.dataset.x).forEach(r => r.hidden = false); el.remove(); },

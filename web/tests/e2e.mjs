@@ -541,12 +541,25 @@ try {
 
   // Acerca de: créditos y apoyo; tema oscuro
   await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Ajustes']"); await page.click("[data-a=settingsgo]");
-  ok(!(await page.locator("#app").textContent()).includes("Papelera") && !(await page.locator("#app").textContent()).includes("Relays de Tansu"), "Ajustes: cuentas, idioma y tema, acerca de (relés y papelera en sus pestañas)");
-  await page.click("text=Acerca de");
-  ok(await page.locator("text=Purple Nostrich de SovrynMatt").count() === 1, "créditos del icono");
+  const setIdx = await page.locator("#app").textContent();
+  const order = ["Cuentas", "Vista", "General", "Idioma", "Tema", "Nostr", "Cuenta", "Relés", "Actualizaciones", "Privacidad", "Acerca de", "Versión y novedades", "Código y licencia", "Apoyar al creador"];
+  ok(order.every((w, i) => i === 0 || setIdx.indexOf(w, setIdx.indexOf(order[i - 1])) > setIdx.indexOf(order[i - 1])), "Ajustes (TAN-008): bloques en el orden común");
+  ok(await page.locator(".group.settop", { hasText: "Cuentas" }).count() === 1, "Ajustes: Cuentas y Vista arriba y destacados");
+  ok(!setIdx.includes("Papelera") && !setIdx.includes("Relays de Tansu"), "Ajustes: sin papelera ni relés de Tansu (tienen su pestaña)");
+  await page.click("[data-a=sec][data-x=updates]");
+  ok(await page.locator("text=La web se actualiza sola").count() === 1 && await page.locator("#app .seg").count() === 0, "Web › Actualizaciones: sin selector, «La web se actualiza sola»");
+  await page.click("button[aria-label='Volver']"); await page.click("[data-a=sec][data-x=privacy]");
+  ok(await page.locator("text=El servicio de BigBrotr, solo cuando lo pides").count() === 1, "Privacidad: a qué se conecta");
+  await page.click("button[aria-label='Volver']"); await page.click("[data-a=sec][data-x=code]");
+  ok(await page.locator("text=Purple Nostrich de SovrynMatt").count() === 1, "Código y licencia: créditos del icono");
+  await page.click("button[aria-label='Volver']"); await page.click("[data-a=sec][data-x=support]");
+  ok(await page.locator("a[href='lightning:oluengo@rizful.com']").count() === 1 && await page.locator("text=bc1pnvdct6hf").count() === 1, "Apoyar al creador: mismas direcciones y «Enviar zap»");
   await page.screenshot({ path: "/tmp/web-5-acerca.png", fullPage: true });
-  await page.click("button[aria-label='Volver']"); await page.click("text=Apariencia e idioma");
-  await page.click("button:text('Oscuro')"); await page.click("button:text('Català')");
+  await page.click("button[aria-label='Volver']"); await page.click("[data-a=sec][data-x=relays]");
+  ok(await page.locator(".bnav button.on[data-x=relays]").count() === 1, "Nostr › Relés lleva a la pestaña Relés");
+  await page.click("button[aria-label='Ajustes']"); await page.click("[data-a=settingsgo]");
+  await page.click("[data-a=sec][data-x=theme]"); await page.click("button:text('Oscuro')");
+  await page.click("button[aria-label='Volver']"); await page.click("[data-a=sec][data-x=language]"); await page.click("button:text('Català')");
   await page.click("button[aria-label='Tornar']"); await page.click("button[aria-label='Tornar']");
   await page.click(".bnav button[data-x=home]");
   await page.screenshot({ path: "/tmp/web-6-fosc.png" });

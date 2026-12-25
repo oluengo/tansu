@@ -232,3 +232,5 @@ ol.todo,ul.leakl{margin:6px 0 0;padding-left:20px}ol.todo li,ul.leakl li{margin:
 .warnbox{border:1px solid color-mix(in srgb,var(--danger) 35%,transparent)}
 pre.code{margin:0;padding:12px;font-size:12px;white-space:pre-wrap;word-break:break-all;max-height:60vh;overflow:auto;background:var(--bg2,rgba(127,127,127,.08));border-radius:10px}
 .group.sus{padding:4px 8px}.group.sus .acts{display:flex;gap:6px;justify-content:flex-end;margin:0 4px 6px}
+/* TAN-008: Ajustes — el bloque propio de Tansu, arriba y destacado */
+.group.settop{border:1.5px solid color-mix(in srgb,var(--accent) 35%,transparent)}.settag{color:var(--accent);font-weight:600;padding:6px 10px 0}
