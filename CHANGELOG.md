@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.5.4]
+
+- Fix: Tansu no longer closes when listing Following or Followers with a lot of people. The heavy work (checking signatures and profiles) no longer runs on the screen's thread, only one signature per person is checked, NIP-05 checks go 4 at a time and skip lists bigger than 256 kB, and up to 3,000 names are kept on the device.
+
 ## [0.5.3]
 
 - Update inside the app (Android), as in Mimamori: the notice and «Check now» lead to «Update to X», which shows what's new, the APK size, the four steps (download from GitHub, check the signature, «Install unknown apps» only the first time, confirm in Android; your data is kept) and that it works for Zapstore and Obtainium installs too. «Not now» and «Update», with a progress bar. It only installs if the APK has the same certificate as the installed app (and the same SHA-256 when the release publishes it); otherwise «The signature does not match. It is not installed.» and the file is deleted. The APK goes to the app's cache and is deleted when it ends or fails. The beta downloads betas; the stable app, stable versions. Never installs by itself. Replaces opening the release page.

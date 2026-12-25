@@ -41,7 +41,7 @@
 
 ## Latest version
 
-**0.5.3** — update inside the Android app: «Update to X» downloads the APK from GitHub, checks the signature and lets Android install it after you confirm. Before: **0.5.2**, a fix for crashes with malformed keys and names that did not load. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
+**0.5.4** — Following and Followers with large lists no longer close the app. Before: **0.5.3**, update inside the Android app. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
 
 ## Install
 
