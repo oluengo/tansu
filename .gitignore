@@ -10,3 +10,4 @@ build/
 *.jks
 *.keystore
 node_modules/
+scripts/ui/seed.json

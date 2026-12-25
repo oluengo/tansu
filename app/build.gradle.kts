@@ -25,6 +25,8 @@ android {
         buildConfigField("boolean", "BETA", beta.toString())
         // Solo nuestros tres idiomas: evita que las librerías añadan otros al APK.
         resourceConfigurations += listOf("en", "es", "ca")
+        // Prueba de pantallas en un emulador (workflow «Pantallas»): app/src/androidTest
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -96,4 +98,9 @@ dependencies {
     implementation(libs.coil.compose)
 
     testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
