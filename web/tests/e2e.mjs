@@ -40,6 +40,9 @@ seed.push(
   finalizeEvent({ kind: 10002, created_at: T0, tags: [["r", "wss://relay.damus.io"], ["r", "wss://nos.lol/"]], content: "" }, F1),
   finalizeEvent({ kind: 10002, created_at: T0, tags: [["r", "wss://relay.damus.io"]], content: "" }, F2),
   finalizeEvent({ kind: 0, created_at: T0 - 50, tags: [], content: JSON.stringify({ name: "ana" }) }, F2),
+  // «Te siguen»: ana (a la que sigues) y una cuenta sin perfil a la que no sigues
+  finalizeEvent({ kind: 3, created_at: T0 - 40, tags: [["p", PK], ["p", getPublicKey(F1)]], content: "" }, F2),
+  finalizeEvent({ kind: 3, created_at: T0 - 30, tags: [["p", PK]], content: "" }, hexToBytes("77".repeat(32))),
   finalizeEvent({ kind: 30166, created_at: T0 - 600, tags: [["d", "wss://relay.damus.io/"], ["rtt-open", "150"]], content: "" }, MON),
   finalizeEvent({ kind: 30166, created_at: T0 - 900, tags: [["d", "wss://nos.lol/"], ["rtt-open", "300"]], content: "" }, MON),
 );
@@ -432,6 +435,39 @@ try {
   ok(await page.locator("#app .row").count() === 1 && (await page.locator("#app .row").textContent()).includes("Lisboa"), "búsqueda en el texto");
   await page.click("button[data-a=actsearch]");
   await page.screenshot({ path: "/tmp/web-notas.png", fullPage: true });
+  // «Sigues» y «Te siguen» (pedido por Oscar el 25-12-2026)
+  await page.click(".bnav button[data-x=activity]");
+  await page.waitForFunction(() => [...document.querySelectorAll("#app .row")].some(b => b.textContent.includes("Te siguen") && b.textContent.includes("≈ 2")), null, { timeout: 15000 });
+  ok((await page.locator(".row", { hasText: "Sigues" }).first().locator(".cnt").textContent()).trim() === "2", "Actividad › Cuenta: «Sigues · 2» y «Te siguen · ≈ 2»");
+  await page.click(".row:has-text('Sigues')");
+  await page.waitForSelector(".prow:has-text('@ana')", { timeout: 8000 });
+  const pr = await page.locator(".prow").allTextContents();
+  ok(pr.length === 2 && pr.some(t => t.includes("@ana") && t.includes("os seguís")) && pr.some(t => t.includes("no te sigue")), "Sigues: 2 personas, ana «os seguís» y la otra «no te sigue»");
+  ok((await page.locator(".prow:has-text('@ana') a.chev").getAttribute("href")).startsWith("nostr:npub1"), "↗ abre en la app de Nostr (nostr:npub)");
+  await page.click(".chips.filters button:has-text('Os seguís')");
+  ok(await page.locator(".prow").count() === 1, "filtro «Os seguís»");
+  const [dlp] = await Promise.all([page.waitForEvent("download"), page.click("button[data-a=pexport]")]);
+  const csv = readFileSync(await dlp.path(), "utf8");
+  ok(csv.startsWith("name,npub,nip05,relation") && csv.includes("ana,npub1") && csv.includes("mutual"), "exportar .csv: " + csv.split("\n")[1]);
+  await page.click(".prow:has-text('@ana') .rowmain");
+  await page.waitForSelector(".pcard");
+  ok((await page.locator(".pacts a.pri").getAttribute("href")).startsWith("nostr:npub1") && (await page.locator(".pacts a", { hasText: "Ver perfil en la web" }).getAttribute("href")).includes("/tansu/e/#nprofile1"), "ficha: abrir en la app y ver perfil en la web (#nprofile)");
+  await page.waitForFunction(() => document.querySelector("#app").textContent.includes("sigue a 2"), null, { timeout: 8000 }).catch(() => {});
+  const pc = await page.locator("#app").textContent();
+  ok(pc.includes("Os seguís") && pc.includes("sigue a 2") && pc.includes("Su actividad contigo"), "ficha: relación, a cuántos sigue y su actividad contigo");
+  await page.screenshot({ path: "/tmp/web-12-persona.png", fullPage: true });
+  await page.click(".row:has-text('evento tuyo')");
+  ok((await page.locator(".row.evd").count()) === 1 && (await page.locator(".row.evd").textContent()).includes("Gracias"), "su actividad contigo: la respuesta a ana");
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
+  await page.click(".row:has-text('Te siguen')");
+  await page.waitForFunction(() => document.querySelectorAll(".prow").length === 2, null, { timeout: 8000 });
+  ok((await page.locator("#app").textContent()).includes("Aproximado") && (await page.locator(".prow", { hasText: "no le sigues" }).count()) === 1, "Te siguen: aviso de aproximado y «no le sigues»");
+  await page.waitForFunction(() => [...document.querySelectorAll(".chips.filters button")].some(b => b.textContent.includes("Posible spam · 1")), null, { timeout: 8000 }).catch(() => {});
+  ok((await page.locator(".chips.filters").textContent()).includes("Posible spam · 1"), "Te siguen: «Posible spam · 1» (sin perfil y no le sigues)");
+  await page.screenshot({ path: "/tmp/web-13-tesiguen.png", fullPage: true });
+  await page.click("button[aria-label='Volver']");
+  await page.click(".row:has-text('Notas')");
+  await page.waitForSelector(".row:has-text('Probando el nuevo diseño')");
   await page.click(".row:has-text('Probando el nuevo diseño')");
   ok((await page.locator(".ftabs").textContent()).includes("Respuestas · 3") && (await page.locator("#app").textContent()).includes("Probando el nuevo diseño"), "ficha de la nota: Contenido · Relés · Respuestas · 3");
   await page.click("[data-a=ftab][data-x=replies]");

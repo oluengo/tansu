@@ -249,3 +249,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .quote .qwho{display:block;font-weight:600;color:var(--ink,inherit);font-size:12px}
 .row.evd .mini{margin-top:5px}
 .top>.icon-btn:last-child{margin-right:-8px}
+/* «Sigues» y «Te siguen» */
+span.av:not([style]){background:var(--accent-soft);color:var(--accent)}
+.av.xl{width:64px;height:64px;font-size:26px;margin:0 auto 8px}
+.prow a.chev{text-decoration:none;font-size:18px;padding:6px 4px;color:var(--muted)}
+.warn-t{color:#B8741A}
+.note.warnbox{margin:4px 10px 8px;padding:8px 10px;border-radius:10px;font-size:12.5px;background:color-mix(in srgb,#C77A12 10%,transparent);border:none}
+.pcard{text-align:center}.pcard .pname{font-weight:700;font-size:18px}.pabout{margin:8px 0;white-space:pre-wrap}
+.pacts{display:flex;flex-direction:column;gap:8px;margin:0 10px}.pacts .btn{display:block;text-align:center;text-decoration:none}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}

@@ -737,7 +737,7 @@ async function loadPeople(pks) {
       for (const pk of part) {
         const e = evs.filter(x => x.pubkey === pk && N.verify(x)).sort((a, b) => b.created_at - a.created_at)[0];
         let o = {}; try { o = JSON.parse(e?.content || "{}"); } catch {}
-        people[pk] = { name: (o.display_name || o.name || "").trim().slice(0, 60) || null, nip05: typeof o.nip05 === "string" ? o.nip05.trim().slice(0, 100) : null, at: Date.now() };
+        people[pk] = { name: (o.display_name || o.name || "").trim().slice(0, 60) || null, nip05: typeof o.nip05 === "string" ? o.nip05.trim().slice(0, 100) : null, about: typeof o.about === "string" ? o.about.trim().slice(0, 300) : "", at: Date.now() };
       }
       render(); // los nombres, en cuanto llegan; el NIP-05 después
       await Promise.all(part.filter(pk => people[pk]?.nip05).map(checkNip05));
@@ -789,6 +789,92 @@ function eventLink(sn, e) {
   if (e.kind === 9734) { const rc = sn.act?.receipt?.[e.id]; return rc ? `${SITE}/e/#${N.eventCode(rc, relays)}` : null; }
   return `${SITE}/e/#${N.eventCode(e, relays)}`;
 }
+// ---------- «Sigues» y «Te siguen» (pedido por Oscar el 25-12-2026; sin ID) ----------
+// Solo para ver y abrir: Tansu no cambia la lista de seguidos. «Te siguen» es aproximado: Nostr no guarda seguidores,
+// así que se buscan las listas de seguidos (kind 3) que incluyen tu npub, en tus relés y en los de Tansu (hasta 2.000).
+const FOL_MAX = 2000, fol = {}, theirFollows = {};
+async function loadFollowers(pk, force) {
+  if (!pk || (fol[pk] && !force && (fol[pk].loading || fol[pk].done))) return;
+  fol[pk] = { loading: true, list: fol[pk]?.list || new Map() };
+  const sn = snap(), relays = [...new Set([...(sn?.relays || []), ...appRelays()])];
+  try {
+    const evs = (await N.query(relays, [{ kinds: [3], "#p": [pk], limit: FOL_MAX }], 8000)).filter(e => e.pubkey !== pk && N.verify(e));
+    const m = new Map(); for (const e of evs) if (!m.has(e.pubkey) || m.get(e.pubkey) < e.created_at) m.set(e.pubkey, e.created_at);
+    fol[pk] = { done: true, list: m, capped: evs.length >= FOL_MAX };
+  } catch { fol[pk] = { done: true, failed: true, list: new Map() }; }
+  render();
+}
+async function loadTheirFollows(pk) {
+  if (theirFollows[pk] !== undefined) return;
+  theirFollows[pk] = null;
+  try {
+    const e = (await N.query([...new Set([...INDEXERS, ...(snap()?.relays || []), ...appRelays()])], [{ kinds: [3], authors: [pk], limit: 1 }], 6000)).filter(N.verify).sort((a, b) => b.created_at - a.created_at)[0];
+    theirFollows[pk] = e ? e.tags.filter(t => t[0] === "p").length : -1;
+  } catch { theirFollows[pk] = -1; }
+  render();
+}
+const followersOf = () => fol[acc()?.pubkey]?.list || new Map();
+const npubUri = pk => "nostr:" + npub(pk);
+const profileLink = pk => `${SITE}/e/#${N.eventCode({ kind: 0, pubkey: pk }, (snap()?.relays || []).filter(r => r.startsWith("wss://")))}`;
+/** Personas de «Sigues» o «Te siguen», con su relación («os seguís», «no te sigue», «no le sigues»). */
+function peopleOf(k) {
+  const me = acc()?.pubkey, mine = followsSet(), theirs = followersOf();
+  const pks = k === "follows" ? [...mine].filter(pk => /^[0-9a-f]{64}$/.test(pk) && pk !== me) : [...theirs.keys()];
+  return pks.map(pk => ({ pk, mutual: mine.has(pk) && theirs.has(pk), iFollow: mine.has(pk), followsMe: theirs.has(pk) }));
+}
+// Posible spam (en «Te siguen»): no le sigues y no tiene perfil con nombre. Es una pista: nunca se marca nada solo.
+const pSpam = p => !p.iFollow && !!people[p.pk] && !people[p.pk].name;
+const P_FILTERS = k => k === "follows" ? ["all", "mutual", "notback", "nonip"] : ["all", "mutual", "notback", "spam"];
+function peopleList(r) {
+  const q = (r.q || "").trim().toLowerCase(), f = r.f || "all";
+  return peopleOf(r.k).filter(p => (f === "all" || (f === "mutual" && p.mutual) || (f === "notback" && (r.k === "follows" ? !p.followsMe : !p.iFollow))
+    || (f === "nonip" && !personNip05(p.pk)) || (f === "spam" && pSpam(p)))
+    && (!q || (personLabel(p.pk) + " " + npub(p.pk) + " " + (people[p.pk]?.nip05 || "")).toLowerCase().includes(q)))
+    .sort((a, b) => personName(a.pk).replace(/^@/, "").localeCompare(personName(b.pk).replace(/^@/, ""), lang));
+}
+const relTag = (k, p) => p.mutual ? `<span class="ok">${T("pp_mutual")}</span>` : k === "follows" ? `<span class="muted">${T("pp_notback_one")}</span>` : `<span class="warn-t">${T("pp_notfollowed_one")}</span>`;
+const pAv = (pk, cls = "") => { const a = st.accounts.find(x => x.pubkey === pk); return a ? avatar(a, cls) : `<span class="av ${cls}">${esc(personName(pk).replace("@", "").slice(0, 1).toUpperCase())}</span>`; };
+const personRow = (k, p) => `<div class="row prow"><button class="rowmain" data-a="go" data-x='${J({ v: "person", pk: p.pk })}'>${pAv(p.pk)}<span class="t"><div class="n">${personHtml(p.pk).replace(/ <span class="muted">· [^<]*✓<\/span>/, "")}</div><div class="m">${people[p.pk]?.nip05 ? esc(people[p.pk].nip05.replace(/^_@/, "")) + (personNip05(p.pk) ? " ✓" : " " + T("pp_nip_unchecked")) : T("pp_no_nip")} · ${relTag(k, p)}</div></span></button><a class="chev" href="${esc(npubUri(p.pk))}" title="${T("pp_open_app")}" aria-label="${T("pp_open_app")}">↗</a></div>`;
+function peopleView(sn, r) {
+  const w = actLoading(sn); if (w) return w;
+  const me = acc().pubkey; loadFollowers(me);
+  const F = fol[me], all = peopleOf(r.k), f = r.f || "all";
+  const cnt = c => all.filter(p => c === "mutual" ? p.mutual : c === "notback" ? (r.k === "follows" ? !p.followsMe : !p.iFollow) : c === "nonip" ? !personNip05(p.pk) : c === "spam" ? pSpam(p) : true).length;
+  let h = r.searching ? `<label class="search">🔍<input id="aq" data-in="aq" placeholder="${T("pp_q")}" value="${esc(r.q || "")}" autocomplete="off"></label>` : "";
+  h += `<div class="chips filters scroll">${P_FILTERS(r.k).map(c => `<button class="${c === f ? "on" : ""}" data-a="actf" data-x="${c}">${T("pp_c_" + (c === "notback" ? (r.k === "follows" ? "notback" : "notfollowed") : c))}${c === "all" ? "" : " · " + cnt(c)}</button>`).join("")}</div>`;
+  if (r.k === "followers") h += `<p class="note warnbox">${T("pp_approx")}${F?.capped ? " " + T("pp_capped", FOL_MAX) : ""}</p>`;
+  if (r.k === "followers" && F?.loading) h += `<div class="center"><div class="spin" style="margin:16px auto 8px"></div><p class="small muted">${T("pp_loading")}</p></div>`;
+  if (r.k === "followers" && F?.failed) h += `<p class="muted" style="padding:10px">${T("load_failed")} <button class="btn t" data-a="folreload">${T("retry")}</button></p>`;
+  const l = peopleList(r), LIM = r.lim || 300;
+  if (l.length) setTimeout(() => loadPeople(l.slice(0, LIM).map(p => p.pk)), 0);
+  if (!l.length && !(r.k === "followers" && F?.loading)) return h + `<p class="muted" style="padding:10px">${T(all.length ? "act_none_filter" : r.k === "follows" ? "pp_none_follows" : "pp_none_followers")}</p>`;
+  h += l.slice(0, LIM).map(p => personRow(r.k, p)).join("");
+  if (l.length > LIM) h += `<button class="btn t" style="margin:8px" data-a="actmore">${T("act_more", l.length - LIM)}</button>`;
+  return h + `<p class="small muted" style="padding:10px">${T("pp_sorted")} · <button class="btn t small" data-a="pexport">⇩ ${T("pp_export")}</button></p>`;
+}
+/** Lo tuyo que va a esa persona: respuestas, reacciones, zaps y menciones (etiqueta p). */
+const actWith = (sn, pk) => Object.values(sn.act?.folders || {}).flat().filter(e => e.kind !== 3 && e.tags.some(t => t[0] === "p" && t[1] === pk)).sort((a, b) => b.created_at - a.created_at);
+function personView(sn, r) {
+  const pk = r.pk; setTimeout(() => { loadPeople([pk]); loadTheirFollows(pk); if (sn.act?.done) loadFollowers(acc().pubkey); }, 0);
+  const mine = followsSet(), theirs = followersOf(), p = people[pk] || {}, n = theirFollows[pk], withMe = sn.act?.done ? actWith(sn, pk) : [];
+  const rel = mine.has(pk) && theirs.has(pk) ? T("pp_mutual_long") : mine.has(pk) ? T("pp_you_follow") : theirs.has(pk) ? T("pp_follows_you") : "";
+  let h = `<div class="group pcard">${pAv(pk, "xl")}<div class="pname">${esc(personName(pk))}</div><div class="small muted mono">${esc(shortNpub(pk))}</div>
+    ${p.nip05 ? `<div class="small muted">${esc(p.nip05.replace(/^_@/, ""))}${personNip05(pk) ? " ✓" : " " + T("pp_nip_unchecked")}</div>` : ""}
+    ${p.about ? `<p class="pabout">${esc(plain(p.about))}</p>` : ""}
+    <div class="small muted">${[rel, n > 0 ? T("pp_they_follow", n.toLocaleString(lang)) : ""].filter(Boolean).join(" · ")}</div></div>`;
+  h += `<div class="pacts"><a class="btn pri" href="${esc(npubUri(pk))}">${T("pp_open_app")}</a><a class="btn" href="${esc(profileLink(pk))}" target="_blank" rel="noopener">${T("pp_open_web")}</a>
+    <button class="btn" data-a="copytext" data-x="${npub(pk)}">${T("pp_copy_npub")}</button><button class="btn" data-a="evshare" data-x="${esc(profileLink(pk))}">${T("pp_share")}</button></div>`;
+  h += `<p class="small muted" style="padding:8px 10px">${T("pp_links_note")}</p>`;
+  if (withMe.length) h += `<div class="sec">${T("pp_with_you")}</div><button class="row" data-a="go" data-x='${J({ v: "pact", pk })}'><span class="t"><div class="n">${TP("pp_with_n", withMe.length)}</div><div class="m">${T("pp_last", ago(withMe[0].created_at))}</div></span><span class="chev">›</span></button>`;
+  return h;
+}
+function pactView(sn, r) {
+  const w = actLoading(sn); if (w) return w;
+  const l = actWith(sn, r.pk).slice(0, 300);
+  setTimeout(() => { loadRefs(l); loadPeople([r.pk]); }, 0);
+  return l.length ? l.map(e => evRow(sn, e)).join("") : `<p class="muted" style="padding:10px">${T("act_none")}</p>`;
+}
+const csvCell = v => /[",\n;]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 /** Cuándo y con qué app (va al pie de cada evento). */
 const whenApp = e => esc(ago(e.created_at)) + (clientOf(e) ? " · " + esc(clientOf(e)) : "");
 /** Línea «quién y a quién» de cada evento (sin la fecha: [tail] la añade si se pide). */
@@ -879,6 +965,11 @@ function activity(sn) {
   let h = `<p class="small muted" style="padding:4px 10px">${T("act_intro")}</p>`;
   for (const [g, fs] of AGROUPS) {
     h += `<div class="sec">${T("act_g_" + g)}</div>`;
+    if (g === "acct") {
+      const F = fol[acc().pubkey]; setTimeout(() => loadFollowers(acc().pubkey), 0);
+      h += `<button class="row" data-a="go" data-x='${J({ v: "people", k: "follows" })}'><span class="ico n">👥</span><span class="t"><div class="n">${T("pp_follows")}</div><div class="m">${T("pp_s_follows")}</div></span><span class="cnt">${peopleOf("follows").length.toLocaleString(lang)}</span></button>`;
+      h += `<button class="row" data-a="go" data-x='${J({ v: "people", k: "followers" })}'><span class="ico n">👤</span><span class="t"><div class="n">${T("pp_followers")}</div><div class="m">${T("pp_s_followers")}</div></span><span class="cnt">${F?.done ? (F.failed ? "?" : "≈ " + F.list.size.toLocaleString(lang)) : "…"}</span></button>`;
+    }
     for (const [k] of fs) {
       const l = f[k] || [], sub = k === "articles" ? T("act_s_articles", l.filter(e => e.kind === 30023).length, l.filter(e => e.kind === 30024).length) : k === "other" ? [...new Set(l.map(e => e.kind))].sort((a, b) => a - b).slice(0, 8).join(", ") : T("act_s_" + k);
       h += `<button class="row" data-a="go" data-x='${J({ v: "act", k })}'><span class="ico ${g === "pub" || g === "inter" ? "g" : g === "priv" ? "" : "n"}">${AICON[k]}</span><span class="t"><div class="n">${T("act_f_" + k)}</div>${sub ? `<div class="m">${esc(sub)}</div>` : ""}</span><span class="cnt">${l.length.toLocaleString(lang)}</span></button>`;
@@ -2087,7 +2178,7 @@ function render() {
   else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
   else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
   else if (r.v === "trash") h += trashView();
-  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[r.v] || home)(sn, r);
+  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, people: peopleView, person: personView, pact: pactView, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[r.v] || home)(sn, r);
   // La actividad se lee al entrar en Actividad, Relés o Herramientas (o en lo que cuelga de ellas)
   if (sn && !sn.act && ["activity", "relays", "tools"].includes(st.route[0].v)) setTimeout(() => loadActivity(sn.pubkey), 0);
   // Lo descifrado para buscar se olvida al salir de la búsqueda (TAN-004)
@@ -2130,7 +2221,7 @@ function topBar(r) {
     const selb = SEL_VIEWS.includes(r.v) && snap() && r.v === "home" ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☑</button>` : "";
     return `<div class="top"><button class="chip acc" data-a="accounts">${avatar(a)}<span>${esc(nameOf(a))}</span> ▾</button><span class="sp"></span>${selb}${extra}<button class="icon-btn" data-a="moremenu" aria-label="${T("settings")}">⋮</button></div>`;
   }
-  const findb = r.v === "act" ? `<button class="icon-btn" data-a="actsearch" aria-label="${T("act_q")}">⌕</button>` : "";
+  const findb = r.v === "act" || r.v === "people" ? `<button class="icon-btn" data-a="actsearch" aria-label="${T("act_q")}">⌕</button>` : "";
   const selb = SEL_VIEWS.includes(r.v) && snap() ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☐</button>` : "";
   return `<div class="top"><button class="icon-btn" data-a="back" aria-label="${T("back")}">←</button><h1>${esc(title(r))}</h1>${findb}${selb}</div>`;
 }
@@ -2144,6 +2235,9 @@ function title(r) {
   if (r.v === "activity") return T("tab_activity");
   if (r.v === "tools") return T("tab_tools");
   if (r.v === "act") return T("act_f_" + r.k);
+  if (r.v === "people") { const n = peopleOf(r.k).length; return T(r.k === "follows" ? "pp_follows" : "pp_followers") + " · " + (r.k === "followers" ? "≈ " : "") + n.toLocaleString(lang); }
+  if (r.v === "person") return personName(r.pk);
+  if (r.v === "pact") return T("pp_with_you");
   if (r.v === "ev") { const e = actEv(r.id); return e ? T("act_f_" + folderOf(e)) : ""; }
   if (r.v === "trash") return T("trash");
   if (r.v === "leak") return T("leak_title");
@@ -2402,11 +2496,19 @@ const ACT = {
     const a = acc();
     sheet(`<div class="row">${avatar(a, "l")}<span class="t"><div class="n">${esc(nameOf(a))}</div><div class="m">${shortNpub(a.pubkey)} · ${methodLabel(a.method)}</div></span></div>
       <button class="row" data-a="accounts"><span class="ico">👥</span><span class="t"><div class="n">${T("acc_switch")}</div></span></button>
+      <button class="row" data-a="peoplego"><span class="ico">👤</span><span class="t"><div class="n">${T("pp_menu")}</div></span><span class="chev">›</span></button>
       ${canSign(a) ? `<button class="row" data-a="leakopen"><span class="ico">🔑</span><span class="t"><div class="n">${T("leak_menu")}</div></span></button>` : ""}
       <button class="row" data-a="removeask" data-x="${a.pubkey}"><span class="ico">✕</span><span class="t"><div class="n danger">${T("acc_remove")}</div></span></button>
       <hr class="divider"><button class="row" data-a="settingsgo"><span class="ico">⚙</span><span class="t"><div class="n">${T("settings")}</div></span><span class="chev">›</span></button>`);
   },
   settingsgo() { closeLayer(); go({ v: "settings" }); },
+  peoplego() { closeLayer(); st.sel = null; st.route = [{ v: "activity" }]; history.replaceState({ n: 1 }, ""); go({ v: "people", k: "follows" }); },
+  folreload() { loadFollowers(acc().pubkey, true); render(); },
+  pexport() {
+    const r = cur(), l = peopleList({ ...r, q: "" }), rel = p => p.mutual ? "mutual" : r.k === "follows" ? "you_follow" : "follows_you";
+    download(`tansu-${r.k}-${stamp()}.csv`, "name,npub,nip05,relation\n" + l.map(p => [people[p.pk]?.name || "", npub(p.pk), personNip05(p.pk) || "", rel(p)].map(csvCell).join(",")).join("\n") + "\n", "text/csv");
+    toast(TP("pp_exported", l.length));
+  },
   leakopen() { closeLayer(); if (st.leak?.pk !== acc()?.pubkey || !["wait", "sign"].includes(st.leak.phase)) st.leak = { pk: acc().pubkey, phase: "intro" }; go({ v: "leak" }); },
   leakgo() { leakCheck(); },
   leakevs() {

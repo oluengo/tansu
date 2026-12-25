@@ -553,6 +553,41 @@
     <string name="det_sig_bad">not valid</string>
     <string name="set_block_sum">%1$s · %2$s</string>
     <string name="priv_nip05">The websites in the NIP-05 of the people in your activity, to check them (only the name is sent).</string>
+    <string name="pp_follows">Following</string>
+    <string name="pp_followers">Followers</string>
+    <string name="pp_s_follows">from your follow list (kind 3)</string>
+    <string name="pp_s_followers">the ones your relays find</string>
+    <string name="pp_menu">Following and followers</string>
+    <string name="pp_mutual">you follow each other</string>
+    <string name="pp_notback_one">doesn\'t follow you</string>
+    <string name="pp_notfollowed_one">you don\'t follow</string>
+    <string name="pp_c_all">All</string>
+    <string name="pp_c_mutual">Mutual</string>
+    <string name="pp_c_notback">Don\'t follow you</string>
+    <string name="pp_c_notfollowed">You don\'t follow</string>
+    <string name="pp_c_nonip">No NIP-05</string>
+    <string name="pp_c_spam">Possible spam</string>
+    <string name="pp_q">Search by name, npub or NIP-05</string>
+    <string name="pp_approx">Approximate: Nostr doesn\'t store followers. Tansu looks for the follow lists that include you on your relays and Tansu\'s; some may be missing.</string>
+    <string name="pp_capped">Showing the first %1$s.</string>
+    <string name="pp_loading">Looking for who follows you…</string>
+    <string name="pp_none_follows">You don\'t follow anyone yet.</string>
+    <string name="pp_none_followers">No follow lists with your npub found on these relays.</string>
+    <string name="pp_nip_unchecked">(unchecked)</string>
+    <string name="pp_no_nip">no NIP-05</string>
+    <string name="pp_sorted">Sorted by name</string>
+    <string name="pp_export">Export .csv</string>
+    <string name="pp_open_app">Open in a Nostr app</string>
+    <string name="pp_open_web">View profile on the web</string>
+    <string name="pp_copy_npub">Copy npub</string>
+    <string name="pp_share">Share link</string>
+    <string name="pp_links_note">«Open in a Nostr app» uses nostr:npub… (your default app). «View profile on the web» opens Tansu\'s public page.</string>
+    <string name="pp_mutual_long">You follow each other</string>
+    <string name="pp_you_follow">You follow them</string>
+    <string name="pp_follows_you">Follows you</string>
+    <string name="pp_they_follow">follows %1$s</string>
+    <string name="pp_with_you">Your activity with them</string>
+    <string name="pp_last">the latest: %1$s</string>
     <string name="tab_data">Data</string>
     <string name="tab_activity">Activity</string>
     <string name="tab_relays">Relays</string>
@@ -692,6 +727,14 @@
     <plurals name="parts">
         <item quantity="one">%d part</item>
         <item quantity="other">%d parts</item>
+    </plurals>
+    <plurals name="pp_with_n">
+        <item quantity="one">%d event of yours goes to them</item>
+        <item quantity="other">%d events of yours go to them</item>
+    </plurals>
+    <plurals name="pp_exported">
+        <item quantity="one">%d person exported</item>
+        <item quantity="other">%d people exported</item>
     </plurals>
     <plurals name="public_items">
         <item quantity="one">%d public</item>

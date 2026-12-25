@@ -43,7 +43,7 @@ h2{margin:12px 0 4px;font-size:20px}
   const out = h => { $("#out").innerHTML = h; };
   const code = decodeURIComponent(location.hash.slice(1)).replace(/^nostr:/, "").trim(), d = N.decodeCode(code);
   if (!d || !["nevent", "naddr", "nprofile", "note", "npub"].includes(d.type)) return out(`<p class="bad">${S.bad}</p>`);
-  const hints = (d.data.relays || []).filter(r => /^wss:\/\//.test(r)).slice(0, 5), relays = [...new Set([...hints, ...DEF])];
+  const hints = (d.data.relays || []).filter(r => /^wss:\/\//.test(r)).slice(0, 5), relays = [...new Set([...hints, ...DEF, ...(d.type === "nprofile" || d.type === "npub" ? IDX : [])])];
   const filter = d.type === "nevent" ? { ids: [d.data.id] } : d.type === "note" ? { ids: [d.data] } : d.type === "naddr" ? { kinds: [d.data.kind], authors: [d.data.pubkey], "#d": [d.data.identifier] } : { kinds: [0], authors: [d.type === "npub" ? d.data : d.data.pubkey] };
   const fmt = (t, ...a) => { let i = 0; return t.replace(/%[sd]/g, () => a[i++]); };
   (async () => {
@@ -74,8 +74,8 @@ h2{margin:12px 0 4px;font-size:20px}
       ${body}
       <div class="m">${esc(label)} · ${esc(when)}${client ? " · " + esc(client) : ""}</div>
       <div class="m">${fmt(S.from, found.size)}: ${esc([...found].map(u => u.replace(/^wss:\/\//, "").replace(/\/$/, "")).join(", "))} · ${S.sig} <span class="ok">✓ ${S.ok}</span></div>
-      <div class="btns"><a class="btn p" href="nostr:${esc(code)}">${S.open}</a><button class="btn" id="cp">${S.copy} ${esc(d.type)}</button></div>`);
-    $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(code); $("#cp").textContent = S.copied; } catch {} };
+      <div class="btns"><a class="btn p" href="nostr:${esc(e.kind === 0 ? N.npub(e.pubkey) : code)}">${S.open}</a><button class="btn" id="cp">${S.copy} ${esc(e.kind === 0 ? "npub" : d.type)}</button></div>`);
+    $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(e.kind === 0 ? N.npub(e.pubkey) : code); $("#cp").textContent = S.copied; } catch {} };
     document.title = `${name} · Tansu`;
   })();
 })();

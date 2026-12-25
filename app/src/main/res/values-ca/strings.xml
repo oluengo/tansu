@@ -553,6 +553,41 @@
     <string name="det_sig_bad">no vàlida</string>
     <string name="set_block_sum">%1$s · %2$s</string>
     <string name="priv_nip05">Els webs del NIP-05 de les persones que surten a la teva activitat, per comprovar-lo (només s\'envia el nom).</string>
+    <string name="pp_follows">Segueixes</string>
+    <string name="pp_followers">Et segueixen</string>
+    <string name="pp_s_follows">de la teva llista de seguits (kind 3)</string>
+    <string name="pp_s_followers">els que troben els teus relés</string>
+    <string name="pp_menu">Segueixes i et segueixen</string>
+    <string name="pp_mutual">us seguiu</string>
+    <string name="pp_notback_one">no et segueix</string>
+    <string name="pp_notfollowed_one">no el segueixes</string>
+    <string name="pp_c_all">Tots</string>
+    <string name="pp_c_mutual">Us seguiu</string>
+    <string name="pp_c_notback">No et segueixen</string>
+    <string name="pp_c_notfollowed">No els segueixes</string>
+    <string name="pp_c_nonip">Sense NIP-05</string>
+    <string name="pp_c_spam">Possible brossa</string>
+    <string name="pp_q">Cerca per nom, npub o NIP-05</string>
+    <string name="pp_approx">Aproximat: Nostr no desa «seguidors». Tansu cerca les llistes de seguits que t\'inclouen als teus relés i als de Tansu; en pot faltar algun.</string>
+    <string name="pp_capped">Es mostren els %1$s primers.</string>
+    <string name="pp_loading">Cercant qui et segueix…</string>
+    <string name="pp_none_follows">Encara no segueixes ningú.</string>
+    <string name="pp_none_followers">No hi ha llistes de seguits amb la teva npub en aquests relés.</string>
+    <string name="pp_nip_unchecked">(sense comprovar)</string>
+    <string name="pp_no_nip">sense NIP-05</string>
+    <string name="pp_sorted">Ordenats per nom</string>
+    <string name="pp_export">Exporta .csv</string>
+    <string name="pp_open_app">Obre en una app de Nostr</string>
+    <string name="pp_open_web">Mostra el perfil al web</string>
+    <string name="pp_copy_npub">Copia la npub</string>
+    <string name="pp_share">Comparteix l\'enllaç</string>
+    <string name="pp_links_note">«Obre en una app de Nostr» fa servir nostr:npub… (l\'app que tinguis per defecte). «Mostra el perfil al web» obre la pàgina pública de Tansu.</string>
+    <string name="pp_mutual_long">Us seguiu</string>
+    <string name="pp_you_follow">El segueixes</string>
+    <string name="pp_follows_you">Et segueix</string>
+    <string name="pp_they_follow">segueix %1$s</string>
+    <string name="pp_with_you">La seva activitat amb tu</string>
+    <string name="pp_last">l\'última: %1$s</string>
     <string name="tab_data">Dades</string>
     <string name="tab_activity">Activitat</string>
     <string name="tab_relays">Relés</string>
@@ -692,6 +727,14 @@
     <plurals name="parts">
         <item quantity="one">%d part</item>
         <item quantity="other">%d parts</item>
+    </plurals>
+    <plurals name="pp_with_n">
+        <item quantity="one">%d esdeveniment teu va a aquesta persona</item>
+        <item quantity="other">%d esdeveniments teus van a aquesta persona</item>
+    </plurals>
+    <plurals name="pp_exported">
+        <item quantity="one">%d persona exportada</item>
+        <item quantity="other">%d persones exportades</item>
     </plurals>
     <plurals name="public_items">
         <item quantity="one">%d públic</item>

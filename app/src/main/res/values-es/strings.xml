@@ -553,6 +553,41 @@
     <string name="det_sig_bad">no válida</string>
     <string name="set_block_sum">%1$s · %2$s</string>
     <string name="priv_nip05">Las webs del NIP-05 de las personas que salen en tu actividad, para comprobarlo (solo se manda el nombre).</string>
+    <string name="pp_follows">Sigues</string>
+    <string name="pp_followers">Te siguen</string>
+    <string name="pp_s_follows">de tu lista de seguidos (kind 3)</string>
+    <string name="pp_s_followers">los que encuentran tus relés</string>
+    <string name="pp_menu">Sigues y te siguen</string>
+    <string name="pp_mutual">os seguís</string>
+    <string name="pp_notback_one">no te sigue</string>
+    <string name="pp_notfollowed_one">no le sigues</string>
+    <string name="pp_c_all">Todos</string>
+    <string name="pp_c_mutual">Os seguís</string>
+    <string name="pp_c_notback">No te siguen</string>
+    <string name="pp_c_notfollowed">No les sigues</string>
+    <string name="pp_c_nonip">Sin NIP-05</string>
+    <string name="pp_c_spam">Posible spam</string>
+    <string name="pp_q">Buscar por nombre, npub o NIP-05</string>
+    <string name="pp_approx">Aproximado: Nostr no guarda «seguidores». Tansu busca las listas de seguidos que te incluyen en tus relés y en los de Tansu; puede faltar alguno.</string>
+    <string name="pp_capped">Se enseñan los %1$s primeros.</string>
+    <string name="pp_loading">Buscando quién te sigue…</string>
+    <string name="pp_none_follows">Aún no sigues a nadie.</string>
+    <string name="pp_none_followers">No hay listas de seguidos con tu npub en estos relés.</string>
+    <string name="pp_nip_unchecked">(sin comprobar)</string>
+    <string name="pp_no_nip">sin NIP-05</string>
+    <string name="pp_sorted">Ordenados por nombre</string>
+    <string name="pp_export">Exportar .csv</string>
+    <string name="pp_open_app">Abrir en una app de Nostr</string>
+    <string name="pp_open_web">Ver perfil en la web</string>
+    <string name="pp_copy_npub">Copiar npub</string>
+    <string name="pp_share">Compartir enlace</string>
+    <string name="pp_links_note">«Abrir en una app de Nostr» usa nostr:npub… (la app que tengas por defecto). «Ver perfil en la web» abre la página pública de Tansu.</string>
+    <string name="pp_mutual_long">Os seguís</string>
+    <string name="pp_you_follow">Le sigues</string>
+    <string name="pp_follows_you">Te sigue</string>
+    <string name="pp_they_follow">sigue a %1$s</string>
+    <string name="pp_with_you">Su actividad contigo</string>
+    <string name="pp_last">la última: %1$s</string>
     <string name="tab_data">Datos</string>
     <string name="tab_activity">Actividad</string>
     <string name="tab_relays">Relés</string>
@@ -692,6 +727,14 @@
     <plurals name="parts">
         <item quantity="one">%d parte</item>
         <item quantity="other">%d partes</item>
+    </plurals>
+    <plurals name="pp_with_n">
+        <item quantity="one">%d evento tuyo va a esta persona</item>
+        <item quantity="other">%d eventos tuyos van a esta persona</item>
+    </plurals>
+    <plurals name="pp_exported">
+        <item quantity="one">%d persona exportada</item>
+        <item quantity="other">%d personas exportadas</item>
     </plurals>
     <plurals name="public_items">
         <item quantity="one">%d público</item>
