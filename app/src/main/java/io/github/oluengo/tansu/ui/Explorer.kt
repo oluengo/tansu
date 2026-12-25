@@ -201,7 +201,7 @@ private fun TabBar(tab: Route, dot: Boolean, onTab: (Route) -> Unit) {
             Triple(Route.Relays, Icons.Outlined.Hub, R.string.tab_relays),
             Triple(Route.Tools, Icons.Outlined.Build, R.string.tab_tools),
         ).forEach { (r, icon, label) ->
-            androidx.compose.material3.NavigationBarItem(
+            NavigationBarItem(
                 selected = tab == r, onClick = { onTab(r) }, label = { Text(stringResource(label)) },
                 icon = {
                     androidx.compose.material3.BadgedBox(badge = { if (r == Route.Tools && dot) androidx.compose.material3.Badge(containerColor = Ts.colors.lock) }) { Icon(icon, null) }
