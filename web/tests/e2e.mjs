@@ -46,8 +46,8 @@ seed.push(
 const B1 = hexToBytes("44".repeat(32)), B2 = hexToBytes("55".repeat(32)), LNS = hexToBytes("66".repeat(32));
 const n1 = ev(1, [], "Probando el nuevo diseño del blog. Más limpio y con menos ruido.", T0 - 3600);
 const n2 = ev(1, [["e", "ff".repeat(32), "", "reply"], ["p", "ee".repeat(32)]], "Gracias! La versión 0.12 lo arregla", T0 - 7200);
-const n3 = ev(1, [], "Radio nueva en Wavestr: jazz desde Lisboa", T0 - 9000);
-const n4 = ev(1, [], "Buenos días Nostr", 1_704_200_000);
+const n3 = ev(1, [["client", "Amethyst"]], "Radio nueva en Wavestr: jazz desde Lisboa", T0 - 9000);
+const n4 = ev(1, [["client", "bot-tool"]], "Buenos días Nostr", 1_704_200_000);
 const spamText = "🚀 Gana 10x con este token: t.me/moon";
 const zr = ev(9734, [["p", "ee".repeat(32)], ["amount", "21000"], ["relays", "wss://nos.lol"]], "", T0 - 500);
 const ACTIVITY = [n1, n2, n3, n4,
@@ -64,8 +64,12 @@ const ACTIVITY = [n1, n2, n3, n4,
 ];
 seed.push(...ACTIVITY);
 if (parts.length < 2) throw new Error("se esperaban varias partes");
+// TAN-007: servicio de prueba que contesta «filtrada» (cifrado para la cuenta, firmado por el servicio)
+const LEAKSK = hexToBytes("77".repeat(32)), LEAKPK = getPublicKey(LEAKSK);
+const leakResp = finalizeEvent({ kind: 6300, created_at: 2_000_000_000, tags: [["p", PK]], content: nip44.v2.encrypt(JSON.stringify({ status: "leaked", categories: "profile_nsec_in_fields|bot_mr_nsec", events: [ev(0, [], JSON.stringify({ name: "x", about: "nsec1…" }), 1_690_000_000)] }), nip44.v2.utils.getConversationKey(LEAKSK, PK)) }, LEAKSK);
 
-const FAKE = `;(function(){
+const FAKE = () => `;(function(){
+  const LEAK_RESP = ${JSON.stringify(leakResp)};
   // Relays en memoria, uno por URL. nos.lol no tiene los favoritos de Wavestr; relay.primal.net no responde.
   const real = TansuNostr;
   const DOWN = ["wss://relay.primal.net"];
@@ -88,6 +92,7 @@ const FAKE = `;(function(){
         const l = at(s, u);
         if (e.kind === 5) { const as = e.tags.filter(t => t[0] === "a").map(t => t[1]), es = e.tags.filter(t => t[0] === "e").map(t => t[1]); for (let i = l.length - 1; i >= 0; i--) if (es.includes(l[i].id) || (as.includes(addr(l[i])) && l[i].created_at <= e.created_at)) l.splice(i, 1); }
         if (!l.some(x => x.id === e.id)) l.push(e); n++;
+        if (e.kind === 5300 && !l.some(x => x.id === LEAK_RESP.id)) l.push(LEAK_RESP);
       }
       save(s); window.__published.push(e); return n;
     },
@@ -106,9 +111,9 @@ const idle = async pg => { await pg.waitForTimeout(150); await pg.waitForSelecto
 const ok = (cond, msg) => { console.log((cond ? "✓ " : "✗ ") + msg); if (!cond) failed++; };
 try {
   const ctx = await browser.newContext({ locale: "es-ES", viewport: { width: 400, height: 860 } });
-  await ctx.addInitScript({ content: readFileSync(path.join(WEB, "tests/mock.js"), "utf8") + `;window.nostr = Mock.makeExt("${SK}");` });
+  await ctx.addInitScript({ content: readFileSync(path.join(WEB, "tests/mock.js"), "utf8") + `;window.nostr = Mock.makeExt("${SK}"); window.__TANSU_LEAK_SERVICE = "${LEAKPK}";` });
   await ctx.addInitScript({ content: `if (!localStorage.getItem("__seed")) localStorage.setItem("__seed", ${JSON.stringify(JSON.stringify(seed))});` });
-  await ctx.route("**/nostr.js", async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()) + FAKE }); });
+  await ctx.route("**/nostr.js", async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()) + FAKE() }); });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", e => { errors.push(e.message); console.log("ERROR JS: " + e.message + " " + (e.stack || "").split("\n").slice(1, 3).join(" ")); });
   await page.goto("http://127.0.0.1:8099/");
@@ -496,6 +501,44 @@ try {
   pub = await page.evaluate(() => window.__published);
   ok(await ususPub() - ususBefore === parts.length + 1, "copia anterior de Usus restaurada (todas sus partes)");
 
+  // ---------- TAN-007: actividad que quizá no es tuya y ¿clave filtrada? ----------
+  await page.click(".bnav button[data-x=tools]"); await idle(page);
+  const susRow = page.locator(".row", { hasText: "Actividad que quizá no es tuya" });
+  ok((await susRow.textContent()).includes("Mis apps: ¿cuáles usas?") || (await susRow.textContent()).includes("cambio"), "Herramientas: fila «Actividad que quizá no es tuya»");
+  await susRow.click();
+  ok(await page.locator("text=Perfil cambiado").count() === 1, "aviso: perfil cambiado (últimos 7 días)");
+  const susTxt = await page.locator("#app").textContent();
+  ok(/\d+ zaps? enviados?/.test(susTxt) && /borrados? pedidos?/.test(susTxt), "avisos: zaps enviados y borrados pedidos " + susTxt.slice(0, 300));
+  ok(await page.locator("text=App nueva").count() === 0, "sin «Mis apps» elegidas, no avisa de apps");
+  await page.click("[data-a=myappsopen]");
+  ok(await page.locator("label.row", { hasText: "Amethyst" }).count() === 1 && await page.locator("label.row", { hasText: "bot-tool" }).count() === 1, "Mis apps: Amethyst y bot-tool (etiqueta client)");
+  ok(await page.locator("input[data-a=myapptog]:checked").count() === 0, "Mis apps: nada marcado de serie");
+  await page.click("label.row:has-text('Amethyst') input"); await page.click("[data-a=myappsave]"); await idle(page);
+  const mine = (await page.evaluate(() => window.__published)).filter(e => e.kind === 30078 && e.tags.some(t => t[0] === "d" && t[1] === "tansu/my-apps")).pop();
+  ok(mine && JSON.stringify(JSON.parse(dec(mine.content)).apps) === '["Amethyst"]', "Mis apps guardadas cifradas en NIP-78 (tansu/my-apps)");
+  ok(await page.locator("text=App nueva: bot-tool").count() === 1 && await page.locator("text=App nueva: Amethyst").count() === 0, "avisa de bot-tool, no de Amethyst");
+  await page.locator(".group.sus", { hasText: "Perfil cambiado" }).locator("[data-a=susmine]").click();
+  ok(await page.locator("text=Perfil cambiado").count() === 0, "«Es mío»: el aviso no vuelve a salir");
+  await page.screenshot({ path: "/tmp/web-7-quiza.png", fullPage: true });
+  await page.locator(".group.sus", { hasText: "bot-tool" }).locator("button:text('No es mío')").click();
+  ok(await page.locator("text=Puede que alguien tenga tu clave").count() === 1 && await page.locator("button:text('Comprobar la clave')").count() === 1, "«No es mío»: qué hacer y atajo a la comprobación");
+  await page.click("button:text('Comprobar la clave')");
+  ok(await page.locator("text=La consulta se publica firmada").count() === 1 && await page.locator("text=solo a los relés del servicio").count() === 1, "¿Clave filtrada?: aviso antes de enviar");
+  await page.click("[data-a=leakgo]");
+  await page.waitForSelector("text=La clave aparece en una filtración", { timeout: 20000 });
+  const req = (await page.evaluate(() => window.__published)).find(e => e.kind === 5300);
+  ok(req && req.tags.some(t => t[0] === "p" && t[1] === LEAKPK) && req.pubkey === PK, "consulta 5300 firmada por la cuenta, con la p del servicio");
+  ok(await page.locator("text=una nsec escrita en un perfil").count() === 1 && await page.locator("text=un bot que recoge claves").count() === 1, "categorías en palabras normales");
+  ok(await page.locator("text=Ver dónde apareció (1 evento)").count() === 1 && await page.locator("text=Crea una cuenta nueva").count() === 1, "dónde apareció y qué hacer");
+  await page.screenshot({ path: "/tmp/web-8-filtrada.png", fullPage: true });
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
+  await page.click("button[aria-label='Ajustes']");
+  ok(await page.locator(".sheet", { hasText: "¿Clave filtrada? Comprobar…" }).count() === 1, "⋮: la cuenta con «¿Clave filtrada?»");
+  await page.click("[data-a=leakopen]");
+  ok(await page.locator("text=Última comprobación").count() === 1, "guarda solo la fecha y el resultado de la última vez");
+  await page.click("button[aria-label='Volver']");
+  await page.click(".bnav button[data-x=tools]"); await page.click(".row:has-text('Papelera')");
+
   // Acerca de: créditos y apoyo; tema oscuro
   await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Ajustes']"); await page.click("[data-a=settingsgo]");
   ok(!(await page.locator("#app").textContent()).includes("Papelera") && !(await page.locator("#app").textContent()).includes("Relays de Tansu"), "Ajustes: cuentas, idioma y tema, acerca de (relés y papelera en sus pestañas)");
@@ -511,7 +554,7 @@ try {
 
   // Amber en Android: conexión NIP-46 (nostrconnect://), sin pasar nada por la URL ni por el almacenamiento
   const ctx2 = await browser.newContext({ locale: "es-ES", userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile" });
-  await ctx2.route("**/nostr.js", async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()) + FAKE }); });
+  await ctx2.route("**/nostr.js", async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()) + FAKE() }); });
   // Restos de la versión anterior y un resultado en la URL: se tienen que borrar al abrir
   await ctx2.addInitScript({ content: `if (!sessionStorage.getItem("x")) { sessionStorage.setItem("x", 1); localStorage.setItem("tansu.amber.res", JSON.stringify({ k: "TEXTO DESCIFRADO" })); localStorage.setItem("tansu.op", "{}"); }` });
   const p2 = await ctx2.newPage();

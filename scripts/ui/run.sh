@@ -7,10 +7,9 @@ set +x
 mkdir -p shots
 adb pull /sdcard/Android/data/io.github.oluengo.tansu.debug/files/shots/. shots/ || true
 adb logcat -d > shots/logcat.txt || true
-echo "=== LOGCAT"; grep -E "TansuTest|AndroidRuntime|okhttp|Tansu" shots/logcat.txt | tail -200; echo "=== END"
+echo "=== LOGCAT"; grep -E "TansuTest|AndroidRuntime|TestRunner|okhttp|tansu" shots/logcat.txt | tail -1500; echo "=== END"
 for f in shots/*.png; do
   [ -f "$f" ] || continue
-  convert "$f" -resize 50% -quality 70 "${f%.png}.jpg"
-  echo "=== SHOT $(basename "${f%.png}")"; base64 -w 0 "${f%.png}.jpg"; echo; echo "=== END"
+  echo "=== SHOT $(basename "${f%.png}")"; base64 -w 0 "$f"; echo; echo "=== END"
 done
 exit $rc

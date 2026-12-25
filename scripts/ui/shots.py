@@ -10,7 +10,7 @@ for line in log.splitlines():
     if t.startswith("=== SHOT "): mode, name = "shot", t[9:].strip(); buf = []; continue
     if t.startswith("=== LOGCAT"): mode = "log"; continue
     if t.startswith("=== END"):
-        if mode == "shot" and name: open(f"{out}/{name}.jpg", "wb").write(base64.b64decode("".join(buf)))
+        if mode == "shot" and name: open(f"{out}/{name}.png", "wb").write(base64.b64decode("".join(buf)))
         mode = None; continue
     if mode == "shot": buf.append(t.strip())
     elif mode == "log": logcat.append(t)

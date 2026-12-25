@@ -85,7 +85,7 @@ class ScreensTest {
         tap(text("Primera nota")); waitFor(text(s(R.string.f_content), false)); shot("04-ficha-contenido")
         tap(text(s(R.string.f_relays))); shot("05-ficha-reles")
         tap(text(s(R.string.f_replies))); waitFor(text("Me gusta mucho")); shot("06-ficha-respuestas")
-        back(); back(); back()
+        back(); back()
 
         tap(text(s(R.string.tab_relays), false)); waitFor(text("10.0.2.2")); shot("07-reles")
         tap(text(s(R.string.tab_tools), false)); waitFor(text(s(R.string.tl_export), false)); shot("08-herramientas")

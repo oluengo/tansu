@@ -877,7 +877,8 @@ function trashView() {
 // Servicio de BigBrotr (NIP-90): petición 5300 firmada por la cuenta con la p del servicio; respuesta 6300
 // cifrada con NIP-44 para la cuenta. Nunca se pide la nsec. Solo se guarda la fecha y el resultado de la última vez.
 const LEAK = {
-  SERVICE: "90c8552ad1616c24f6aba95abf447b5626e6945728b83fc6dc53932be3ea758a",
+  // npub1jry923t9zkmqf0m2h99tlg3ak3xumg2h990ql3kujs5eher48v9qhv3ht5 (window.__TANSU_LEAK_SERVICE: solo para las pruebas)
+  SERVICE: window.__TANSU_LEAK_SERVICE || "90c8552ad1616c24f6aba95abf447b5626e6945728b83fc6dc53932be3ea758a",
   RELAYS: ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net", "wss://relay.mostr.pub"],
   TIMEOUT: 60,
 };
