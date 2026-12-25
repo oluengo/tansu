@@ -75,6 +75,15 @@ internal fun peopleOf(c: AppContainer, k: String): List<PersonRel> {
     return pks.map { PersonRel(it, it in mine, it in theirs) }
 }
 
+/** Lo mismo que personName / personLabel / personNip05, fuera de Compose (para filtrar y ordenar). */
+private fun pNameOf(c: AppContainer, pk: String): String {
+    c.accounts.state.value.list.firstOrNull { it.pubkey == pk }?.let { return io.github.oluengo.tansu.ui.common.accountName(it, c.profiles.state.value[pk]) }
+    val st = c.explorer.state.value
+    return (st.people[pk]?.name ?: st.repliers[pk]?.name)?.let { "@$it" } ?: Nip19.shortNpub(pk)
+}
+private fun pLabelOf(c: AppContainer, pk: String) = pNameOf(c, pk).let { n -> Nip19.shortNpub(pk).let { if (n == it) it else "$n ($it)" } }
+private fun pNipOf(c: AppContainer, pk: String) = c.explorer.state.value.people[pk]?.takeIf { it.nip05ok }?.nip05?.removePrefix("_@")
+
 internal fun npubUri(pk: String) = "nostr:" + Nip19.hexToNpub(pk)
 internal fun profileLink(snap: Snapshot?, pk: String) = Detail.SITE + "/e/#" + Nip19.nprofile(pk, snap?.relays.orEmpty().filter { it.startsWith("wss://") })
 
@@ -111,19 +120,19 @@ internal fun PeopleScreen(c: AppContainer, snap: Snapshot, k: String, f: String,
         "mutual" -> p.mutual
         "notback" -> !p.followsMe
         "notfollowed" -> !p.iFollow
-        "nonip" -> personNip05(c, p.pk) == null
+        "nonip" -> pNipOf(c, p.pk) == null
         "spam" -> spam(p)
         else -> true
     }
     val ql = q.trim().lowercase()
-    val list = all.filter { p -> match(p, f) && (ql.isEmpty() || (personLabel(c, p.pk) + " " + Nip19.hexToNpub(p.pk) + " " + (st.people[p.pk]?.nip05 ?: "")).lowercase().contains(ql)) }
-        .sortedBy { personName(c, it.pk).removePrefix("@").lowercase() }
+    val list = all.filter { p -> match(p, f) && (ql.isEmpty() || (pLabelOf(c, p.pk) + " " + Nip19.hexToNpub(p.pk) + " " + (st.people[p.pk]?.nip05 ?: "")).lowercase().contains(ql)) }
+        .sortedBy { pNameOf(c, it.pk).removePrefix("@").lowercase() }
     LaunchedEffect(list.size, f, ql) { c.explorer.loadPeople(list.take(300).map { it.pk }) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         val cell = { v: String -> if (Regex("[\",\n;]").containsMatchIn(v)) "\"" + v.replace("\"", "\"\"") + "\"" else v }
         val csv = "name,npub,nip05,relation\n" + list.joinToString("") { p ->
-            listOf(st.people[p.pk]?.name.orEmpty(), Nip19.hexToNpub(p.pk), personNip05(c, p.pk).orEmpty(), if (p.mutual) "mutual" else if (k == "follows") "you_follow" else "follows_you").joinToString(",") { cell(it) } + "\n"
+            listOf(st.people[p.pk]?.name.orEmpty(), Nip19.hexToNpub(p.pk), pNipOf(c, p.pk).orEmpty(), if (p.mutual) "mutual" else if (k == "follows") "you_follow" else "follows_you").joinToString(",") { cell(it) } + "\n"
         }
         runCatching { ctx.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) } }
             .onSuccess { Toast.makeText(ctx, ctx.resources.getQuantityString(R.plurals.pp_exported, list.size, list.size), Toast.LENGTH_SHORT).show() }
