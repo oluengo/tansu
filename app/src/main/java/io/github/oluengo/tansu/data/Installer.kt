@@ -141,18 +141,19 @@ class Installer(private val context: Context, http: OkHttpClient, private val sc
     /** Android vuelve a comprobar la firma al instalar; esto para antes y lo dice claro. */
     private fun verify(file: File, sha256: String?) {
         val pm = context.packageManager
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        // Las dos marcas: en algunos Android, el APK sin instalar solo trae la firma por la antigua
+        @Suppress("DEPRECATION") val flags = PackageManager.GET_SIGNATURES or (if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0)
         val apk = pm.getPackageArchiveInfo(file.path, flags) ?: throw NotInstallable("not an app")
         val own = pm.getPackageInfo(context.packageName, flags)
         if (apk.packageName != context.packageName) throw SecurityException("another app: ${apk.packageName}")
-        if (!Updates.signatureOk(signers(own), signers(apk))) throw SecurityException("signed with another key")
+        if (!Updates.signatureOk(signers(own), signers(apk))) throw SecurityException("signed with another key: ${signers(own)} / ${signers(apk)}")
         if (!Updates.digestOk(sha256, sha256Of(file))) throw SecurityException("SHA-256 does not match the release")
         val newer = PackageInfoCompat.getLongVersionCode(apk) > PackageInfoCompat.getLongVersionCode(own)
         if (!newer && !(allowSameVersion && PackageInfoCompat.getLongVersionCode(apk) == PackageInfoCompat.getLongVersionCode(own))) throw NotInstallable("not newer")
     }
 
     private fun signers(info: PackageInfo): Set<String> {
-        val sigs = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else @Suppress("DEPRECATION") info.signatures
+        @Suppress("DEPRECATION") val sigs = (if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else null)?.takeIf { it.isNotEmpty() } ?: info.signatures
         return sigs.orEmpty().map { hex(MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }.toSet()
     }
 
