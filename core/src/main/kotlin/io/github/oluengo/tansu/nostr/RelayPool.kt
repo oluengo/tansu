@@ -56,7 +56,7 @@ class RelayPool(private val http: OkHttpClient) {
         queryOneResult(url, filters, timeoutMs).events
 
     private suspend fun queryOneResult(url: String, filters: List<Filter>, timeoutMs: Long): RelayResult =
-        withContext(Dispatchers.IO) {
+        if (!allowed(url)) RelayResult(url, false, emptyList()) else withContext(Dispatchers.IO) {
             val opened = java.util.concurrent.atomic.AtomicBoolean(false)
             val t0 = System.nanoTime()
             val openMs = java.util.concurrent.atomic.AtomicLong(-1)
@@ -152,7 +152,7 @@ class RelayPool(private val http: OkHttpClient) {
         }
     }
 
-    private suspend fun publishOne(url: String, event: Event, timeoutMs: Long): PublishResult = withContext(Dispatchers.IO) {
+    private suspend fun publishOne(url: String, event: Event, timeoutMs: Long): PublishResult = if (!allowed(url)) PublishResult(url, false, "ws://") else withContext(Dispatchers.IO) {
         val ok = CompletableDeferred<Pair<Boolean, String?>>()
         val msg = buildJsonArray { add("EVENT"); add(event.toJson()) }.toString()
         val ws = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
@@ -196,8 +196,31 @@ class RelayPool(private val http: OkHttpClient) {
             if (t.isEmpty() || t.any { it.isWhitespace() }) return null
             val u = if ("://" in t) t else "wss://$t"
             val ok = (u.startsWith("wss://") || u.startsWith("ws://")) && u.substringAfter("://").let { h -> h.contains('.') || h.startsWith("localhost") }
-            return u.takeIf { ok }
+            return u.takeIf { ok && allowed(it) }
         }
+
+        /** Host de una dirección ws(s)://, http(s)://: sin usuario, puerto ni ruta; IPv6 sin corchetes. */
+        fun hostOf(url: String): String {
+            val rest = url.substringAfter("://").substringBefore('/').substringBefore('?').substringAfterLast('@')
+            return if (rest.startsWith("[")) rest.substringAfter('[').substringBefore(']').lowercase() else rest.substringBefore(':').lowercase()
+        }
+
+        /**
+         * TAN-009: direcciones privadas, a las que se permite ws:// (sin cifrar): Tailscale (100.64.0.0/10 y *.ts.net),
+         * la red de casa (10.x, 172.16–31.x, 192.168.x) y el propio móvil (localhost, 127.x, ::1).
+         */
+        fun isLocalHost(host: String): Boolean {
+            val h = host.lowercase().trimEnd('.')
+            if (h == "localhost" || h == "::1" || h.endsWith(".ts.net")) return true
+            val p = h.split('.').map { it.toIntOrNull() ?: return false }
+            if (p.size != 4 || p.any { it !in 0..255 }) return false
+            return p[0] == 10 || p[0] == 127 || (p[0] == 172 && p[1] in 16..31) || (p[0] == 192 && p[1] == 168) || (p[0] == 100 && p[1] in 64..127)
+        }
+
+        fun isLocal(url: String): Boolean = isLocalHost(hostOf(url))
+
+        /** wss:// siempre; ws:// solo a direcciones privadas ([isLocal]). */
+        fun allowed(url: String): Boolean = url.startsWith("wss://") || (url.startsWith("ws://") && isLocal(url))
         val INDEXERS = listOf(
             "wss://purplepag.es",
         )

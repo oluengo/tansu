@@ -91,7 +91,8 @@ data class RelayInfo(
 class RelayInfoClient(http: OkHttpClient) {
     private val client = http.newBuilder().callTimeout(6, TimeUnit.SECONDS).build()
 
-    suspend fun fetch(relay: String): RelayInfo? = withContext(Dispatchers.IO) {
+    /** NIP-11 por https://; por http:// solo a las direcciones privadas (TAN-009). */
+    suspend fun fetch(relay: String): RelayInfo? = if (!RelayPool.allowed(relay)) null else withContext(Dispatchers.IO) {
         runCatching {
             client.newCall(Request.Builder().url(RelayInfo.httpUrl(relay)).header("Accept", "application/nostr+json").build()).execute().use { r ->
                 if (!r.isSuccessful) null else r.body?.string()?.takeIf { it.length < 200_000 }?.let(RelayInfo::parse)

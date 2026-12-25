@@ -119,7 +119,7 @@
     <string name="relays_account">Relays de esta cuenta</string>
     <string name="relays_account_sub">Su lista NIP-65 más los de Tansu. Se cambian en tu cliente de Nostr habitual.</string>
     <string name="relay_remove">Quitar %1$s</string>
-    <string name="relay_invalid">Eso no es una dirección de relay (wss://…)</string>
+    <string name="relay_invalid">Eso no es una dirección de relay (wss://…; ws://… solo en direcciones locales o de Tailscale)</string>
     <string name="relays_restore">Restaurar los de serie</string>
     <string name="trash">Papelera</string>
     <string name="trash_note">Copias locales de lo que borras o sobrescribes, como eventos cifrados. Nunca salen de este móvil. Al restaurar se vuelven a publicar con su cuenta.</string>
@@ -243,7 +243,7 @@
     <string name="ri_add_tansu">Añadir a los relays de Tansu</string>
     <string name="ri_open">Ver ficha</string>
     <string name="ri_add_relay">Añadir relay</string>
-    <string name="ri_none">Este relay no publica su ficha (NIP-11).</string>
+    <string name="ri_none">Sin información del relé (contesta, pero no publica su ficha NIP-11).</string>
     <string name="ri_down">El relay no ha respondido.</string>
     <string name="ri_note">Lo que el relay dice de sí mismo (NIP-11). Es voluntario y no se comprueba.</string>
     <string name="ri_fee_admission">alta</string>
@@ -524,6 +524,9 @@
     <string name="support_zap">Enviar zap</string>
     <string name="support_no_wallet">No hay ninguna cartera Lightning. Copia la dirección y pégala en tu cartera.</string>
     <string name="upd_web_note">La web se actualiza sola al abrirla. La app de Android puede avisar de versiones nuevas (Ajustes › Actualizaciones).</string>
+    <string name="ri_local">Local / Tailscale</string>
+    <string name="ri_ws_short">sin cifrar (ws://): solo en la app de Android</string>
+    <string name="ri_ws_web">Este relé no usa cifrado (ws://) y el navegador no deja conectar desde una web segura. Ábrelo desde la app de Android.</string>
     <string name="tab_data">Datos</string>
     <string name="tab_activity">Actividad</string>
     <string name="tab_relays">Relés</string>

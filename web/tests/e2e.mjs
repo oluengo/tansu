@@ -111,7 +111,7 @@ const idle = async pg => { await pg.waitForTimeout(150); await pg.waitForSelecto
 const ok = (cond, msg) => { console.log((cond ? "✓ " : "✗ ") + msg); if (!cond) failed++; };
 try {
   const ctx = await browser.newContext({ locale: "es-ES", viewport: { width: 400, height: 860 } });
-  await ctx.addInitScript({ content: readFileSync(path.join(WEB, "tests/mock.js"), "utf8") + `;window.nostr = Mock.makeExt("${SK}"); window.__TANSU_LEAK_SERVICE = "${LEAKPK}";` });
+  await ctx.addInitScript({ content: readFileSync(path.join(WEB, "tests/mock.js"), "utf8") + `;window.nostr = Mock.makeExt("${SK}"); window.__TANSU_LEAK_SERVICE = "${LEAKPK}"; window.__TANSU_HTTPS = true;` });
   await ctx.addInitScript({ content: `if (!localStorage.getItem("__seed")) localStorage.setItem("__seed", ${JSON.stringify(JSON.stringify(seed))});` });
   await ctx.route("**/nostr.js", async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()) + FAKE() }); });
   const page = await ctx.newPage();
@@ -500,6 +500,16 @@ try {
   await idle(page);
   pub = await page.evaluate(() => window.__published);
   ok(await ususPub() - ususBefore === parts.length + 1, "copia anterior de Usus restaurada (todas sus partes)");
+
+  // ---------- TAN-009: relés locales (ws://) ----------
+  await page.click(".bnav button[data-x=relays]"); await page.click("[data-a=addrelaydlg]");
+  await page.fill("#addr-in", "ws://relay.example.com"); await page.click("[data-a=addrelaygo]");
+  ok((await page.locator("#addr-err").textContent()).includes("ws://… solo en direcciones locales"), "ws:// a una dirección pública: se rechaza");
+  await page.fill("#addr-in", "ws://100.101.102.103:4869"); await page.click("[data-a=addrelaygo]");
+  ok(await page.locator(".sheet", { hasText: "el navegador no deja conectar desde una web segura" }).count() === 1, "web: aviso de ws:// en vez de «sin respuesta»");
+  ok(await page.locator(".sheet .badge", { hasText: "Local / Tailscale" }).count() === 1, "etiqueta «Local / Tailscale»");
+  ok(await page.locator(".sheet", { hasText: "Sin información del relé" }).count() === 0, "no dice «Sin información» (no se pudo preguntar)");
+  await page.click(".shade", { position: { x: 5, y: 5 } });
 
   // ---------- TAN-007: actividad que quizá no es tuya y ¿clave filtrada? ----------
   await page.click(".bnav button[data-x=tools]"); await idle(page);

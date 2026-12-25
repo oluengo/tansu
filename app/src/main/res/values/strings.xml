@@ -119,7 +119,7 @@
     <string name="relays_account">Relays of this account</string>
     <string name="relays_account_sub">Its NIP-65 list plus the Tansu relays. They are changed in your usual Nostr client.</string>
     <string name="relay_remove">Remove %1$s</string>
-    <string name="relay_invalid">That is not a relay address (wss://…)</string>
+    <string name="relay_invalid">That is not a relay address (wss://…; ws://… only for local or Tailscale addresses)</string>
     <string name="relays_restore">Restore defaults</string>
     <string name="trash">Trash</string>
     <string name="trash_note">Local copies of what you delete or overwrite, as encrypted events. They never leave this phone. Restoring publishes them again with their account.</string>
@@ -243,7 +243,7 @@
     <string name="ri_add_tansu">Add to Tansu relays</string>
     <string name="ri_open">See info</string>
     <string name="ri_add_relay">Add relay</string>
-    <string name="ri_none">This relay does not publish its info (NIP-11).</string>
+    <string name="ri_none">No relay information (it answers, but does not publish its NIP-11 sheet).</string>
     <string name="ri_down">The relay did not answer.</string>
     <string name="ri_note">What a relay says about itself (NIP-11). It is voluntary and not verified.</string>
     <string name="ri_fee_admission">admission</string>
@@ -524,6 +524,9 @@
     <string name="support_zap">Send a zap</string>
     <string name="support_no_wallet">No Lightning wallet found. Copy the address and paste it in your wallet.</string>
     <string name="upd_web_note">The web app updates by itself when you open it. The Android app can notify you of new versions (Settings › Updates).</string>
+    <string name="ri_local">Local / Tailscale</string>
+    <string name="ri_ws_short">unencrypted (ws://): Android app only</string>
+    <string name="ri_ws_web">This relay does not use encryption (ws://) and the browser does not allow connecting to it from a secure website. Open it from the Android app.</string>
     <string name="tab_data">Data</string>
     <string name="tab_activity">Activity</string>
     <string name="tab_relays">Relays</string>

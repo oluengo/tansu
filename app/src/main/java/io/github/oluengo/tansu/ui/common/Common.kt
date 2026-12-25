@@ -92,7 +92,7 @@ fun Avatar(account: Account, profile: Profile?, size: Dp = 32.dp) {
         contentAlignment = Alignment.Center,
     ) {
         Text(name.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
-        profile?.picture?.let { AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        profile?.picture?.takeIf { it.startsWith("https://") }?.let { AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
     }
 }
 

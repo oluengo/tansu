@@ -5,7 +5,23 @@
    - Lo descifrado solo vive en memoria: nunca se guarda en el navegador ni pasa por la dirección de la página.
      (Por eso Amber no usa NIP-55 por enlace en la web: devolvía el texto descifrado en la URL, que queda en el historial.) */
 "use strict";
-const N = window.TansuNostr, I18N = window.TANSU_I18N;
+const I18N = window.TANSU_I18N;
+// TAN-009: una página HTTPS no puede abrir ws:// (sin cifrar): esos relés ni se intentan y se explica por qué.
+const relayHost = u => { const r = String(u).split("://")[1]?.split("/")[0].split("@").pop() || ""; return (r.startsWith("[") ? r.slice(1, r.indexOf("]")) : r.split(":")[0]).toLowerCase(); };
+const isLocalRelay = u => {
+  const h = relayHost(u).replace(/\.$/, "");
+  if (h === "localhost" || h === "::1" || h.endsWith(".ts.net")) return true;
+  const p = h.split("."); if (p.length !== 4 || p.some(x => !/^\d{1,3}$/.test(x) || +x > 255)) return false;
+  const [a, b] = p.map(Number);
+  return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+};
+const wsBlocked = u => String(u).startsWith("ws://") && (location.protocol === "https:" || window.__TANSU_HTTPS === true); // __TANSU_HTTPS: solo pruebas
+const N = (R => Object.assign({}, R, {
+  query: (relays, ...a) => R.query(relays.filter(u => !wsBlocked(u)), ...a),
+  queryEach: async (relays, ...a) => { const ok = relays.filter(u => !wsBlocked(u)), r = ok.length ? await R.queryEach(ok, ...a) : []; return relays.map(u => r.find(x => x.url === u) || { url: u, reached: false, events: [], blocked: wsBlocked(u) }); },
+  publish: (relays, ...a) => R.publish(relays.filter(u => !wsBlocked(u)), ...a),
+  relayInfo: u => wsBlocked(u) ? Promise.resolve(null) : R.relayInfo(u),
+}))(window.TansuNostr);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LS = {
@@ -118,7 +134,8 @@ const normRelay = input => {
   if (!t || /\s/.test(t)) return null;
   const u = t.includes("://") ? t : "wss://" + t;
   const h = u.split("://")[1] || "";
-  return (u.startsWith("wss://") || u.startsWith("ws://")) && (h.includes(".") || h.startsWith("localhost")) ? u : null;
+  // wss:// siempre; ws:// (sin cifrar) solo a direcciones privadas: Tailscale, red de casa, el propio equipo (TAN-009)
+  return (u.startsWith("wss://") || (u.startsWith("ws://") && isLocalRelay(u))) && (h.includes(".") || h.startsWith("localhost")) ? u : null;
 };
 const tag = (e, n) => e.tags.find(t => t[0] === n)?.[1];
 // Como NIP-01: "kind:pubkey:d" (las listas reemplazables llevan la d vacía, con los dos puntos)
@@ -274,7 +291,9 @@ function missingAt(sn, r) {
 const roleOf = (sn, r) => sn?.own?.has(r) ? T("ri_role_nip65") : appRelays().includes(r) ? T("ri_role_tansu") : T("ri_role_other");
 function relayChips(r, sn) {
   const i = st.info[r], inAcc = sn?.relays.includes(r), b = [];
-  if (inAcc && !sn.reached.has(r)) b.push(`<span class="badge plain">${T("relay_unknown")}</span>`);
+  if (isLocalRelay(r)) b.push(`<span class="badge accent">${T("ri_local")}</span>`);
+  if (wsBlocked(r)) b.push(`<span class="badge lock">${T("ri_ws_short")}</span>`);
+  else if (inAcc && !sn.reached.has(r)) b.push(`<span class="badge plain">${T("relay_unknown")}</span>`);
   if (sn?.latency?.[r] != null) b.push(`<span class="badge">${T("ri_ms", sn.latency[r])}</span>`);
   if (i) {
     if (paidOf(i)) b.push(`<span class="badge lock">${T("ri_paid")}</span>`); else if (i.payment === false) b.push(`<span class="badge ok-b">${T("ri_free")}</span>`);
@@ -299,8 +318,9 @@ function relaySheet(r, curKey) {
   let h = `<h3>${esc(i?.name || host(r))}</h3><div class="mono small muted">${esc(r)}</div><div style="margin:8px 0">${relayChips(r, sn)}</div>`;
   if (i?.description) h += `<p>${esc(i.description)}</p>`;
   if (!known) h += `<p class="muted">${T("loading")}</p>`;
-  else if (!i) h += `<p class="muted">${T("ri_none")}</p>`;
-  if (inAcc && !sn.reached.has(r)) h += `<p class="err">${T("ri_down")}</p><button class="btn t" data-a="relayretry" data-x="${esc(r)}">${T("retry")}</button>`;
+  else if (!i && !wsBlocked(r)) h += `<p class="muted">${T("ri_none")}</p>`;
+  if (wsBlocked(r)) h += `<p class="err">${T("ri_ws_web")}</p>`;
+  else if (inAcc && !sn.reached.has(r)) h += `<p class="err">${T("ri_down")}</p><button class="btn t" data-a="relayretry" data-x="${esc(r)}">${T("retry")}</button>`;
   h += [...warnings(r), ...(signalsOf(r).lost > 0 ? [T("rel_w_lost")] : [])].map(w => `<div class="warn small">⚠ ${esc(w)}</div>`).join("");
   h += reliability(r);
   if (i) {
@@ -839,7 +859,7 @@ function relaysTab(sn, r) {
   if (!shown.length) h += `<p class="muted" style="padding:10px">${T("ri_empty_filter")}</p>`;
   h += shown.map(u => {
     const i = st.info[u], pc = sn.relays.includes(u) ? shareOf(sn, u) : null, g = ratingOf(signalsOf(u)), rej = N.rejections[u];
-    const bits = [pc != null ? pc + " %" : sn.relays.includes(u) ? T("relay_unknown") : T("rt_not_account"), paidOf(i) ? T("ri_paid") : i?.payment === false ? T("ri_free") : null, i?.auth ? T("ri_auth") : null, delOf(i) === false ? T("ri_nodel") : null].filter(Boolean);
+    const bits = [pc != null ? pc + " %" : wsBlocked(u) ? T("ri_ws_short") : sn.relays.includes(u) ? T("relay_unknown") : T("rt_not_account"), isLocalRelay(u) ? T("ri_local") : null, paidOf(i) ? T("ri_paid") : i?.payment === false ? T("ri_free") : null, i?.auth ? T("ri_auth") : null, delOf(i) === false ? T("ri_nodel") : null].filter(Boolean);
     return `<button class="row rrow rcard" data-a="relayinfo" data-x="${esc(u)}"><span class="t"><div class="n">${esc(i?.name && i.name !== host(u) ? `${i.name} · ${host(u)}` : host(u))}</div>${pc != null ? `<div class="meter"><i style="width:${pc}%"></i></div>` : ""}<div class="m">${esc(bits.join(" · "))}</div>${summaryLine(signalsOf(u))}${rej ? `<div class="warn small">⚠ ${esc(T("ri_w_reject", rej.slice(0, 100)))}</div>` : ""}</span>${starsHtml(g?.stars)}<span class="chev">›</span></button>`;
   }).join("");
   const mine = appRelays();
@@ -1161,7 +1181,7 @@ function relaysGroup(sn, events, key) {
     : x.state === "older" ? `<span class="badge lock">${T("relay_older", ago(x.at))}</span>`
     : x.state === "partial" ? `<span class="badge lock">${T("relay_partial")}</span>`
     : x.state === "missing" ? `<span class="badge plain">✕ ${T("relay_missing")}</span>`
-    : `<span class="badge">${T("relay_unknown")}</span>`;
+    : `<span class="badge">${T(wsBlocked(x.relay) ? "ri_ws_short" : "relay_unknown")}</span>`;
   const signer = canSign(acc());
   const acts = x => x.state === "unknown" ? "" : (x.state === "older" && signer ? `<button class="btn t small" data-a="cmpopen" data-x='${J({ key, relay: x.relay })}'>${T("cmp_action")}</button>` : "") + (needsSync(x) ? `<button class="btn t small" data-a="relaycopy" data-x='${J({ key, relay: x.relay })}'>${T("relay_copy_here")}</button>` : "")
     + (signer && ["current", "older", "partial"].includes(x.state) ? `<button class="btn t small danger" data-a="relaydelask" data-x='${J({ key, relay: x.relay })}'>${T("delete")}</button>` : "");

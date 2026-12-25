@@ -126,9 +126,11 @@ internal fun WarningLines(lines: List<String>) {
 /** Chips cortos de un relay: gratis/de pago, login, escritura, borrados, latencia. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RelayChips(info: RelayInfo?, ms: Long?, reached: Boolean) {
+private fun RelayChips(relay: String, info: RelayInfo?, ms: Long?, reached: Boolean) {
     val ctx = LocalContext.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // TAN-009: relés en direcciones privadas (Tailscale, red de casa, el propio móvil)
+        if (io.github.oluengo.tansu.nostr.RelayPool.isLocal(relay)) Badge(stringResource(R.string.ri_local), MaterialTheme.colorScheme.primary, Ts.colors.accentSoft)
         if (!reached) Badge(stringResource(R.string.relay_unknown), Ts.colors.danger, Ts.colors.danger.copy(alpha = 0.12f))
         ms?.let { Badge(stringResource(R.string.ri_ms, it.toInt())) }
         if (info != null) {
@@ -204,7 +206,7 @@ fun RelayInfoSheet(c: AppContainer, relay: String, current: List<Event>? = null,
             Text(info?.name ?: short(relay), style = MaterialTheme.typography.titleLarge)
             Text(relay, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ts.colors.muted)
             Spacer(Modifier.size(8.dp))
-            RelayChips(info, snap?.latency?.get(relay), reached || !inAccount)
+            RelayChips(relay, info, snap?.latency?.get(relay), reached || !inAccount)
             info?.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp)) }
             when {
                 !known -> Text(stringResource(R.string.loading), color = Ts.colors.muted, modifier = Modifier.padding(top = 10.dp))
@@ -357,7 +359,7 @@ fun RelaysScreen(c: AppContainer, snap: Snapshot, refreshing: Boolean) {
                     }
                     SummaryLine(sigs.getValue(r))
                     Spacer(Modifier.size(6.dp))
-                    RelayChips(info, snap.latency[r], !inAccount || r in snap.reached)
+                    RelayChips(r, info, snap.latency[r], !inAccount || r in snap.reached)
                     Text(stringResource(role(snap, r, tansu)), color = Ts.colors.muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
                     snap.stats(r)?.let { (cur, old, miss) ->
                         Text(stringResource(R.string.ri_stats, cur, old, miss), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))

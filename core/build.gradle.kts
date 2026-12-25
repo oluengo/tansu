@@ -14,4 +14,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Relé ws:// de prueba en 127.0.0.1 (TAN-009)
+    testImplementation(libs.okhttp.mockwebserver)
 }

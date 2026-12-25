@@ -125,7 +125,7 @@ s('relays_app_sub','Used together with each account\'s own relays (NIP-65) to re
 s('relays_account','Relays of this account','Relays de esta cuenta','Relays d\'aquest compte')
 s('relays_account_sub','Its NIP-65 list plus the Tansu relays. They are changed in your usual Nostr client.','Su lista NIP-65 más los de Tansu. Se cambian en tu cliente de Nostr habitual.','La seva llista NIP-65 més els de Tansu. Es canvien al teu client de Nostr habitual.')
 s('relay_remove','Remove %1$s','Quitar %1$s','Treu %1$s')
-s('relay_invalid','That is not a relay address (wss://…)','Eso no es una dirección de relay (wss://…)','Això no és una adreça de relay (wss://…)')
+s('relay_invalid','That is not a relay address (wss://…; ws://… only for local or Tailscale addresses)','Eso no es una dirección de relay (wss://…; ws://… solo en direcciones locales o de Tailscale)','Això no és una adreça de relay (wss://…; ws://… només en adreces locals o de Tailscale)')
 s('relays_restore','Restore defaults','Restaurar los de serie','Restaura els per defecte')
 s('trash','Trash','Papelera','Paperera')
 s('trash_note','Local copies of what you delete or overwrite, as encrypted events. They never leave this phone. Restoring publishes them again with their account.','Copias locales de lo que borras o sobrescribes, como eventos cifrados. Nunca salen de este móvil. Al restaurar se vuelven a publicar con su cuenta.','Còpies locals del que esborres o sobreescrius, com a esdeveniments xifrats. Mai no surten d\'aquest mòbil. En restaurar es tornen a publicar amb el seu compte.')
@@ -250,7 +250,7 @@ s('ri_remove_tansu','Remove from Tansu relays','Quitar de los relays de Tansu','
 s('ri_add_tansu','Add to Tansu relays','Añadir a los relays de Tansu','Afegeix als relays de Tansu')
 s('ri_open','See info','Ver ficha','Veure la fitxa')
 s('ri_add_relay','Add relay','Añadir relay','Afegeix un relay')
-s('ri_none','This relay does not publish its info (NIP-11).','Este relay no publica su ficha (NIP-11).','Aquest relay no publica la seva fitxa (NIP-11).')
+s('ri_none','No relay information (it answers, but does not publish its NIP-11 sheet).','Sin información del relé (contesta, pero no publica su ficha NIP-11).','Sense informació del relay (respon, però no publica la seva fitxa NIP-11).')
 s('ri_down','The relay did not answer.','El relay no ha respondido.','El relay no ha respost.')
 s('ri_note','What a relay says about itself (NIP-11). It is voluntary and not verified.','Lo que el relay dice de sí mismo (NIP-11). Es voluntario y no se comprueba.','El que el relay diu de si mateix (NIP-11). És voluntari i no es comprova.')
 s('ri_fee_admission','admission','alta','alta')
@@ -529,6 +529,10 @@ s('about_changes_sub','CHANGELOG on GitHub','CHANGELOG en GitHub','CHANGELOG a G
 s('support_zap','Send a zap','Enviar zap','Envia un zap')
 s('support_no_wallet','No Lightning wallet found. Copy the address and paste it in your wallet.','No hay ninguna cartera Lightning. Copia la dirección y pégala en tu cartera.','No hi ha cap cartera Lightning. Copia l\'adreça i enganxa-la a la teva cartera.')
 s('upd_web_note','The web app updates by itself when you open it. The Android app can notify you of new versions (Settings › Updates).','La web se actualiza sola al abrirla. La app de Android puede avisar de versiones nuevas (Ajustes › Actualizaciones).','El web s\'actualitza sol en obrir-lo. L\'app d\'Android pot avisar de versions noves (Configuració › Actualitzacions).')
+# ---------- TAN-009: relés locales (ws://) ----------
+s('ri_local','Local / Tailscale','Local / Tailscale','Local / Tailscale')
+s('ri_ws_short','unencrypted (ws://): Android app only','sin cifrar (ws://): solo en la app de Android','sense xifrar (ws://): només a l\'app d\'Android')
+s('ri_ws_web','This relay does not use encryption (ws://) and the browser does not allow connecting to it from a secure website. Open it from the Android app.','Este relé no usa cifrado (ws://) y el navegador no deja conectar desde una web segura. Ábrelo desde la app de Android.','Aquest relay no fa servir xifratge (ws://) i el navegador no deixa connectar-s\'hi des d\'un web segur. Obre\'l des de l\'app d\'Android.')
 P={}
 def p(k,en,es,ca): P[k]=(en,es,ca)
 p('items',('%d item','%d items'),('%d elemento','%d elementos'),('%d element','%d elements'))

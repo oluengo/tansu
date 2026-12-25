@@ -43,6 +43,12 @@ class AppContainer(app: Application) {
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .pingInterval(20, TimeUnit.SECONDS)
+        // TAN-009: sin cifrar (ws://, http://) solo a direcciones privadas (Tailscale, red de casa, el propio móvil)
+        .addNetworkInterceptor { ch ->
+            val u = ch.request().url
+            if (!u.isHttps && !RelayPool.isLocalHost(u.host)) throw java.io.IOException("cleartext not allowed: " + u.host)
+            ch.proceed(ch.request())
+        }
         .build()
     val settings = SettingsRepository(app)
     val accounts = AccountsRepository(app)

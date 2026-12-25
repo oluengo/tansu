@@ -119,7 +119,7 @@
     <string name="relays_account">Relays d\'aquest compte</string>
     <string name="relays_account_sub">La seva llista NIP-65 més els de Tansu. Es canvien al teu client de Nostr habitual.</string>
     <string name="relay_remove">Treu %1$s</string>
-    <string name="relay_invalid">Això no és una adreça de relay (wss://…)</string>
+    <string name="relay_invalid">Això no és una adreça de relay (wss://…; ws://… només en adreces locals o de Tailscale)</string>
     <string name="relays_restore">Restaura els per defecte</string>
     <string name="trash">Paperera</string>
     <string name="trash_note">Còpies locals del que esborres o sobreescrius, com a esdeveniments xifrats. Mai no surten d\'aquest mòbil. En restaurar es tornen a publicar amb el seu compte.</string>
@@ -243,7 +243,7 @@
     <string name="ri_add_tansu">Afegeix als relays de Tansu</string>
     <string name="ri_open">Veure la fitxa</string>
     <string name="ri_add_relay">Afegeix un relay</string>
-    <string name="ri_none">Aquest relay no publica la seva fitxa (NIP-11).</string>
+    <string name="ri_none">Sense informació del relay (respon, però no publica la seva fitxa NIP-11).</string>
     <string name="ri_down">El relay no ha respost.</string>
     <string name="ri_note">El que el relay diu de si mateix (NIP-11). És voluntari i no es comprova.</string>
     <string name="ri_fee_admission">alta</string>
@@ -524,6 +524,9 @@
     <string name="support_zap">Envia un zap</string>
     <string name="support_no_wallet">No hi ha cap cartera Lightning. Copia l\'adreça i enganxa-la a la teva cartera.</string>
     <string name="upd_web_note">El web s\'actualitza sol en obrir-lo. L\'app d\'Android pot avisar de versions noves (Configuració › Actualitzacions).</string>
+    <string name="ri_local">Local / Tailscale</string>
+    <string name="ri_ws_short">sense xifrar (ws://): només a l\'app d\'Android</string>
+    <string name="ri_ws_web">Aquest relay no fa servir xifratge (ws://) i el navegador no deixa connectar-s\'hi des d\'un web segur. Obre\'l des de l\'app d\'Android.</string>
     <string name="tab_data">Dades</string>
     <string name="tab_activity">Activitat</string>
     <string name="tab_relays">Relés</string>

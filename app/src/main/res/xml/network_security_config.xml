@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  TAN-009: relés locales sin cifrar (ws://), p. ej. Citrine por Tailscale. Android no deja escribir aquí rangos de
+  direcciones (100.64.0.0/10, 192.168.x…), así que el sistema permite tráfico sin cifrar y Tansu lo limita en su
+  código: ws:// y http:// solo a direcciones privadas (RelayPool.isLocalHost, comprobado en cada conexión, también
+  en las redirecciones). A cualquier otra dirección, solo wss:// y https://. Las fotos de perfil, solo por https://.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

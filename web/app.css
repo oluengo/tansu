@@ -234,3 +234,4 @@ pre.code{margin:0;padding:12px;font-size:12px;white-space:pre-wrap;word-break:br
 .group.sus{padding:4px 8px}.group.sus .acts{display:flex;gap:6px;justify-content:flex-end;margin:0 4px 6px}
 /* TAN-008: Ajustes — el bloque propio de Tansu, arriba y destacado */
 .group.settop{border:1.5px solid color-mix(in srgb,var(--accent) 35%,transparent)}.settag{color:var(--accent);font-weight:600;padding:6px 10px 0}
+.badge.accent{background:var(--accent-soft);color:var(--accent)}
