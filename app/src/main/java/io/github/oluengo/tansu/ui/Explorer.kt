@@ -158,6 +158,7 @@ fun ExplorerScreen(
         }, onBack = if (root) null else back)
         else TopBar(
             route, account, profiles[account.pubkey], st.snapshot, back, onAccounts, onSettings, root = root,
+            onLeak = { go(Route.Leak) }, onRemove = { c.removeAccount(account.pubkey) },
             onSelect = if (selRoute && snap != null && (!root || route == Route.Home)) ({ sel.start(emptyList()) }) else null,
             onSearch = if (route is Route.ActFolder) ({ actSearch = !actSearch; if (!actSearch) actQ = "" }) else if (root && route != Route.Tools && route != Route.Relays) ({ go(Route.Search("")) }) else null,
         )
@@ -179,6 +180,10 @@ fun ExplorerScreen(
                 is Route.ActFolder -> ActFolderScreen(c, snap, route.k, actF, { actF = it }, actQ, { actQ = it }, actSearch, risky, go, sel)
                 is Route.Ev -> EvScreen(c, account, route.id, back)
                 Route.Tools -> ToolsScreen(c, snap, risky.size, go)
+                Route.Leak -> LeakScreen(c, account, back)
+                Route.Sus -> SusScreen(c, account, go)
+                Route.MyApps -> MyAppsScreen(c, back)
+                is Route.NotMine -> NotMineScreen(c, account, route.key, go, back)
                 Route.Trash -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     io.github.oluengo.tansu.ui.settings.TrashSection(c)
                 }
@@ -187,7 +192,10 @@ fun ExplorerScreen(
         }
         }
         if (selecting && selRoute && snap != null) GroupActionBar(c, account, snap, sel, folder = (route as? Route.ActFolder)?.let { actList(snap, it.k, actF, actQ, risky) })
-        else TabBar(tab, risky.isNotEmpty(), onTab)
+        else {
+            val sus = remember(st.snapshot, st.myApps, st.susTick) { c.explorer.notices().isNotEmpty() }
+            TabBar(tab, risky.isNotEmpty() || sus, onTab)
+        }
     }
 }
 
@@ -218,7 +226,10 @@ private fun TopBar(
     route: Route, account: Account, profile: io.github.oluengo.tansu.data.Profile?, snap: Snapshot?,
     back: () -> Unit, onAccounts: () -> Unit, onSettings: () -> Unit, root: Boolean = route == Route.Home,
     onSelect: (() -> Unit)? = null, onSearch: (() -> Unit)? = null,
+    onLeak: () -> Unit = {}, onRemove: () -> Unit = {},
 ) {
+    var menu by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(start = if (root) 12.dp else 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -239,8 +250,33 @@ private fun TopBar(
         }
         if (onSearch != null) IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, stringResource(if (route is Route.ActFolder) R.string.act_q else R.string.sa_title)) }
         if (onSelect != null) IconButton(onClick = onSelect) { Icon(Icons.Outlined.Checklist, stringResource(R.string.sel_start)) }
-        if (root) IconButton(onClick = onSettings) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.settings)) }
+        // ⋮: la cuenta (cambiar, ¿clave filtrada?, quitar) y Ajustes (TAN-007, como en la demo)
+        if (root) Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.settings)) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Avatar(account, profile, 32.dp)
+                    Column {
+                        Text(accountName(account, profile), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(io.github.oluengo.tansu.nostr.Nip19.shortNpub(account.pubkey), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text(stringResource(R.string.acc_switch)) }, onClick = { menu = false; onAccounts() })
+                if (account.canSign) DropdownMenuItem(text = { Text("🔑 " + stringResource(R.string.leak_menu)) }, onClick = { menu = false; onLeak() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.acc_remove), color = Ts.colors.danger) }, onClick = { menu = false; removing = true })
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, onClick = { menu = false; onSettings() })
+            }
+        }
     }
+    if (removing) AlertDialog(
+        onDismissRequest = { removing = false },
+        title = { Text(stringResource(R.string.remove_account_title, accountName(account, profile))) },
+        text = { Text(stringResource(R.string.remove_account_body)) },
+        confirmButton = { TextButton(onClick = { removing = false; onRemove() }) { Text(stringResource(R.string.remove), color = Ts.colors.danger) } },
+        dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -253,6 +289,10 @@ private fun title(route: Route, snap: Snapshot?): String = when (route) {
     Route.Activity -> stringResource(R.string.tab_activity)
     Route.Tools -> stringResource(R.string.tab_tools)
     Route.Trash -> stringResource(R.string.trash)
+    Route.Leak -> stringResource(R.string.leak_title)
+    Route.Sus -> stringResource(R.string.sus_title)
+    Route.MyApps -> stringResource(R.string.myapps_title)
+    is Route.NotMine -> stringResource(R.string.sus_notmine)
     is Route.ActFolder -> actFolderLabel(route.k)
     is Route.Ev -> snap?.activity?.events?.get(route.id)?.let { actFolderLabel(io.github.oluengo.tansu.data.Activity.folderOf(it)) } ?: ""
     Route.Risk -> stringResource(R.string.risk_title)

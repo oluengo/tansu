@@ -448,6 +448,19 @@ class Vault(private val pool: RelayPool) {
         }
     }
 
+    // ---------- ¿Clave filtrada? (TAN-007) ----------
+
+    /** Petición al servicio de BigBrotr (5300), firmada por la cuenta, solo a los relés del servicio. */
+    suspend fun leakRequest(crypto: AccountCrypto): Event =
+        publish(crypto, Leak.RELAYS, EventSigning.unsigned(crypto.pubkey, Leak.REQUEST, Leak.requestTags(), "check", now()))
+
+    /** La respuesta (6300) a [req], si ya está: la que cita la petición o, si no, la más nueva. */
+    suspend fun leakAnswer(req: Event, timeoutMs: Long): Event? =
+        pool.query(Leak.RELAYS, listOf(Filter(kinds = listOf(Leak.RESPONSE), authors = listOf(Leak.SERVICE), tags = mapOf("p" to listOf(req.pubkey)), since = req.createdAt - 5)), timeoutMs)
+            .filter { EventSigning.verify(it) }
+            .sortedWith(compareByDescending<Event> { req.id in it.tagValues("e") }.thenByDescending { it.createdAt })
+            .firstOrNull()
+
     private suspend fun publish(crypto: AccountCrypto, relays: List<String>, unsigned: Event): Event {
         val signed = crypto.sign(unsigned) ?: throw VaultException(VaultException.Reason.NEEDS_SIGNER)
         if (!EventSigning.verify(signed) || signed.pubkey != crypto.pubkey) throw VaultException(VaultException.Reason.NEEDS_SIGNER)

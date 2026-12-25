@@ -600,6 +600,7 @@ internal fun ToolsScreen(c: AppContainer, snap: Snapshot, riskCount: Int, go: (R
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
         if (st.actLoading) Text(stringResource(R.string.act_loading), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
         ToolRow("⚠", stringResource(R.string.tl_risk, riskCount.toString()), stringResource(R.string.tl_risk_sub), warn = riskCount > 0) { go(Route.Risk) }
+        SusToolRow(c) { go(Route.Sus) }
         Section(stringResource(R.string.tl_copy))
         ToolRow("⇩", stringResource(R.string.tl_export), stringResource(R.string.tl_export_sub)) {
             exportAll.launch("tansu-${Nip19.shortNpub(snap.pubkey).replace("…", "-")}-${java.time.LocalDate.now()}.jsonl")

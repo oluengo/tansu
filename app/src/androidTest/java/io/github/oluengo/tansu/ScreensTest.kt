@@ -89,8 +89,12 @@ class ScreensTest {
 
         tap(text(s(R.string.tab_relays), false)); waitFor(text("10.0.2.2")); shot("07-reles")
         tap(text(s(R.string.tab_tools), false)); waitFor(text(s(R.string.tl_export), false)); shot("08-herramientas")
+        // TAN-007: actividad que quizá no es tuya (cuenta de solo lectura: sin «Mis apps»)
+        tap(text(s(R.string.tl_sus, "").trimEnd(' ', '·'))); waitFor(text(s(R.string.sus_intro), false)); shot("09-quiza-no-es-tuya")
+        back()
         tap(text(s(R.string.tab_data), false)); waitFor(text("Wavestr"))
-        tap(hasContentDescription(s(R.string.settings))); shot("09-ajustes")
+        tap(hasContentDescription(s(R.string.settings))); waitFor(text(s(R.string.acc_switch), false)); shot("10-menu")
+        tap(text(s(R.string.settings), false)); shot("11-ajustes")
     }
 
     companion object {

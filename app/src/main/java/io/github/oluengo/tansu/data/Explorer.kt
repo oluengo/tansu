@@ -63,9 +63,19 @@ class Explorer(
         val replies: Map<String, List<Event>> = emptyMap(),
         val repliers: Map<String, Replier> = emptyMap(),
         val counts: Map<String, List<Int>> = emptyMap(),
+        /** ¿Clave filtrada? (TAN-007): la comprobación en curso o su resultado (solo en memoria). */
+        val leak: LeakState? = null,
+        /** «Mis apps» por cuenta (TAN-007): ausente = aún sin leer; apps = null = aún sin elegir. */
+        val myApps: Map<String, MyAppsState> = emptyMap(),
+        /** Cambia al marcar «Es mío» (para volver a pintar). */
+        val susTick: Int = 0,
     ) {
         val snapshot: Snapshot? get() = (load as? Load.Ready)?.snapshot
     }
+
+    enum class LeakPhase { INTRO, SIGN, WAIT, TIMEOUT, SAFE, LEAKED }
+    data class LeakState(val pubkey: String, val phase: LeakPhase, val t0: Long = 0, val result: Leak.Result? = null, val at: Long = 0, val error: Throwable? = null)
+    data class MyAppsState(val loading: Boolean = false, val apps: Set<String>? = null, val readOnly: Boolean = false)
 
     /** Paso actual de una operación larga (p. ej. «3 de 5» firmas). */
     data class Progress(val step: Int, val total: Int)
@@ -608,6 +618,115 @@ class Explorer(
             todo.forEach { e -> _progress.value = Progress(++step, total); if (runCatching { vault.copyTo(listOf(r), listOf(e)) }.isSuccess) { done++; markAt(r, listOf(e), true) } }
             RelayOutcome(r, done, todo.size - done, if (done < todo.size) pool.rejections[r] else null)
         }
+    }
+
+    // ---------- ¿Clave filtrada? (TAN-007) ----------
+
+    private var leakJob: kotlinx.coroutines.Job? = null
+
+    /** Abre la pantalla: si no hay una comprobación en marcha para esta cuenta, empieza por el aviso. */
+    fun leakOpen() {
+        val pk = _state.value.pubkey ?: return
+        val l = _state.value.leak
+        if (l?.pubkey != pk || l.phase !in setOf(LeakPhase.SIGN, LeakPhase.WAIT)) _state.update { it.copy(leak = LeakState(pk, LeakPhase.INTRO)) }
+    }
+
+    /** Firma la petición, la manda a los relés del servicio y espera la respuesta hasta [Leak.TIMEOUT_S]. Nunca da nada por bueno. */
+    fun leakCheck() {
+        val a = accounts.current ?: return
+        if (!a.canSign) return
+        leakJob?.cancel()
+        _state.update { it.copy(leak = LeakState(a.pubkey, LeakPhase.SIGN)) }
+        leakJob = scope.launch {
+            val crypto = signer.crypto(a)
+            val req = try { vault.leakRequest(crypto) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                val offline = (e as? VaultException)?.reason == VaultException.Reason.OFFLINE
+                _state.update { it.copy(leak = if (offline) LeakState(a.pubkey, LeakPhase.TIMEOUT, error = e) else LeakState(a.pubkey, LeakPhase.INTRO, error = e)) }
+                return@launch
+            }
+            val t0 = System.currentTimeMillis()
+            _state.update { it.copy(leak = LeakState(a.pubkey, LeakPhase.WAIT, t0)) }
+            var out = LeakState(a.pubkey, LeakPhase.TIMEOUT)
+            while (System.currentTimeMillis() - t0 < Leak.TIMEOUT_S * 1000) {
+                val left = Leak.TIMEOUT_S * 1000 - (System.currentTimeMillis() - t0)
+                val ans = try { vault.leakAnswer(req, left.coerceIn(1000, 6000)) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                if (ans != null) {
+                    val r = try { crypto.nip44Decrypt(ans.content, Leak.SERVICE)?.let(Leak::parse) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                    if (r != null) {
+                        val at = System.currentTimeMillis()
+                        out = LeakState(a.pubkey, if (r.status == Leak.Status.LEAKED) LeakPhase.LEAKED else LeakPhase.SAFE, t0, r, at)
+                        runCatching { leakFile(a.pubkey)?.let { f -> f.parentFile?.mkdirs(); f.writeText("$at ${r.status.name.lowercase()}") } }
+                    }
+                    break
+                }
+                if (System.currentTimeMillis() - t0 < Leak.TIMEOUT_S * 1000 - 3000) kotlinx.coroutines.delay(3000) else break
+            }
+            if (_state.value.leak?.pubkey == a.pubkey) _state.update { it.copy(leak = out) }
+        }
+    }
+
+    private fun leakFile(pk: String) = activityDir?.let { java.io.File(it, "leak-$pk.txt") }
+
+    /** Fecha (ms) y resultado de la última comprobación; es lo único que se guarda. */
+    fun lastLeak(pk: String): Pair<Long, Boolean>? = runCatching {
+        leakFile(pk)?.takeIf { it.exists() }?.readText()?.trim()?.split(' ')?.let { (at, s) -> at.toLong() to (s == "leaked") }
+    }.getOrNull()
+
+    // ---------- Actividad que quizá no es tuya (TAN-007) ----------
+
+    /** «Mis apps» de la cuenta activa: se lee y descifra de su copia NIP-78 (tansu/my-apps) una vez por sesión. */
+    fun loadMyApps() {
+        val a = accounts.current ?: return
+        val snap = _state.value.snapshot ?: return
+        if (snap.pubkey != a.pubkey || a.pubkey in _state.value.myApps) return
+        val e = snap.entries.firstOrNull { it.d == MyApps.D }
+        if (e == null || !a.canSign) { _state.update { it.copy(myApps = it.myApps + (a.pubkey to MyAppsState(readOnly = !a.canSign && e != null))) }; return }
+        _state.update { it.copy(myApps = it.myApps + (a.pubkey to MyAppsState(loading = true))) }
+        scope.launch {
+            val apps = try { MyApps.decode(vault.open(e, signer.crypto(a)).text) } catch (ex: CancellationException) { throw ex } catch (_: Exception) { null }
+            _state.update { it.copy(myApps = it.myApps + (a.pubkey to MyAppsState(apps = apps))) }
+        }
+    }
+
+    suspend fun saveMyApps(apps: Collection<String>): Result<Unit> = attempt {
+        val a = account()
+        if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
+        val snap = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
+        val text = MyApps.encode(apps)
+        vault.write(signer.crypto(a), snap.relays, MyApps.D, text, null)
+        _state.update { it.copy(myApps = it.myApps + (a.pubkey to MyAppsState(apps = MyApps.decode(text))), opened = it.opened - MyApps.D) }
+        reloadNow()
+    }
+
+    private fun susFile(pk: String) = activityDir?.let { java.io.File(it, "sus-$pk.json") }
+    private fun susState(pk: String): Suspicious.State = Suspicious.State.parse(runCatching { susFile(pk)?.takeIf { it.exists() }?.readText() }.getOrNull())
+    private fun susSave(pk: String, s: Suspicious.State) { runCatching { susFile(pk)?.let { f -> f.parentFile?.mkdirs(); f.writeText(s.toJson()) } } }
+
+    /** Avisos de la cuenta activa (vacío hasta que se lee la actividad). La primera vez guarda lo visto, para enseñar después qué cambió. */
+    fun notices(): List<Suspicious.Notice> {
+        val st = _state.value
+        val snap = st.snapshot ?: return emptyList()
+        val act = snap.activity ?: return emptyList()
+        val s0 = susState(snap.pubkey)
+        val s = Suspicious.remember(s0, act.events.values, snap.pubkey)
+        if (s != s0) susSave(snap.pubkey, s)
+        return Suspicious.notices(act.events.values, snap.pubkey, st.myApps[snap.pubkey]?.apps, s, System.currentTimeMillis() / 1000)
+    }
+
+    /** Apps con las que está firmada la actividad de la cuenta. */
+    fun appsUsed(): List<Suspicious.AppUse> {
+        val snap = _state.value.snapshot ?: return emptyList()
+        return Suspicious.apps(snap.activity?.events?.values.orEmpty().filter { it.pubkey == snap.pubkey })
+    }
+
+    /** «Es mío»: una app pasa a «Mis apps» (si se puede firmar); lo demás no vuelve a salir. */
+    suspend fun dismiss(n: Suspicious.Notice): Result<Unit> {
+        val pk = _state.value.pubkey ?: return Result.success(Unit)
+        val mine = _state.value.myApps[pk]?.apps
+        if (n.kind == Suspicious.Kind.APP && mine != null && accounts.current?.canSign == true) return saveMyApps(mine + n.app!!)
+        susSave(pk, Suspicious.dismiss(susState(pk), n))
+        _state.update { it.copy(susTick = it.susTick + 1) }
+        return Result.success(Unit)
     }
 
     /** Al quitar una cuenta se olvida lo que había en memoria. */

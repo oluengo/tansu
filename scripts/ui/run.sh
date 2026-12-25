@@ -10,6 +10,6 @@ adb logcat -d > shots/logcat.txt || true
 echo "=== LOGCAT"; grep -E "TansuTest|AndroidRuntime|TestRunner|okhttp|tansu" shots/logcat.txt | tail -1500; echo "=== END"
 for f in shots/*.png; do
   [ -f "$f" ] || continue
-  echo "=== SHOT $(basename "${f%.png}")"; base64 -w 0 "$f"; echo; echo "=== END"
+  echo "=== SHOT $(basename "${f%.png}")"; base64 -w 4000 "$f"; echo "=== END"
 done
 exit $rc

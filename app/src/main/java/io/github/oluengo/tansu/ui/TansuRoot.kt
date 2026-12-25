@@ -71,6 +71,10 @@ sealed interface Route {
     data class Ev(val id: String) : Route
     data object Tools : Route
     data object Trash : Route
+    data object Leak : Route
+    data object Sus : Route
+    data object MyApps : Route
+    data class NotMine(val key: String) : Route
 }
 
 /** Las 4 pestañas de abajo: Datos · Actividad · Relés · Herramientas. */
