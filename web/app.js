@@ -31,7 +31,7 @@ const LS = {
 };
 const BETA = location.pathname.includes("/beta/");
 const P = BETA ? "tansu-beta." : "tansu."; // los datos de la beta van aparte
-const VERSION = "0.4.0" + (BETA ? " beta" : "");
+const VERSION = "0.5.0" + (BETA ? " beta" : "");
 
 // ---------- Idioma ----------
 const LANGS = ["ca", "es", "en"];
@@ -2143,7 +2143,7 @@ function settings(sec) {
       view: `${T("accent_" + st.settings.accent)} · ${T(LS.get(P + "view", "visual") === "code" ? "view_code" : "view_visual")}`,
       language: { ca: "Català", es: "Español", en: "English" }[LS.get(P + "lang", null)] || T("lang_system"),
       theme: T("theme_" + (st.settings.theme === "system" ? "system" : st.settings.theme)),
-      signer: a ? methodLabel(a.method) : "", relays: TP("relays_count", sn ? sn.relays.length : appRelays().length),
+      signer: a ? methodLabel(a.method) : "", relays: TP("g_relays", sn ? sn.relays.length : appRelays().length),
       updates: T("upd_sum_web"), privacy: T("priv_sum"), version: T("version", VERSION), code: T("code_sum"), support: T("support_sum"),
     };
     return SET_BLOCKS.map(([label, b], bi) => `${label ? `<div class="sec">${T(label)}</div>` : ""}<div class="group${bi === 0 ? " settop" : ""}" style="padding:4px 8px">${bi === 0 ? `<div class="small settag">${T("set_tansu")}</div>` : ""}${b.map((x, i) => `${i ? '<hr class="divider">' : ""}<button class="row" data-a="sec" data-x="${x}"><span class="ico">${SET_ICON[x]}</span><span class="t"><div class="n">${T(SET_NAME[x])}</div><div class="m">${esc(sum[x])}</div></span><span class="chev">›</span></button>`).join("")}</div>`).join("");

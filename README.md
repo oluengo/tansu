@@ -30,10 +30,18 @@
 - **Search everywhere:** by name in every account and folder and, if you want, inside the decrypted content (never indexed).
 - **Compare versions** between relays (Visual and Code) before overwriting an older copy.
 - **Four tabs:** Data, Activity, Relays and Tools.
+- **Leaked key?** Asks BigBrotr's service (by hand, signed by your signer, never your nsec) whether your key appears in known leaks.
+- **Activity that may not be yours:** apps you don't use («My apps», encrypted in NIP-78) and recent changes to your profile, follows and relays.
+- **Local relays (ws://)** on Android, only to private addresses (Tailscale, home network), labelled «Local / Tailscale».
+- **New version notices** (Android, off by default): at most once a day, when you open it; nothing is downloaded or installed.
 - **Activity:** everything the account has signed (notes, articles, media, reposts, reactions, zaps, DMs, profile and lists, deletions, other kinds), in five groups, with filters by year, text search, a dot per relay, reply counts and «only in cache» for what no relay keeps any more.
 - **The same sheet for everything:** Content · Relays · Replies. In each note, the replies with spam hints; «It's spam» mutes the authors in the private part of your mute list (kind 10000). Reporting them (NIP-56, public) is optional and off by default.
 - **Tools:** items at risk, export everything to `.jsonl`, upload it again from a file, choose by age, resend your deletions to the relays that still keep the deleted items, and the trash.
 - Light, dark or automatic theme, accent colour and editable relays.
+
+## Latest version
+
+**0.5.0** — activity in four tabs, spam in replies, «Leaked key?», «Activity that may not be yours», common Settings, new version notices and local ws:// relays. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
 
 ## Install
 
@@ -50,6 +58,8 @@ APK certificate SHA-256 fingerprint (also in Settings → About): `E3:71:51:7A:B
 - **Never publishes anything readable:** everything Tansu writes is encrypted with NIP-44 for the account itself. Unencrypted data can be viewed but not edited.
 - **Never sees your nsec:** Amber (NIP-55), the browser extension (NIP-07) or a bunker (NIP-46) sign and encrypt.
 - **Activity cache:** what the account has signed (already public or already encrypted, as the relays return it) is kept on this device so «only in cache» items can be uploaded again. It never leaves the device unless you upload or export it.
+- **Leaked key?** Only when you ask: the question is published signed by the account to the service's relays; the answer comes encrypted for you.
+- **Updates:** off by default; with them on, Tansu only contacts api.github.com, once a day, and sends nothing about you.
 - **Spam:** muting goes to the encrypted part of your mute list. Nothing is added to any public list; a NIP-56 report is published only if you tick it.
 - Decrypted content only lives in memory while the app is open. No servers of its own, no trackers: just your relays.
 

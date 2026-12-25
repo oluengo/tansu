@@ -27,11 +27,17 @@ description: |
   - **Items at risk:** what is only on one relay, only on low-rated relays, or lost by a relay, with "choose and copy".
   - **Search everywhere:** by name in every account and folder and, if you want, inside the decrypted content (never indexed).
   - **Compare versions** between relays (Visual and Code) before overwriting an older copy.
+  - **Activity:** everything the account has signed, in five groups, with replies and spam hints inside each note («It's spam» mutes in private; reporting is optional).
+  - **Leaked key?** Asks BigBrotr's service, by hand and signed by your signer, whether your key appears in known leaks.
+  - **Activity that may not be yours:** apps that are not yours and recent changes to your profile, follows and relays.
+  - **Local relays (ws://)** only to private addresses (Tailscale, home network), labelled «Local / Tailscale».
+  - **New version notices**, off by default: at most once a day when you open it, never in the background.
 
   **Privacy**
 
   - Never publishes anything readable: everything Tansu writes is encrypted with NIP-44 for the account itself.
   - Never sees your nsec: Amber (NIP-55) or a bunker (NIP-46) sign and encrypt.
+  - Connects only to your relays, BigBrotr's service when you ask, and GitHub if new version notices are on.
   - Decrypted content only lives in memory while the app is open. No servers of its own, no trackers: just your relays.
 
   Also in the browser: https://oluengo.github.io/tansu/app/
@@ -40,7 +46,7 @@ description: |
 license: MIT
 website: https://oluengo.github.io/tansu/
 tags: [nostr, backup, privacy, files, encryption, tools]
-supported_nips: ["09", "11", "19", "44", "46", "51", "55", "65", "66", "78"]
+supported_nips: ["09", "11", "19", "44", "46", "51", "55", "56", "65", "66", "78", "90"]
 
 icon: https://raw.githubusercontent.com/oluengo/tansu/main/docs/brand/tansu-icon.png
 images:

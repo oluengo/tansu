@@ -1,13 +1,19 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0]
 
-- Four tabs at the bottom: Data, Activity, Relays and Tools. Settings keeps accounts, appearance and about; Tansu's relays and the trash move to Relays and Tools. (TAN-006)
+- Four tabs at the bottom: Data, Activity, Relays and Tools. Tansu's relays move to the Relays tab and the trash to Tools. (TAN-006)
 - Activity: everything the account has signed, in five groups (public, interactions, private, account, system) and ten folders. Each folder has filters (posts, replies, with replies, by year, at risk), text search, a dot per relay, reply counts, «N spam?» and «only in cache» (kept on this device but on no relay). Multi-select with shortcuts (all, before a date, the whole folder, only those on one relay) and the usual Copy to / Delete from relays. (TAN-006)
 - The same sheet for everything: Content · Relays · Replies. Counts (♥, zaps, reposts) only for what others send. (TAN-006)
 - Replies and spam inside each note: hints (no profile, new account, same text repeated, links), never marked by themselves. «It's spam (N)» mutes the authors in the private part of your mute list (kind 10000); «Report them (NIP-56, public)» is unchecked by default. Nothing is added to any public spambot list. (TAN-006)
 - Relays tab: what percentage of everything you have signed each relay keeps. (TAN-006)
 - Tools: items at risk, export everything (`.jsonl`), upload again from a file (only this account's events, as they were signed), choose by age, resend your deletions to relays that still have the deleted items (never deletions you made only on some relays), and the trash. Read-only accounts can only view and export. (TAN-006)
+
+- Leaked key? In ⋮ › the account: Tansu asks BigBrotr's service whether the account's key appears in the leaks it knows about. Always by hand, with a notice first: the question is published signed by the account (signed by your signer; the nsec is never asked for) and only to the service's 4 relays. The answer comes encrypted only for you; if there is none in 60 s, «The service is not answering», without assuming anything. If leaked: where it appeared and what to do. Only the date and result of the last check are kept. (TAN-007)
+- Activity that may not be yours, in Tools (with a dot on the tab): events signed with apps that are not in «My apps» (`client` tag; events without it are not flagged) and changes from the last 7 days to the profile, follows and relays, deletions and zaps sent. «It's mine» hides it; «Not mine» explains what to do. «My apps» is saved encrypted for the account (NIP-78, `tansu/my-apps`), so it is the same on Android and on the web. (TAN-007)
+- Settings in the same order as Usus, Wavestr and Mimamori: Tansu (Accounts and View, highlighted), General (Language and Theme), Nostr (Account and Relays), Updates, Privacy («What Tansu connects to») and About (Version and what's new, Code and licence, Support the creator ⚡ with copy and «Send a zap»). ⋮ now opens the account menu (switch, leaked key?, remove) and Settings. (TAN-008)
+- New version notices (Android only), off by default: Settings › Updates › «Notify me of new versions». With it on, Tansu checks GitHub (api.github.com) at most once a day when you open it, never in the background, and sends none of your data; the stable app compares with the latest stable release and the beta with the beta. A notification opens that release's page in the browser (nothing is downloaded or installed); on Android 13+ the notification permission is asked only when you turn it on. «Check now» works even with notices off. Tansu asks once, after installing or updating. On the web, Updates says the web updates by itself. (TAN-008)
+- Local relays without encryption (ws://) on Android, such as Citrine over Tailscale: allowed only to private addresses (Tailscale 100.64.0.0/10 and *.ts.net, home networks 10.x, 172.16–31.x and 192.168.x, and the phone itself), with their NIP-11 info over http:// to those same addresses. Any other address, only wss://. They are labelled «Local / Tailscale». On the web (a secure page cannot open ws://), the relay says so instead of «no answer» and points to the Android app. A relay that answers but has no NIP-11 sheet says «No relay information». (TAN-009)
 
 ## [0.4.0]
 

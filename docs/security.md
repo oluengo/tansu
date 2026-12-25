@@ -24,6 +24,10 @@
 6. **Activity cache (since TAN-006).** Tansu keeps on the device a copy of the events the account has signed, exactly as the relays return them (public ones stay public, DMs stay encrypted). Anyone with access to the device or the browser profile can read the public ones. It is never uploaded unless you choose to.
 7. **Reporting spam is public.** A NIP-56 report (kind 1984) says who reported whom. That is why it is off by default; muting goes to the encrypted part of your mute list.
 
+8. **«Leaked key?» (TAN-007) is public metadata.** The question (kind 5300) is signed by the account and published on the service's 4 relays: they and the service can see that this account asked. «Not on its list» only covers the leaks the service knows.
+9. **Unencrypted local relays (TAN-009).** On Android, ws:// and http:// are allowed only to private addresses (Tailscale 100.64.0.0/10 and *.ts.net, 10.x, 172.16–31.x, 192.168.x, localhost/127.x). On your home network, anyone on that network can read what goes to such a relay; over Tailscale the tunnel itself is encrypted. Everything else is wss:// / https:// only (checked in every connection, also on redirects). Profile pictures load only over https://.
+10. **New version notices (TAN-008).** Off by default. With them on, Tansu contacts api.github.com at most once a day; GitHub sees your IP address, nothing else is sent.
+
 ## Recommendations
 
 - An account **only for backups**, separate from your social one, with the nsec only in Amber.

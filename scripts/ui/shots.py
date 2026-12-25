@@ -5,7 +5,7 @@ out = sys.argv[2]; os.makedirs(out, exist_ok=True)
 name, buf, logcat = None, [], []
 mode = None
 for line in log.splitlines():
-    t = line.split("\t", 2)[-1]
+    t = line.split("\t", 2)[-1].replace("\ufeff", "")
     t = t.split(" ", 1)[1] if t[:4].isdigit() and " " in t else t
     if t.startswith("=== SHOT "): mode, name = "shot", t[9:].strip(); buf = []; continue
     if t.startswith("=== LOGCAT"): mode = "log"; continue

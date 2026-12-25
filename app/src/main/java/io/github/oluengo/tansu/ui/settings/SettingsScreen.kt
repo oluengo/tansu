@@ -165,8 +165,7 @@ private fun Index(c: AppContainer, onOpen: (Section) -> Unit) {
         Section.LANGUAGE -> lang
         Section.THEME -> theme
         Section.SIGNER -> acc.current?.let { ctx.getString(methodLabel(it.method)) }.orEmpty()
-        Section.RELAYS -> st.snapshot?.let { ctx.resources.getQuantityString(R.plurals.relays_count, it.relays.size, it.relays.size) }
-            ?: ctx.resources.getQuantityString(R.plurals.relays_count, (s.appRelays ?: RelayPool.BUILTIN).size, (s.appRelays ?: RelayPool.BUILTIN).size)
+        Section.RELAYS -> (st.snapshot?.relays?.size ?: (s.appRelays ?: RelayPool.BUILTIN).size).let { ctx.resources.getQuantityString(R.plurals.g_relays, it, it) }
         Section.UPDATES -> ctx.getString(if (s.updates) R.string.upd_sum_on else R.string.upd_sum_off)
         Section.PRIVACY -> ctx.getString(R.string.priv_sum)
         Section.VERSION -> ctx.getString(R.string.version, versionLabel)

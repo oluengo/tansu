@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.core.app.ActivityScenario
@@ -54,7 +55,9 @@ class ScreensTest {
 
     private fun tap(m: SemanticsMatcher) {
         waitFor(m)
-        compose.onAllNodes(m, useUnmergedTree = true)[0].performClick()
+        val n = compose.onAllNodes(m, useUnmergedTree = true)[0]
+        runCatching { n.performScrollTo() }
+        n.performClick()
         compose.waitForIdle()
     }
 
