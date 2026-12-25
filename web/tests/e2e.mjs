@@ -36,13 +36,16 @@ for (const e of KFX.events.filter(e => ["kiroku/.bitacora", "kiroku/tasks"].incl
 const F1 = hexToBytes("11".repeat(32)), F2 = hexToBytes("22".repeat(32)), MON = hexToBytes("33".repeat(32));
 const T0 = Math.floor(Date.now() / 1000);
 seed.push(
-  ev(3, [["p", getPublicKey(F1)], ["p", getPublicKey(F2)]], ""),
+  // con dos «p» mal formadas (como las que dejan otras apps): no cuentan ni hacen fallar nada
+  ev(3, [["p", getPublicKey(F1)], ["p", getPublicKey(F2)], ["p", "npub1malformada"], ["p", getPublicKey(F1).toUpperCase()]], ""),
   finalizeEvent({ kind: 10002, created_at: T0, tags: [["r", "wss://relay.damus.io"], ["r", "wss://nos.lol/"]], content: "" }, F1),
   finalizeEvent({ kind: 10002, created_at: T0, tags: [["r", "wss://relay.damus.io"]], content: "" }, F2),
   finalizeEvent({ kind: 0, created_at: T0 - 50, tags: [], content: JSON.stringify({ name: "ana" }) }, F2),
   // «Te siguen»: ana (a la que sigues) y una cuenta sin perfil a la que no sigues
   finalizeEvent({ kind: 3, created_at: T0 - 40, tags: [["p", PK], ["p", getPublicKey(F1)]], content: "" }, F2),
   finalizeEvent({ kind: 3, created_at: T0 - 30, tags: [["p", PK]], content: "" }, hexToBytes("77".repeat(32))),
+  finalizeEvent({ kind: 0, created_at: T0 - 30, tags: [], content: JSON.stringify({ name: 5, display_name: ["x"] }) }, hexToBytes("77".repeat(32))),
+  finalizeEvent({ kind: 0, created_at: T0 - 30, tags: [], content: "null" }, MON),
   finalizeEvent({ kind: 30166, created_at: T0 - 600, tags: [["d", "wss://relay.damus.io/"], ["rtt-open", "150"]], content: "" }, MON),
   finalizeEvent({ kind: 30166, created_at: T0 - 900, tags: [["d", "wss://nos.lol/"], ["rtt-open", "300"]], content: "" }, MON),
 );
@@ -50,7 +53,7 @@ seed.push(
 const B1 = hexToBytes("44".repeat(32)), B2 = hexToBytes("55".repeat(32)), LNS = hexToBytes("66".repeat(32));
 const n1 = ev(1, [], "Probando el nuevo diseño del blog. Más limpio y con menos ruido.", T0 - 3600);
 const n2 = ev(1, [["e", "ff".repeat(32), "", "reply"], ["p", getPublicKey(F2)]], "Gracias! La versión 0.12 lo arregla", T0 - 7200);
-const n3 = ev(1, [["client", "Amethyst"]], "Radio nueva en Wavestr: jazz desde Lisboa", T0 - 9000);
+const n3 = ev(1, [["client", "Amethyst"], ["p", "no-es-una-clave"], ["p", getPublicKey(MON)]], "Radio nueva en Wavestr: jazz desde Lisboa", T0 - 9000);
 const n4 = ev(1, [["client", "bot-tool"]], "Buenos días Nostr", 1_704_200_000);
 const spamText = "🚀 Gana 10x con este token: t.me/moon";
 const zr = ev(9734, [["p", "ee".repeat(32)], ["amount", "21000"], ["relays", "wss://nos.lol"]], "", T0 - 500);

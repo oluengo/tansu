@@ -558,7 +558,8 @@ class Explorer(
     private val countsAsked = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** Seguidos de la cuenta (su kind 3) y silenciados (10000: público y, si ya se descifró, privado). */
-    fun follows(): Set<String> = _state.value.snapshot?.activity?.folders?.get("account")?.firstOrNull { it.kind == 3 }?.tagValues("p")?.toSet().orEmpty()
+    fun follows(): Set<String> = _state.value.snapshot?.activity?.folders?.get("account")?.firstOrNull { it.kind == 3 }?.tagValues("p")
+        ?.map { it.trim().lowercase() }?.filter { io.github.oluengo.tansu.nostr.Nip19.isHex64(it) }?.toSet().orEmpty()
     fun muted(): Set<String> {
         val st = _state.value
         val l = st.snapshot?.lists?.firstOrNull { it.kind == 10000 } ?: return emptySet()
@@ -643,7 +644,8 @@ class Explorer(
 
     // ---------- Más detalle en Actividad (TAN-010) ----------
 
-    private val peopleAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** Cuándo se pidió el perfil de cada persona (para no pedirlo en bucle). */
+    private val peopleAsked = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val refsAsked = java.util.Collections.synchronizedSet(HashSet<String>())
     private val peopleFile get() = activityDir?.let { java.io.File(it, "people.json") }
 
@@ -684,15 +686,18 @@ class Explorer(
     fun loadPeople(pubkeys: Collection<String>) {
         if (_state.value.people.isEmpty()) readPeople().takeIf { it.isNotEmpty() }?.let { m -> _state.update { it.copy(people = m + it.people) } }
         val now = System.currentTimeMillis()
-        val miss = pubkeys.filter { pk ->
+        // Solo claves válidas: una etiqueta «p» mal formada en la petición hace que el relé rechace la tanda entera
+        val miss = pubkeys.map { it.trim().lowercase() }.distinct().filter { pk ->
             val p = _state.value.people[pk]
-            pk.length == 64 && (p == null || (p.name == null && now - p.at > 24 * 3600 * 1000L)) && peopleAsked.add(pk)
-        }.distinct()
+            io.github.oluengo.tansu.nostr.Nip19.isHex64(pk) && (p == null || (p.name == null && now - p.at > 24 * 3600 * 1000L)) && now - (peopleAsked[pk] ?: 0) > 120_000 && peopleAsked.put(pk, now).let { true }
+        }
         if (miss.isEmpty()) return
         val relays = (RelayPool.INDEXERS + (_state.value.snapshot?.relays.orEmpty()) + RelayPool.DEFAULT).distinct()
         scope.launch {
-            for (part in miss.chunked(100)) {
-                val evs = try { pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(0), authors = part)), 6000) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+            for (part in miss.chunked(50)) {
+                val evs = try { pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(0), authors = part)), 8000) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+                // Si no llega nada de la tanda (relés que no contestan), no se apunta como «sin nombre»: se vuelve a pedir pasados 2 minutos
+                if (evs.isEmpty()) continue
                 val got = part.associateWith { pk ->
                     val e = evs.filter { it.pubkey == pk && io.github.oluengo.tansu.nostr.EventSigning.verify(it) }.maxByOrNull { it.createdAt }
                     val o = e?.let { Spam.profileOf(it) }

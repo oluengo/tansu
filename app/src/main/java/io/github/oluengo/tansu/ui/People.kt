@@ -127,7 +127,8 @@ internal fun PeopleScreen(c: AppContainer, snap: Snapshot, k: String, f: String,
     val ql = q.trim().lowercase()
     val list = all.filter { p -> match(p, f) && (ql.isEmpty() || (pLabelOf(c, p.pk) + " " + Nip19.hexToNpub(p.pk) + " " + (st.people[p.pk]?.nip05 ?: "")).lowercase().contains(ql)) }
         .sortedBy { pNameOf(c, it.pk).removePrefix("@").lowercase() }
-    LaunchedEffect(list.size, f, ql) { c.explorer.loadPeople(list.take(300).map { it.pk }) }
+    // Los nombres de toda la lista (no solo de lo que se ve): si no, al ordenar por nombre faltarían los de abajo
+    LaunchedEffect(all.size) { c.explorer.loadPeople(all.take(2000).map { it.pk }) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         val cell = { v: String -> if (Regex("[\",\n;]").containsMatchIn(v)) "\"" + v.replace("\"", "\"\"") + "\"" else v }

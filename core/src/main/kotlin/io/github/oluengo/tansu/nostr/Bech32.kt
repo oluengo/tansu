@@ -72,7 +72,11 @@ object Nip19 {
         return bytes.toHex()
     }
 
-    fun hexToNpub(hex: String): String = Bech32.encode("npub", hex.hexToBytes())
+    /** ¿Es una clave en hex (64 caracteres)? Las etiquetas «p» de otros pueden traer cualquier cosa. */
+    fun isHex64(s: String?): Boolean = s != null && s.length == 64 && s.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+
+    /** npub de una clave; si no es una clave válida, el texto tal cual (nunca falla). */
+    fun hexToNpub(hex: String): String = if (isHex64(hex)) Bech32.encode("npub", hex.lowercase().hexToBytes()) else hex
 
     /** Acepta npub o hex de 64 caracteres. */
     fun normalizePubkey(input: String): String? {
@@ -82,7 +86,7 @@ object Nip19 {
         return null
     }
 
-    fun shortNpub(hex: String): String = hexToNpub(hex).let { it.take(10) + "…" + it.takeLast(4) }
+    fun shortNpub(hex: String): String = if (isHex64(hex)) hexToNpub(hex).let { it.take(10) + "…" + it.takeLast(4) } else hex.take(12).ifEmpty { "?" }
 
     // TAN-010: enlaces a eventos (NIP-19 con TLV): 0 = id/clave/identificador, 1 = relé, 2 = autor, 3 = kind.
     // En el mismo orden que nostr-tools (3, 2, 1…, 0), para que Android y la web den el mismo enlace.
@@ -97,7 +101,7 @@ object Nip19 {
         Bech32.encode("naddr", tlv(3 to kindBytes(kind), 2 to author.hexToBytes(), *relayItems(relays), 0 to identifier.toByteArray(Charsets.UTF_8)))
 
     fun nprofile(pubkey: String, relays: List<String> = emptyList()): String =
-        Bech32.encode("nprofile", tlv(*relayItems(relays), 0 to pubkey.hexToBytes()))
+        Bech32.encode("nprofile", tlv(*relayItems(relays), 0 to pubkey.lowercase().hexToBytes()))
 
     /** naddr para los reemplazables con «d» (30000–39999), nprofile para el perfil, nevent para el resto. */
     fun eventCode(e: Event, relays: List<String> = emptyList()): String = when {

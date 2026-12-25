@@ -17,7 +17,7 @@ const AM = [["client", "Amethyst"]];
 
 const profile = ev(0, AM, JSON.stringify({ name: "oscar", about: "Pruebas de Tansu", picture: "" }), 2 * DAY);
 const relays = ev(10002, [["r", A], ["r", B]], "", 200 * DAY);
-const follows = ev(3, [["p", getPublicKey(F1)]], "", 400 * DAY);
+const follows = ev(3, [["p", getPublicKey(F1)], ["p", "npub1malformada"], ["p", getPublicKey(F1).toUpperCase()]], "", 400 * DAY);
 const notes = [
   ev(1, AM, "Primera nota del año: probando Tansu para ver dónde está cada cosa.", 3 * DAY),
   ev(1, AM, "Las copias de Usus y Wavestr ya salen en Datos, cada una en su carpeta.", 40 * DAY),
@@ -26,7 +26,7 @@ const notes = [
   ev(1, [["client", "bot-tool"]], "Gana sats gratis en https://example.com", 2 * DAY),
 ];
 const anaNote = ev(1, [], "Los relés pequeños también cuentan: guarda tus notas en más de uno.", 11 * DAY, F1);
-const reply = ev(1, [["e", anaNote.id, "", "reply"], ["p", getPublicKey(F1)], ...AM], "¡Totalmente de acuerdo!", 10 * DAY);
+const reply = ev(1, [["e", anaNote.id, "", "reply"], ["p", getPublicKey(F1)], ["p", "no-es-una-clave"], ...AM], "¡Totalmente de acuerdo!", 10 * DAY);
 const article = ev(30023, [["d", "relays"], ["title", "Relés, copias y riesgo"], ["summary", "Cómo no perder tus datos"], ...AM], "Texto del artículo…", 60 * DAY);
 const draft = ev(30024, [["d", "borrador"], ["title", "Borrador sin publicar"]], "…", 5 * DAY);
 const reaction = ev(7, [["e", "cd".repeat(32)], ["p", getPublicKey(F1)], ...AM], "+", 8 * DAY);
@@ -54,6 +54,7 @@ const others = [
   // «Te siguen»: ana (a la que sigues) y una cuenta sin perfil a la que no sigues
   ev(3, [["p", PK]], "", 30 * DAY, F1),
   ev(3, [["p", PK]], "", 3 * DAY, B2),
+  ev(0, [], "null", 3 * DAY, B1),
 ];
 const mine = [profile, relays, follows, ...notes, reply, article, draft, reaction, repost, deletion, zr, other, mute, ...appData];
 const onlyA = new Set([notes[3].id, article.id, appData[1].id]);

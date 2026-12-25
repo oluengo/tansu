@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Fix: Tansu no longer closes when a follow list, a note or a relay brings a malformed key (a `p` tag that is not a key, or a broken event); such entries are skipped.
+- Fix: names load again for everyone. A profile with an odd field (e.g. a name that is a number) spoiled its whole batch, and one malformed key made relays reject the batch. Now names come in batches of 50, a batch the relays don't answer is asked again after 2 minutes (not marked «no name» for a day), and NIP-05 checks no longer delay the names. Following and followers load the names of the whole list, not only the first 300.
+
 ## [0.5.1]
 
 - Activity, more complete: each event shows who and to whom (the name and the npub of the person you reply to, react to or zap, with their NIP-05 when it checks out), a piece of the note it goes to, when and with which app, and up to 3 lines of text. The sheet adds the author, the whole text with mentions as names, «Details» (exact date, type, app, mentions, tags, id, signature) and a link to the event with Copy · Share · Open. (TAN-010)

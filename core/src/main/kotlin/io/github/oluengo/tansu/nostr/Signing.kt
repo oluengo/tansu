@@ -42,7 +42,9 @@ object EventSigning {
         return e.copy(sig = Secp256k1.sign(e.id.hexToBytes(), sk).toHex())
     }
 
-    fun verify(e: Event): Boolean =
-        e.id == computeId(e.pubkey, e.createdAt, e.kind, e.tags, e.content) &&
+    /** Nunca falla: un evento mal formado (clave o firma que no son hex, o de otro tamaño) no verifica. */
+    fun verify(e: Event): Boolean = runCatching {
+        e.id == computeId(e.pubkey, e.createdAt, e.kind, e.tags, e.content) && e.sig.length == 128 && Nip19.isHex64(e.pubkey) &&
             Secp256k1.verify(e.id.hexToBytes(), e.pubkey.hexToBytes(), e.sig.hexToBytes())
+    }.getOrDefault(false)
 }

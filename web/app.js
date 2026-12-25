@@ -106,8 +106,9 @@ const snap = () => acc() && st.snaps[acc().pubkey];
 const okey = (pk, d) => pk + "|" + d;
 
 // ---------- Utilidades ----------
-const npub = hex => N.npub(hex);
-const shortNpub = hex => { const n = npub(hex); return n.slice(0, 10) + "…" + n.slice(-6); };
+/** npub de una clave; si no es una clave válida (etiquetas «p» de otros), el texto tal cual: nunca falla. */
+const npub = hex => { try { return /^[0-9a-f]{64}$/i.test(hex || "") ? N.npub(String(hex).toLowerCase()) : String(hex || "?"); } catch { return String(hex || "?"); } };
+const shortNpub = hex => { const n = npub(hex); return n.startsWith("npub1") ? n.slice(0, 10) + "…" + n.slice(-6) : n.slice(0, 12); };
 const nameOf = a => a.label || st.profiles[a.pubkey]?.name || shortNpub(a.pubkey);
 const avColor = pk => { let h = 0; for (const c of pk) h = (h * 31 + c.charCodeAt(0)) | 0; return AV_COLORS[Math.abs(h) % AV_COLORS.length]; };
 const avatar = (a, cls = "") => {
@@ -619,7 +620,7 @@ const actEv = id => actOf()?.events.get(id);
 const holdersOf = (sn, e) => sn.relays.filter(r => sn.reached.has(r) && copiesOf({ ...sn, relays: [r] }, [e])[0].state !== "missing");
 const isReply = e => e.kind === 1 && e.tags.some(t => t[0] === "e");
 /** Seguidos (kind 3 de la cuenta) y silenciados (10000: público y, si ya se descifró, privado). */
-function followsSet() { const c = (actOf()?.folders.account || []).find(e => e.kind === 3); return new Set((c?.tags || []).filter(t => t[0] === "p").map(t => t[1])); }
+function followsSet() { const c = (actOf()?.folders.account || []).find(e => e.kind === 3); return new Set((c?.tags || []).filter(t => t[0] === "p" && typeof t[1] === "string").map(t => t[1].trim().toLowerCase()).filter(pk => /^[0-9a-f]{64}$/.test(pk))); }
 function mutedSet() {
   const sn = snap(), l = sn?.lists.find(e => e.kind === 10000); if (!l) return new Set();
   return new Set([...l.tags, ...(st.listPriv[address(l)] || [])].filter(t => t[0] === "p").map(t => t[1]));
@@ -701,7 +702,7 @@ async function loadCounts(e) {
 // Nombres de las personas a las que respondes, reaccionas o haces zap (perfil, kind 0; NIP-05 solo si se comprueba),
 // la nota a la que va cada cosa (un trozo) y un enlace público a cada evento: oluengo.github.io/tansu/e/#nevent1…
 const SITE = "https://oluengo.github.io/tansu";
-const people = LS.get(P + "people", {}), peopleAsk = new Set(), refs = new Map(), refsAsk = new Set();
+const people = LS.get(P + "people", {}), peopleAsk = new Map(), refs = new Map(), refsAsk = new Set();
 const savePeople = () => { const k = Object.keys(people); if (k.length > 800) k.slice(0, k.length - 800).forEach(x => delete people[x]); LS.set(P + "people", people); };
 function personName(pk) {
   if (!pk) return "?";
@@ -725,24 +726,31 @@ async function checkNip05(pk) {
   } catch { p.nip05ok = false; }
 }
 /** Perfiles (kind 0) de las personas que salen, por tandas y en caché (en este navegador). */
+const str = v => typeof v === "string" ? v.trim() : "";
 async function loadPeople(pks) {
-  const DAY = 864e5, miss = [...new Set(pks)].filter(pk => /^[0-9a-f]{64}$/.test(pk || "") && !peopleAsk.has(pk) && (!people[pk] || (!people[pk].name && Date.now() - (people[pk].at || 0) > DAY)));
+  // Solo claves válidas (una «p» mal formada hace que el relé rechace la tanda entera) y en tandas de 50
+  const DAY = 864e5, miss = [...new Set(pks.map(pk => String(pk || "").trim().toLowerCase()))].filter(pk => /^[0-9a-f]{64}$/.test(pk) && Date.now() - (peopleAsk.get(pk) || 0) > 120e3 && (!people[pk] || (!people[pk].name && Date.now() - (people[pk].at || 0) > DAY)));
   if (!miss.length) return;
-  miss.forEach(pk => peopleAsk.add(pk));
-  const sn = snap(), relays = [...new Set([...INDEXERS, ...(sn?.relays || []), ...appRelays()])];
-  for (let i = 0; i < miss.length; i += 100) {
-    const part = miss.slice(i, i + 100);
-    try {
-      const evs = await N.query(relays, [{ kinds: [0], authors: part }], 6000);
-      for (const pk of part) {
-        const e = evs.filter(x => x.pubkey === pk && N.verify(x)).sort((a, b) => b.created_at - a.created_at)[0];
-        let o = {}; try { o = JSON.parse(e?.content || "{}"); } catch {}
-        people[pk] = { name: (o.display_name || o.name || "").trim().slice(0, 60) || null, nip05: typeof o.nip05 === "string" ? o.nip05.trim().slice(0, 100) : null, about: typeof o.about === "string" ? o.about.trim().slice(0, 300) : "", at: Date.now() };
-      }
-      render(); // los nombres, en cuanto llegan; el NIP-05 después
-      await Promise.all(part.filter(pk => people[pk]?.nip05).map(checkNip05));
-    } catch {}
+  miss.forEach(pk => peopleAsk.set(pk, Date.now()));
+  const sn = snap(), relays = [...new Set([...INDEXERS, ...(sn?.relays || []), ...appRelays()])], nips = [];
+  for (let i = 0; i < miss.length; i += 50) {
+    const part = miss.slice(i, i + 50);
+    let evs = [];
+    try { evs = await N.query(relays, [{ kinds: [0], authors: part }], 8000); } catch {}
+    // Si no llega nada de la tanda (relés que no contestan), no se apunta como «sin nombre»: se vuelve a pedir pasados 2 minutos
+    if (!evs.length) continue;
+    for (const pk of part) {
+      const e = evs.filter(x => x.pubkey === pk && N.verify(x)).sort((a, b) => b.created_at - a.created_at)[0];
+      let o = null; try { o = JSON.parse(e?.content || "{}"); } catch {}
+      if (!o || typeof o !== "object") o = {};
+      people[pk] = { name: (str(o.display_name) || str(o.name)).slice(0, 60) || null, nip05: str(o.nip05).slice(0, 100) || null, about: str(o.about).slice(0, 300), at: Date.now() };
+      if (people[pk].nip05) nips.push(pk);
+    }
+    render(); // los nombres, en cuanto llegan
   }
+  savePeople(); render();
+  // El NIP-05 después, sin retrasar los nombres
+  for (let i = 0; i < nips.length; i += 20) { await Promise.all(nips.slice(i, i + 20).map(pk => checkNip05(pk).catch(() => {}))); render(); }
   savePeople(); render();
 }
 /** A qué evento va cada cosa: la nota respondida, reaccionada, compartida o con zap. */
@@ -846,7 +854,7 @@ function peopleView(sn, r) {
   if (r.k === "followers" && F?.loading) h += `<div class="center"><div class="spin" style="margin:16px auto 8px"></div><p class="small muted">${T("pp_loading")}</p></div>`;
   if (r.k === "followers" && F?.failed) h += `<p class="muted" style="padding:10px">${T("load_failed")} <button class="btn t" data-a="folreload">${T("retry")}</button></p>`;
   const l = peopleList(r), LIM = r.lim || 300;
-  if (l.length) setTimeout(() => loadPeople(l.slice(0, LIM).map(p => p.pk)), 0);
+  if (all.length) setTimeout(() => loadPeople(all.slice(0, 2000).map(p => p.pk)), 0);
   if (!l.length && !(r.k === "followers" && F?.loading)) return h + `<p class="muted" style="padding:10px">${T(all.length ? "act_none_filter" : r.k === "follows" ? "pp_none_follows" : "pp_none_followers")}</p>`;
   h += l.slice(0, LIM).map(p => personRow(r.k, p)).join("");
   if (l.length > LIM) h += `<button class="btn t" style="margin:8px" data-a="actmore">${T("act_more", l.length - LIM)}</button>`;
