@@ -41,7 +41,7 @@
 
 ## Latest version
 
-**0.5.2** — fixes a crash with malformed keys from other apps and names that did not load (only npubs). Before: **0.5.1**, following and followers with links to each profile and clearer activity rows. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
+**0.5.3** — update inside the Android app: «Update to X» downloads the APK from GitHub, checks the signature and lets Android install it after you confirm. Before: **0.5.2**, a fix for crashes with malformed keys and names that did not load. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
 
 ## Install
 
