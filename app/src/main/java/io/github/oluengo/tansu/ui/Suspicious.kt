@@ -60,6 +60,7 @@ import io.github.oluengo.tansu.data.Explorer
 import io.github.oluengo.tansu.data.Leak
 import io.github.oluengo.tansu.data.Suspicious
 import io.github.oluengo.tansu.ui.common.Group
+import io.github.oluengo.tansu.ui.common.accountName
 import io.github.oluengo.tansu.ui.common.ago
 import io.github.oluengo.tansu.ui.common.errorText
 import io.github.oluengo.tansu.ui.common.fullDate
@@ -215,7 +216,10 @@ private fun susIcon(k: Suspicious.Kind) = when (k) {
 internal fun susTitle(n: Suspicious.Notice): String = when (n.kind) {
     Suspicious.Kind.APP -> stringResource(R.string.sus_app, n.app.orEmpty())
     Suspicious.Kind.PROFILE -> stringResource(R.string.sus_profile)
-    Suspicious.Kind.FOLLOWS -> if (n.before != null && n.before != n.after) stringResource(R.string.sus_follows_d, (if ((n.after ?: 0) > n.before) "+" else "−") + kotlin.math.abs((n.after ?: 0) - n.before)) else stringResource(R.string.sus_follows)
+    Suspicious.Kind.FOLLOWS -> {
+        val b = n.before; val a = n.after ?: 0
+        if (b != null && b != a) stringResource(R.string.sus_follows_d, (if (a > b) "+" else "−") + kotlin.math.abs(a - b)) else stringResource(R.string.sus_follows)
+    }
     Suspicious.Kind.RELAYS -> stringResource(R.string.sus_relays)
     Suspicious.Kind.DELETIONS -> pluralStringResource(R.plurals.sus_deletions, n.events.size, n.events.size)
     Suspicious.Kind.ZAPS -> pluralStringResource(R.plurals.sus_zaps, n.events.size, n.events.size)
