@@ -39,13 +39,14 @@ seed.push(
   ev(3, [["p", getPublicKey(F1)], ["p", getPublicKey(F2)]], ""),
   finalizeEvent({ kind: 10002, created_at: T0, tags: [["r", "wss://relay.damus.io"], ["r", "wss://nos.lol/"]], content: "" }, F1),
   finalizeEvent({ kind: 10002, created_at: T0, tags: [["r", "wss://relay.damus.io"]], content: "" }, F2),
+  finalizeEvent({ kind: 0, created_at: T0 - 50, tags: [], content: JSON.stringify({ name: "ana" }) }, F2),
   finalizeEvent({ kind: 30166, created_at: T0 - 600, tags: [["d", "wss://relay.damus.io/"], ["rtt-open", "150"]], content: "" }, MON),
   finalizeEvent({ kind: 30166, created_at: T0 - 900, tags: [["d", "wss://nos.lol/"], ["rtt-open", "300"]], content: "" }, MON),
 );
 // Actividad (TAN-006): notas propias, respuestas de otros (2 bots y un seguido), reacción, zap, mensaje, borrado y un tipo raro
 const B1 = hexToBytes("44".repeat(32)), B2 = hexToBytes("55".repeat(32)), LNS = hexToBytes("66".repeat(32));
 const n1 = ev(1, [], "Probando el nuevo diseño del blog. Más limpio y con menos ruido.", T0 - 3600);
-const n2 = ev(1, [["e", "ff".repeat(32), "", "reply"], ["p", "ee".repeat(32)]], "Gracias! La versión 0.12 lo arregla", T0 - 7200);
+const n2 = ev(1, [["e", "ff".repeat(32), "", "reply"], ["p", getPublicKey(F2)]], "Gracias! La versión 0.12 lo arregla", T0 - 7200);
 const n3 = ev(1, [["client", "Amethyst"]], "Radio nueva en Wavestr: jazz desde Lisboa", T0 - 9000);
 const n4 = ev(1, [["client", "bot-tool"]], "Buenos días Nostr", 1_704_200_000);
 const spamText = "🚀 Gana 10x con este token: t.me/moon";
@@ -401,6 +402,9 @@ try {
   ok(r1.includes("↳ 3") && r1.includes("2 spam?"), "nota con «↳ 3» respuestas y «2 spam?»");
   // TAN-010: quién y a quién, texto y enlace a cada evento
   ok(r1.includes("Tú") && (await page.locator(".row.evd .txt", { hasText: "Probando el nuevo diseño" }).count()) === 1, "fila con «Tú · …» y el texto de la nota");
+  await page.waitForSelector(".row.evd:has-text('@ana (npub1')", { timeout: 8000 }).catch(() => {});
+  const rep = await page.locator(".row.evd", { hasText: "Gracias! La versión 0.12" }).first().textContent();
+  ok(/en respuesta a @ana \(npub1\S+…\S+\)/.test(rep), "a quién: nombre y npub juntos — " + rep.slice(0, 100));
   await page.locator(".row", { hasText: "Probando el nuevo diseño" }).click();
   await page.waitForSelector(".evlink");
   const link = await page.locator("[data-a=evshare]").getAttribute("data-x");

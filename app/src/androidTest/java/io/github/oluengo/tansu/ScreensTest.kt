@@ -85,7 +85,7 @@ class ScreensTest {
         waitFor(text("Wavestr")); shot("01-datos")
 
         tap(text(s(R.string.tab_activity), false)); waitFor(text(s(R.string.act_f_notes), false)); shot("02-actividad")
-        tap(text(s(R.string.act_f_notes), false)); waitFor(text("Primera nota")); shot("03-notas")
+        tap(text(s(R.string.act_f_notes), false)); waitFor(text("Primera nota")); waitFor(text("@ana (npub1")); shot("03-notas")
         tap(text("Primera nota")); waitFor(text(s(R.string.det_details), false)); shot("04-ficha-contenido")
         tap(text(s(R.string.f_relays))); shot("05-ficha-reles")
         tap(text(s(R.string.f_replies))); waitFor(text("Me gusta mucho")); shot("06-ficha-respuestas")

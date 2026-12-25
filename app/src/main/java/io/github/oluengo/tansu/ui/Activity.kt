@@ -503,7 +503,7 @@ private fun RepliesTab(c: AppContainer, account: Account, e: Event) {
         if (shown.isEmpty()) item { EmptyNote(stringResource(if (replies.isEmpty()) R.string.rep_none else R.string.act_none_filter), Modifier.padding(12.dp)) }
         items(shown, key = { it.id }) { r ->
             val on = r.pubkey in chosen
-            val who = st.repliers[r.pubkey]?.name?.let { "@$it" } ?: Nip19.shortNpub(r.pubkey)
+            val who = st.repliers[r.pubkey]?.name?.let { "@$it (${Nip19.shortNpub(r.pubkey)})" } ?: Nip19.shortNpub(r.pubkey)
             val canPick = account.canSign && r.pubkey != account.pubkey
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) Ts.colors.accentSoft else Color.Transparent)

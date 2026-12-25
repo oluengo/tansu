@@ -3,6 +3,8 @@ package io.github.oluengo.tansu.data
 import io.github.oluengo.tansu.nostr.Event
 import io.github.oluengo.tansu.nostr.RelayPool
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import io.github.oluengo.tansu.nostr.Signer
 import kotlinx.coroutines.CancellationException
@@ -81,7 +83,8 @@ class Explorer(
         val snapshot: Snapshot? get() = (load as? Load.Ready)?.snapshot
     }
 
-    data class Person(val name: String?, val nip05: String?, val nip05ok: Boolean = false)
+    /** [at]: cuándo se buscó (ms); si no se encontró nombre, se vuelve a buscar pasado un día. */
+    data class Person(val name: String?, val nip05: String?, val nip05ok: Boolean = false, val at: Long = 0)
 
     enum class LeakPhase { INTRO, SIGN, WAIT, TIMEOUT, SAFE, LEAKED }
     data class LeakState(val pubkey: String, val phase: LeakPhase, val t0: Long = 0, val result: Leak.Result? = null, val at: Long = 0, val error: Throwable? = null)
@@ -642,7 +645,7 @@ class Explorer(
         o.mapValues { (_, v) ->
             val p = v as kotlinx.serialization.json.JsonObject
             fun f(k: String) = (p[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
-            Person(f("name"), f("nip05"), (p["ok"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true")
+            Person(f("name"), f("nip05"), (p["ok"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", (p["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull() ?: 0)
         }
     }.getOrDefault(emptyMap())
 
@@ -651,7 +654,7 @@ class Explorer(
         peopleFile?.let { f ->
             f.parentFile?.mkdirs()
             f.writeText(kotlinx.serialization.json.buildJsonObject {
-                keep.forEach { (k, p) -> put(k, kotlinx.serialization.json.buildJsonObject { p.name?.let { put("name", kotlinx.serialization.json.JsonPrimitive(it)) }; p.nip05?.let { put("nip05", kotlinx.serialization.json.JsonPrimitive(it)) }; put("ok", kotlinx.serialization.json.JsonPrimitive(p.nip05ok)) }) }
+                keep.forEach { (k, p) -> put(k, kotlinx.serialization.json.buildJsonObject { p.name?.let { put("name", kotlinx.serialization.json.JsonPrimitive(it)) }; p.nip05?.let { put("nip05", kotlinx.serialization.json.JsonPrimitive(it)) }; put("ok", kotlinx.serialization.json.JsonPrimitive(p.nip05ok)); put("at", kotlinx.serialization.json.JsonPrimitive(p.at)) }) }
             }.toString())
         }
     }
@@ -672,7 +675,11 @@ class Explorer(
     /** Perfiles (kind 0) de las personas que salen, por tandas y en caché. NIP-05 solo si se comprueba. */
     fun loadPeople(pubkeys: Collection<String>) {
         if (_state.value.people.isEmpty()) readPeople().takeIf { it.isNotEmpty() }?.let { m -> _state.update { it.copy(people = m + it.people) } }
-        val miss = pubkeys.filter { it.length == 64 && it !in _state.value.people && peopleAsked.add(it) }.distinct()
+        val now = System.currentTimeMillis()
+        val miss = pubkeys.filter { pk ->
+            val p = _state.value.people[pk]
+            pk.length == 64 && (p == null || (p.name == null && now - p.at > 24 * 3600 * 1000L)) && peopleAsked.add(pk)
+        }.distinct()
         if (miss.isEmpty()) return
         val relays = (RelayPool.INDEXERS + (_state.value.snapshot?.relays.orEmpty()) + RelayPool.DEFAULT).distinct()
         scope.launch {
@@ -682,9 +689,12 @@ class Explorer(
                     val e = evs.filter { it.pubkey == pk && io.github.oluengo.tansu.nostr.EventSigning.verify(it) }.maxByOrNull { it.createdAt }
                     val o = e?.let { Spam.profileOf(it) }
                     val nip05 = e?.let { ev -> runCatching { ((io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(ev.content) as kotlinx.serialization.json.JsonObject)["nip05"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.take(100) }.getOrNull() }
-                    Person(o?.first?.trim()?.take(60)?.takeIf { it.isNotEmpty() }, nip05, nip05?.let { checkNip05(pk, it) } ?: false)
+                    Person(o?.first?.trim()?.take(60)?.takeIf { it.isNotEmpty() }, nip05, false, System.currentTimeMillis())
                 }
+                // Los nombres, en cuanto llegan; el NIP-05 se comprueba después, en paralelo
                 _state.update { it.copy(people = it.people + got) }
+                val checked = got.filterValues { it.nip05 != null }.map { (pk, p) -> async { pk to p.copy(nip05ok = checkNip05(pk, p.nip05!!)) } }.awaitAll()
+                if (checked.isNotEmpty()) _state.update { it.copy(people = it.people + checked) }
             }
             savePeople(_state.value.people)
         }

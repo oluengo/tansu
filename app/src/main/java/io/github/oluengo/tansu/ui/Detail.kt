@@ -69,6 +69,14 @@ internal fun personName(c: AppContainer, pk: String?): String {
     return (st.people[pk]?.name ?: st.repliers[pk]?.name)?.let { "@$it" } ?: Nip19.shortNpub(pk)
 }
 
+/** Nombre y npub juntos («@ana (npub1abc…wxyz)»); sin nombre, solo la npub. */
+@Composable
+internal fun personLabel(c: AppContainer, pk: String?): String {
+    pk ?: return "?"
+    val n = personName(c, pk); val np = Nip19.shortNpub(pk)
+    return if (n == np) np else "$n ($np)"
+}
+
 @Composable
 internal fun personNip05(c: AppContainer, pk: String?): String? {
     val st by c.explorer.state.collectAsStateWithLifecycle()
@@ -108,7 +116,7 @@ internal fun whoLine(c: AppContainer, e: Event): AnnotatedString {
     val ctx = LocalContext.current
     val ref = c.explorer.refEvent(e)
     val who = ref?.pubkey ?: pTo(e)
-    val name = personName(c, who); val nip = personNip05(c, who)
+    val name = personLabel(c, who); val nip = personNip05(c, who)
     val you = stringResource(R.string.det_you)
     val app = Suspicious.clientOf(e)
     val tail = " · " + ago(ctx, e.createdAt) + (app?.let { " · $it" } ?: "")
@@ -117,8 +125,8 @@ internal fun whoLine(c: AppContainer, e: Event): AnnotatedString {
         e.kind == 1 && Activity.isReply(e) -> stringResource(R.string.det_reply_to, you, person)
         e.kind == 7 -> stringResource(R.string.det_reacted, person)
         e.kind == 6 || e.kind == 16 -> stringResource(R.string.det_repost, person)
-        e.kind == 9734 -> stringResource(R.string.det_zap, (e.tag("amount")?.toLongOrNull()?.let { "%,d".format(it / 1000) } ?: "?") + " sats", personName(c, pTo(e)))
-        e.kind == 4 -> stringResource(R.string.det_dm_to, personName(c, pTo(e)))
+        e.kind == 9734 -> stringResource(R.string.det_zap, (e.tag("amount")?.toLongOrNull()?.let { "%,d".format(it / 1000) } ?: "?") + " sats", personLabel(c, pTo(e)))
+        e.kind == 4 -> stringResource(R.string.det_dm_to, personLabel(c, pTo(e)))
         e.kind == 1059 -> stringResource(R.string.det_dm17)
         else -> you
     }
@@ -142,7 +150,7 @@ internal fun bodyOf(c: AppContainer, e: Event): String = when (e.kind) {
 internal fun Quote(c: AppContainer, ref: Event, lines: Int = 2) {
     Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
         Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Ts.colors.line))
-        Text(personName(c, ref.pubkey) + ": " + plainText(c, Detail.embedded(ref)?.content ?: ref.content).take(400), color = Ts.colors.muted,
+        Text(personLabel(c, ref.pubkey) + ": " + plainText(c, Detail.embedded(ref)?.content ?: ref.content).take(400), color = Ts.colors.muted,
             style = MaterialTheme.typography.bodySmall, maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp))
     }
 }
@@ -207,7 +215,7 @@ internal fun EvDetails(c: AppContainer, e: Event) {
         kv(stringResource(R.string.det_date), java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.MEDIUM).format(java.util.Date(e.createdAt * 1000)))
         kv(stringResource(R.string.det_type), actFolderLabel(Activity.folderOf(e)) + " (kind ${e.kind})")
         Suspicious.clientOf(e)?.let { kv(stringResource(R.string.det_app), it) }
-        if (ment.isNotEmpty() && e.kind != 3) kv(stringResource(R.string.det_mentions), ment.take(12).map { personName(c, it) }.joinToString(", ") + if (ment.size > 12) " +${ment.size - 12}" else "")
+        if (ment.isNotEmpty() && e.kind != 3) kv(stringResource(R.string.det_mentions), ment.take(12).map { personLabel(c, it) }.joinToString(", ") + if (ment.size > 12) " +${ment.size - 12}" else "")
         if (tags.isNotEmpty()) kv(stringResource(R.string.det_tags), tags.take(20).joinToString(" "))
         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
             Text("Id", color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(96.dp))

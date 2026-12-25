@@ -710,7 +710,9 @@ function personName(pk) {
   return p?.name ? "@" + p.name : shortNpub(pk);
 }
 const personNip05 = pk => people[pk]?.nip05ok ? people[pk].nip05.replace(/^_@/, "") : null;
-const personHtml = pk => `<b>${esc(personName(pk))}</b>${personNip05(pk) ? ` <span class="muted">· ${esc(personNip05(pk))} ✓</span>` : ""}`;
+/** Nombre y npub juntos («@ana (npub1abc…wxyz)»); sin nombre, solo la npub. */
+const personLabel = pk => { const n = personName(pk), s = shortNpub(pk || ""); return !pk ? "?" : n === s ? s : `${n} (${s})`; };
+const personHtml = pk => !pk ? "<b>?</b>" : `<b>${esc(personName(pk))}</b>${personName(pk) !== shortNpub(pk) ? ` <span class="muted">(${esc(shortNpub(pk))})</span>` : ""}${personNip05(pk) ? ` <span class="muted">· ${esc(personNip05(pk))} ✓</span>` : ""}`;
 /** Comprueba NIP-05: el dominio dice que ese nombre es esta clave. Si no se puede comprobar, no se enseña. */
 async function checkNip05(pk) {
   const p = people[pk], m = /^([^@\s]+)@([a-z0-9.-]+\.[a-z]{2,})$/i.exec(p?.nip05 || "");
@@ -724,7 +726,7 @@ async function checkNip05(pk) {
 }
 /** Perfiles (kind 0) de las personas que salen, por tandas y en caché (en este navegador). */
 async function loadPeople(pks) {
-  const miss = [...new Set(pks)].filter(pk => /^[0-9a-f]{64}$/.test(pk || "") && !(pk in people) && !peopleAsk.has(pk));
+  const DAY = 864e5, miss = [...new Set(pks)].filter(pk => /^[0-9a-f]{64}$/.test(pk || "") && !peopleAsk.has(pk) && (!people[pk] || (!people[pk].name && Date.now() - (people[pk].at || 0) > DAY)));
   if (!miss.length) return;
   miss.forEach(pk => peopleAsk.add(pk));
   const sn = snap(), relays = [...new Set([...INDEXERS, ...(sn?.relays || []), ...appRelays()])];
@@ -737,6 +739,7 @@ async function loadPeople(pks) {
         let o = {}; try { o = JSON.parse(e?.content || "{}"); } catch {}
         people[pk] = { name: (o.display_name || o.name || "").trim().slice(0, 60) || null, nip05: typeof o.nip05 === "string" ? o.nip05.trim().slice(0, 100) : null, at: Date.now() };
       }
+      render(); // los nombres, en cuanto llegan; el NIP-05 después
       await Promise.all(part.filter(pk => people[pk]?.nip05).map(checkNip05));
     } catch {}
   }
@@ -851,7 +854,7 @@ const evRow = (sn, e) => { const k = "v:" + e.id;
   if (!RICH.has(e.kind)) return `<button ${selAttrs(k, { v: "ev", id: e.id })}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="n">${esc(evTitle(e).slice(0, 140))}</div><div class="m">${esc(evMeta(e))}</div>${dotsOf(sn, e)}</span>${evBadge(sn, e)}</button>`;
   const ref = refEvent(e), body = bodyOf(e), c = sn.act.counts[e.id], R = repliesOf(e.id);
   const nums = [c && !c.loading ? `♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} · ⟲ ${c.reposts || 0}` : "", R?.length ? "↳ " + R.length : ""].filter(Boolean).join(" · ");
-  return `<button ${selAttrs(k, { v: "ev", id: e.id }).replace('class="row', 'class="row evd')}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="who">${whoLine(e)}</div>${ref && e.kind !== 1059 ? `<div class="quote">${esc(personName(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 220))}</div>` : ""}${e.kind === 4 || e.kind === 1059 ? `<div class="m">${T("det_dm_note")}</div>` : body ? `<div class="txt">${esc(body.slice(0, 600))}</div>` : `<div class="txt">${esc(evTitle(e))}</div>`}<div class="mini">${nums ? `<span>${nums}</span>` : ""}${dotsOf(sn, e)}</div></span>${evBadge(sn, e)}</button>`; };
+  return `<button ${selAttrs(k, { v: "ev", id: e.id }).replace('class="row', 'class="row evd')}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="who">${whoLine(e)}</div>${ref && e.kind !== 1059 ? `<div class="quote">${esc(personLabel(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 220))}</div>` : ""}${e.kind === 4 || e.kind === 1059 ? `<div class="m">${T("det_dm_note")}</div>` : body ? `<div class="txt">${esc(body.slice(0, 600))}</div>` : `<div class="txt">${esc(evTitle(e))}</div>`}<div class="mini">${nums ? `<span>${nums}</span>` : ""}${dotsOf(sn, e)}</div></span>${evBadge(sn, e)}</button>`; };
 function actLoading(sn) {
   const a = sn.act;
   if (!a || a.loading) return `<div class="center"><div class="spin" style="margin:24px auto 10px"></div><p class="small muted">${T("act_loading")}</p></div>`;
@@ -926,7 +929,7 @@ function evItem(sn, r) {
   const author = e.kind === 1059 ? null : e.pubkey, ref = refEvent(e), link = eventLink(sn, e);
   h += `<div class="group">`;
   if (author) h += `<div class="row" style="padding:0">${st.accounts.find(x => x.pubkey === author) ? avatar(st.accounts.find(x => x.pubkey === author), "l") : `<span class="av l">${esc(personName(author).replace("@", "").slice(0, 1).toUpperCase())}</span>`}<span class="t"><div class="n">${esc(personName(author))}</div><div class="m">${personNip05(author) ? esc(personNip05(author)) + " ✓ · " : ""}${shortNpub(author)}</div></span></div>`;
-  if (ref) h += `<div class="small muted" style="margin-top:8px">${whoLine(e)}</div><div class="quote">${esc(personName(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 400))}</div>`;
+  if (ref) h += `<div class="small muted" style="margin-top:8px">${whoLine(e)}</div><div class="quote">${esc(personLabel(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 400))}</div>`;
   if (e.kind === 1 || e.kind === 1063 || e.kind === 20 || e.kind === 21 || e.kind === 22) h += `<p class="note" style="white-space:pre-wrap">${richText(e.content)}</p>`;
   if (c && !c.loading && hasRep) h += `<div class="small muted">♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} sats · ⟲ ${c.reposts || 0}${R ? " · ↳ " + TP("act_replies", R.length) : ""} <span class="muted">(${T("act_counts_note")})</span></div>`;
   if (link) h += `<div class="evlink">🔗 <span class="mono">${esc(link.replace("https://", "").slice(0, 44))}…</span></div><div class="acts"><button class="btn" data-a="copytext" data-x="${esc(link)}">${T("det_copy_link")}</button><button class="btn" data-a="evshare" data-x="${esc(link)}">${T("det_share")}</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${T("det_open")}</a></div>`;
@@ -937,7 +940,7 @@ function evItem(sn, r) {
     <span>${T("det_date")}</span><span>${esc(new Date(e.created_at * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "medium" }))}</span>
     <span>${T("det_type")}</span><span>${esc(T("act_f_" + folderOf(e)))} (kind ${e.kind})</span>
     ${clientOf(e) ? `<span>${T("det_app")}</span><span>${esc(clientOf(e))}</span>` : ""}
-    ${ment.length && e.kind !== 3 ? `<span>${T("det_mentions")}</span><span>${ment.slice(0, 12).map(pk => esc(personName(pk))).join(", ")}${ment.length > 12 ? " +" + (ment.length - 12) : ""}</span>` : ""}
+    ${ment.length && e.kind !== 3 ? `<span>${T("det_mentions")}</span><span>${ment.slice(0, 12).map(pk => esc(personLabel(pk))).join(", ")}${ment.length > 12 ? " +" + (ment.length - 12) : ""}</span>` : ""}
     ${tt.length ? `<span>${T("det_tags")}</span><span>${esc(tt.slice(0, 20).join(" "))}</span>` : ""}
     <span>Id</span><span><button class="btn t mono small" data-a="copytext" data-x="${e.id}">${e.id.slice(0, 8)}…${e.id.slice(-6)} ⧉</button></span>
     <span>${T("det_sig")}</span><span class="${N.verify(e) ? "ok" : "danger"}">${N.verify(e) ? "✓ " + T("det_sig_ok") : "✗ " + T("det_sig_bad")}</span>
@@ -966,7 +969,7 @@ function repliesView(sn, r, e) {
     const on = sel.has(x.pubkey), me = x.pubkey === a.pubkey, hints = hintsOf(x);
     const badges = [fol.has(x.pubkey) ? `<span class="badge acc">${T("rep_b_fol")}</span>` : "", muted.has(x.pubkey) ? `<span class="badge">${T("rep_b_muted")}</span>` : "",
       ...hints.map(([k, n]) => `<span class="badge lock">${esc(T("rep_h_" + k, n))}</span>`)].join(" ");
-    const who = prof[x.pubkey]?.name ? "@" + prof[x.pubkey].name : shortNpub(x.pubkey);
+    const who = prof[x.pubkey]?.name ? `@${prof[x.pubkey].name} (${shortNpub(x.pubkey)})` : shortNpub(x.pubkey);
     h += `<div class="row${on ? " sel" : ""}">${signer && !me ? `<button class="cbw" data-a="repsel" data-x="${x.pubkey}" aria-label="${esc(who)}">${cbx(on ? "on" : "")}</button>` : `<span class="cbw"></span>`}<span class="t"><div class="n ml">${esc(x.content.slice(0, 280))}</div><div class="m">${esc(who)} · ${esc(ago(x.created_at))}</div>${badges ? `<div class="hints">${badges}</div>` : ""}</span></div>`;
   }
   if (signer && sel.size) h += `<div class="stack" style="padding:0 6px"><button class="btn block p" data-a="spamask">${T("rep_is_spam", sel.size)}</button></div>`;
