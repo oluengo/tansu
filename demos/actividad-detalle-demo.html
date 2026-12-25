@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tansu · demo: Actividad más completa y enlace a cada evento</title>
+<style>
+:root{--bg:#F7F7F4;--card:#fff;--ink:#1E2230;--muted:#6B7080;--line:#E7E6E1;--soft:#EDECE7;--accent:#3D4FA8;--accent-soft:#E9ECF8;--ok:#2E8B57;--ok-soft:#EEF6F0;--warn:#C77A12;--warn-soft:#FBF0DE;--danger:#B3372F;--danger-soft:#F8E5E3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{max-width:1200px;margin:0 auto;padding:20px 16px 4px}
+h1{font-size:18px;margin:0 0 4px}
+.lead{color:var(--muted);font-size:13.5px;margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;max-width:1200px;margin:12px auto 0;padding:0 16px}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px;display:none;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.wrap.on{display:flex}
+.phone{width:360px;background:var(--bg);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:620px}
+.body{flex:1}
+.top{display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.top b{flex:1;font-size:16px}
+.acc{display:flex;align-items:center;gap:6px;flex:1;font-weight:600}
+.av{width:26px;height:26px;border-radius:50%;background:#8A6FD1;color:#fff;display:grid;place-items:center;font-size:12px}
+.ib{width:30px;height:30px;display:grid;place-items:center;color:var(--muted);font-size:17px}
+.nav{display:flex;background:var(--card);border-top:1px solid var(--line)}
+.nav span{flex:1;text-align:center;padding:8px 0 10px;font-size:11.5px;color:var(--muted)}
+.nav span i{display:block;font-style:normal;font-size:18px}
+.nav span.on{color:var(--accent);font-weight:600}
+.sec{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 14px 6px}
+.row{display:flex;align-items:center;gap:11px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent);font-size:16px}
+.ico.n{background:var(--ok-soft);color:var(--ok)} .ico.w{background:var(--warn-soft);color:var(--warn)} .ico.g{background:var(--soft);color:var(--muted)}
+.row .t{flex:1;min-width:0}
+.row .t div:first-child{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnt{font-size:13px;color:var(--muted)}
+.dots{display:flex;gap:3px;margin-top:3px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:block}
+.dots i.x{background:var(--line)}
+.badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.badge.w{background:var(--warn-soft);color:var(--warn)} .badge.d{background:var(--danger-soft);color:var(--danger)} .badge.a{background:var(--accent-soft);color:var(--accent)}
+.chips{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line)}
+.chips span{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.chips span.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft)}
+.bar{display:flex;gap:8px;padding:10px 12px;background:var(--card);border-top:1px solid var(--line)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;font-size:13px;flex:1;text-align:center}
+.btn.p{background:var(--accent);color:#fff;border-color:var(--accent)} .btn.d{color:var(--danger)}
+.card{background:var(--card);margin:10px 12px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.seg{display:flex;margin:10px 12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg span{flex:1;text-align:center;padding:7px;font-size:13px;background:var(--card)}
+.seg span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.rl{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.rl:first-child{border-top:0}
+.rl b{font-weight:500;flex:1}
+.ok{color:var(--ok)} .no{color:var(--danger)}
+.a{color:var(--accent);font-size:12.5px}
+.ck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--muted);flex:none}
+.ck.on{background:var(--accent);border-color:var(--accent)}
+.sel{background:var(--accent-soft)}
+.note{font-size:14.5px;margin:6px 0}
+.cap{max-width:420px;color:var(--muted);font-size:13px}
+.cap b{color:var(--ink)}
+.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:5px}
+.meter i{display:block;height:100%;background:var(--accent)}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.map div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
+.map b{display:block;font-size:13px;margin-bottom:2px;color:var(--ink)}
+.txt{font-size:14px;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:2px 0}
+.who{font-size:12.5px;color:var(--muted)} .who b{color:var(--ink);font-weight:600}
+.quote{border-left:3px solid var(--line);padding:4px 0 4px 9px;margin:4px 0;font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ev{align-items:flex-start}
+.ev .t div:first-child{white-space:normal}
+.mini{display:flex;gap:10px;font-size:12px;color:var(--muted);margin-top:4px;flex-wrap:wrap;align-items:center}
+.link{display:flex;align-items:center;gap:8px;background:var(--accent-soft);border-radius:10px;padding:9px 10px;font-size:12.5px;color:var(--accent);margin-top:8px;word-break:break-all}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.mention{color:var(--accent);font-weight:500}
+.web{width:420px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.web .url{background:var(--soft);padding:8px 12px;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line)}
+.q{background:var(--warn-soft);border-radius:12px;padding:12px 14px;font-size:13.5px;max-width:760px}
+.q ol{margin:6px 0 0;padding-left:20px}.q li{margin:5px 0}
+</style></head><body>
+<header><h1>Tansu · demo: Actividad más completa y enlace a cada evento</h1>
+<p class="lead">Pedido por Oscar el 25-12-2026. Datos de ejemplo. Nada aplicado hasta tu OK.</p></header>
+<div class="tabs"><button class="on" data-p="0">Mapa</button><button class="" data-p="1">1 · Notas, con más detalle</button><button class="" data-p="2">2 · Interacciones y mensajes</button><button class="" data-p="3">3 · Ficha completa</button><button class="" data-p="4">4 · Página pública del enlace</button></div><div class="wrap on" id="p0"><div class="cap" style="max-width:760px"><p><b>Qué cambia (pedido por Oscar el 25-12-2026):</b> en Actividad, cada evento con más detalle: el texto (hasta 3 líneas en la lista, entero en la ficha), el nombre de la persona a la que respondes, reaccionas o haces zap (con su NIP-05 si está verificado), un trozo de su nota, la app con que se firmó, y un <b>enlace al evento</b> en una página pública de Tansu: <span class="mono">oluengo.github.io/tansu/e/#nevent1…</span>.</p>
+<p>La ficha gana «Detalles» (fecha exacta, tipo, app, menciones, etiquetas, id, firma) y el enlace con Copiar · Compartir · Abrir. Igual en Android y en la web.</p></div>
+<div class="q"><b>Decisiones abiertas (PENDIENTE DE DECIDIR), con propuesta:</b><ol>
+<li><b>Forma del enlace:</b> <span class="mono">oluengo.github.io/tansu/e/#nevent1…</span> (con <b>#</b>: el identificador no llega a GitHub) <i>o</i> <span class="mono">…/e/?n=nevent1…</span>. Propuesta: con #.</li>
+<li><b>Qué lleva enlace:</b> lo público (notas, artículos con naddr, medios, reposts, reacciones, zaps, perfil). Nunca los mensajes privados. Propuesta: así.</li>
+<li><b>Relés dentro del enlace</b> (para que se encuentre): hasta 3 de los que lo tienen. Propuesta: 3.</li>
+<li><b>La página pública /tansu/e/</b>: solo ver el evento y «Abrir en una app de Nostr» (enlace <span class="mono">nostr:</span>) y «Copiar nevent». Sin iniciar sesión ni responder. Propuesta: así.</li>
+<li><b>Nombres de usuario:</b> se leen los perfiles (kind 0) de las personas a las que respondes, reaccionas o haces zap: más consultas a relés al cargar Actividad (por tandas, en caché). Propuesta: sí, con NIP-05 solo si se comprueba.</li>
+<li><b>Texto en la lista:</b> hasta 3 líneas. Propuesta: 3.</li></ol></div></div><div class="wrap" id="p1"><div class="phone"><div class="top"><span class="ib">←</span><b>Notas</b><span class="ib">⌕</span><span class="ib">☐</span></div><div class="body"><div class="chips"><span class="on">Todas</span><span>Publicaciones</span><span>Respuestas</span><span>Con respuestas</span><span>2026</span><span>⚠ En riesgo</span></div>
+<div class="row ev"><div class="t"><div class="who"><b>Tú</b> · hoy 09:12 · Amethyst</div><div class="txt">Primera nota del año: probando Tansu para ver dónde está cada cosa. Las copias de <span class="mention">@Usus</span> y Wavestr ya salen cada una en su carpeta. https://oluengo.github.io/tansu/</div><div class="mini">♥ 12 · ⚡ 2.100 · ⟲ 1 · ↳ 4 <span class="badge w">1 spam?</span><span class="dots"><i></i><i></i><i></i></span></div></div></div>
+<div class="row ev"><div class="t"><div class="who"><b>Tú</b>, en respuesta a <b>@ana</b> · ayer 21:40 · Primal</div><div class="quote">Ana: ¿Alguien usa Citrine en un móvil viejo como relé de casa?</div><div class="txt">Sí, en un OnePlus 6 con LineageOS, por Tailscale. Va fino.</div><div class="mini">♥ 3 · ↳ 1<span class="dots"><i></i><i></i><i class="x"></i></span></div></div></div>
+<div class="row ev"><div class="t"><div class="who"><b>Tú</b> · 18 nov 2026 · Amethyst</div><div class="txt">Un artículo largo sobre relés y copias, pronto.</div><div class="mini">♥ 5<span class="dots"><i></i><i></i><i></i></span></div></div></div>
+<div class="row ev"><div class="t"><div class="who"><b>Tú</b> · 12 ago 2024 · Damus</div><div class="txt">Nota vieja de 2024 que solo está en un relé.</div><div class="mini"><span class="badge w">solo en 1 relé</span><span class="dots"><i></i><i class="x"></i><i class="x"></i></span></div></div></div></div><div class="nav"><span class=""><i>▤</i>Datos</span><span class="on"><i>✎</i>Actividad</span><span class=""><i>◎</i>Relés</span><span class=""><i>⚒</i>Herramientas</span></div></div><div class="cap"><b>Cada nota:</b> quién y a quién (en respuestas, un trozo de la nota original), cuándo, con qué app, hasta 3 líneas de texto, recuentos y en qué relés está.</div></div><div class="wrap" id="p2"><div class="phone"><div class="top"><span class="ib">←</span><b>Actividad · interacciones</b><span class="ib">⌕</span><span class="ib">☐</span></div><div class="body"><div class="sec">Reacciones</div>
+<div class="row ev"><span class="ico n">♥</span><div class="t"><div class="who">A una nota de <b>@ana</b> · ana@nostr.cat ✓ · hace 2 d</div><div class="quote">Hoy he plantado los tomates de la terraza 🍅</div><div class="mini">Primal<span class="dots"><i></i><i></i><i></i></span></div></div></div>
+<div class="sec">Zaps enviados</div>
+<div class="row ev"><span class="ico n">⚡</span><div class="t"><div class="who"><b>21 sats</b> a <b>@fiatjaf</b> · hace 1 d</div><div class="quote">Comentario: «¡Gracias por nostr-tools!»</div><div class="mini">Por una nota: «nostr-tools 2.x ya está…» · Wallet: Alby<span class="dots"><i></i><i></i><i class="x"></i></span></div></div></div>
+<div class="sec">Reposts y citas</div>
+<div class="row ev"><span class="ico n">⟲</span><div class="t"><div class="who">Repost de <b>@jb55</b> · hace 15 d</div><div class="quote">Damus 1.12 is out with…</div><div class="mini"><span class="dots"><i></i><i></i><i></i></span></div></div></div>
+<div class="sec">Mensajes privados</div>
+<div class="row ev"><span class="ico">✉</span><div class="t"><div class="who">Para <b>@ana</b> · hace 4 d · NIP-04</div><div class="m">Cifrado: solo fecha y destinatario. Sin enlace.</div></div></div>
+<div class="row ev"><span class="ico">✉</span><div class="t"><div class="who">Mensaje NIP-17 · hace 4 d</div><div class="m">Destinatario oculto (va en el sobre cifrado). Sin enlace.</div></div></div></div><div class="nav"><span class=""><i>▤</i>Datos</span><span class="on"><i>✎</i>Actividad</span><span class=""><i>◎</i>Relés</span><span class=""><i>⚒</i>Herramientas</span></div></div><div class="cap"><b>Reacciones, zaps y reposts:</b> a quién (nombre y NIP-05 verificado) y un trozo de su nota. <b>Mensajes:</b> solo fecha y destinatario si se sabe; nunca enlace.</div></div><div class="wrap" id="p3"><div class="phone"><div class="top"><span class="ib">←</span><b>Nota</b><span class="ib">⌕</span><span class="ib">☐</span></div><div class="body"><div class="seg"><span class="on">Contenido</span><span>Relés · 3/3</span><span>Respuestas · 4</span></div>
+<div class="card"><div class="row" style="padding:0;border:0;background:none"><span class="av" style="width:36px;height:36px">O</span><div class="t"><div>oscar</div><div class="m">oscar@oluengo.github.io ✓ · npub1vuf2…guj</div></div></div>
+<p class="note">Primera nota del año: probando Tansu para ver dónde está cada cosa. Las copias de <span class="mention">@Usus</span> y Wavestr ya salen cada una en su carpeta. <span class="mention">oluengo.github.io/tansu/</span></p>
+<div class="mini">♥ 12 · ⚡ 2.100 sats · ⟲ 1 · ↳ 4 respuestas</div>
+<div class="link">🔗 oluengo.github.io/tansu/e/#nevent1qqs…k3x</div>
+<div class="bar" style="padding:8px 0 0;border:0;background:none"><span class="btn">Copiar enlace</span><span class="btn">Compartir</span><span class="btn">Abrir</span></div></div>
+<div class="card"><b style="font-size:13px">Detalles</b><div class="kv" style="margin-top:6px"><span>Fecha</span><span>25-12-2026 09:12:44</span><span>Tipo</span><span>Nota (kind 1)</span><span>App</span><span>Amethyst</span><span>Menciona</span><span>@Usus</span><span>Etiquetas</span><span>#tansu #nostr</span><span>Id</span><span class="mono">8f3a…c21d ⧉</span><span>Firma</span><span class="ok">✓ válida</span></div></div>
+<div class="seg"><span class="on">Visual</span><span>Código</span></div></div><div class="nav"><span class=""><i>▤</i>Datos</span><span class="on"><i>✎</i>Actividad</span><span class=""><i>◎</i>Relés</span><span class=""><i>⚒</i>Herramientas</span></div></div><div class="cap"><b>Ficha:</b> autor con NIP-05, texto entero con menciones y enlaces, recuentos, <b>enlace al evento</b> (Copiar · Compartir · Abrir) y «Detalles».</div></div><div class="wrap" id="p4"><div class="web"><div class="url">🔒 oluengo.github.io/tansu/e/#nevent1qqs…k3x</div><div style="padding:16px">
+<div class="row" style="padding:0;border:0"><span class="av" style="width:40px;height:40px">O</span><div class="t"><div>oscar</div><div class="m">oscar@oluengo.github.io ✓</div></div></div>
+<p class="note">Primera nota del año: probando Tansu para ver dónde está cada cosa. Las copias de <span class="mention">@Usus</span> y Wavestr ya salen cada una en su carpeta.</p>
+<div class="mini">25-12-2026 09:12 · Amethyst · ♥ 12 · ↳ 4</div>
+<div class="mini">Leído de 3 relés: damus, nos.lol, primal · firma ✓</div>
+<div class="bar" style="padding:14px 0 0;border:0"><span class="btn p">Abrir en una app de Nostr</span><span class="btn">Copiar nevent</span></div>
+<p class="m" style="white-space:normal;margin-top:12px">Página de Tansu, sin servidor: tu navegador lee el evento de los relés del enlace. No guarda nada ni pide iniciar sesión.</p></div></div><div class="cap"><b>oluengo.github.io/tansu/e/</b>: una página estática más de Tansu en GitHub Pages. Quien abre el enlace ve la nota (leída por su navegador de los relés del enlace) y puede abrirla en su app de Nostr.</div></div>
+<script>
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.wrap').forEach(p=>p.classList.toggle('on',p.id==='p'+b.dataset.p));});
+</script></body></html>
