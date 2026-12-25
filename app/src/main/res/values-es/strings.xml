@@ -550,6 +550,7 @@
     <string name="det_sig_ok">válida</string>
     <string name="det_sig_bad">no válida</string>
     <string name="set_block_sum">%1$s · %2$s</string>
+    <string name="priv_nip05">Las webs del NIP-05 de las personas que salen en tu actividad, para comprobarlo (solo se manda el nombre).</string>
     <string name="tab_data">Datos</string>
     <string name="tab_activity">Actividad</string>
     <string name="tab_relays">Relés</string>

@@ -557,6 +557,7 @@ s('det_sig','Signature','Firma','Signatura')
 s('det_sig_ok','valid','válida','vàlida')
 s('det_sig_bad','not valid','no válida','no vàlida')
 s('set_block_sum','%1$s · %2$s','%1$s · %2$s','%1$s · %2$s')
+s('priv_nip05','The websites in the NIP-05 of the people in your activity, to check them (only the name is sent).','Las webs del NIP-05 de las personas que salen en tu actividad, para comprobarlo (solo se manda el nombre).','Els webs del NIP-05 de les persones que surten a la teva activitat, per comprovar-lo (només s\'envia el nom).')
 P={}
 def p(k,en,es,ca): P[k]=(en,es,ca)
 p('items',('%d item','%d items'),('%d elemento','%d elementos'),('%d element','%d elements'))

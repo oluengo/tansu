@@ -550,6 +550,7 @@
     <string name="det_sig_ok">valid</string>
     <string name="det_sig_bad">not valid</string>
     <string name="set_block_sum">%1$s · %2$s</string>
+    <string name="priv_nip05">The websites in the NIP-05 of the people in your activity, to check them (only the name is sent).</string>
     <string name="tab_data">Data</string>
     <string name="tab_activity">Activity</string>
     <string name="tab_relays">Relays</string>

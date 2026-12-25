@@ -408,6 +408,7 @@ private fun PrivacySection(c: AppContainer) {
             stringResource(R.string.priv_leak),
             stringResource(if (s.updates) R.string.priv_github_on else R.string.priv_github_off),
             stringResource(R.string.priv_images),
+            stringResource(R.string.priv_nip05),
         ).forEach { l ->
             Row(Modifier.padding(top = 6.dp)) { Text("•", Modifier.padding(end = 8.dp)); Text(l, style = MaterialTheme.typography.bodyMedium) }
         }

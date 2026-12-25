@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Activity, more complete: each event shows who and to whom (the name of the person you reply to, react to or zap, with their NIP-05 when it checks out), a piece of the note it goes to, when and with which app, and up to 3 lines of text. The sheet adds the author, the whole text with mentions as names, «Details» (exact date, type, app, mentions, tags, id, signature) and a link to the event with Copy · Share · Open. (TAN-010)
+- Event links: `oluengo.github.io/tansu/e/#nevent1…` (naddr for articles, nprofile for the profile; up to 3 relays inside). The public page shows the event, read by the visitor's browser from those relays, with «Open in a Nostr app» and «Copy». Private messages never get a link; zaps link to their receipt. (TAN-010)
+- Settings: the Tansu block at the top is collapsible. It starts collapsed («▸ Tansu · Accounts · View») and Tansu remembers if you left it open.
+
 ## [0.5.0]
 
 - Four tabs at the bottom: Data, Activity, Relays and Tools. Tansu's relays move to the Relays tab and the trash to Tools. (TAN-006)

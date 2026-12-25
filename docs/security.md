@@ -28,6 +28,8 @@
 9. **Unencrypted local relays (TAN-009).** On Android, ws:// and http:// are allowed only to private addresses (Tailscale 100.64.0.0/10 and *.ts.net, 10.x, 172.16–31.x, 192.168.x, localhost/127.x). On your home network, anyone on that network can read what goes to such a relay; over Tailscale the tunnel itself is encrypted. Everything else is wss:// / https:// only (checked in every connection, also on redirects). Profile pictures load only over https://.
 10. **New version notices (TAN-008).** Off by default. With them on, Tansu contacts api.github.com at most once a day; GitHub sees your IP address, nothing else is sent.
 
+11. **Event links (TAN-010).** The link to an event (`oluengo.github.io/tansu/e/#nevent1…`) carries the event's identifier and up to 3 relays after «#», so it never reaches GitHub's servers; whoever opens it reads the (already public) event from those relays in their own browser. Private messages never get a link. To show names, Tansu reads the profiles of the people in your activity and checks their NIP-05 on their own website (only the name is sent).
+
 ## Recommendations
 
 - An account **only for backups**, separate from your social one, with the nsec only in Amber.
