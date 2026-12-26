@@ -1,0 +1,40 @@
+package io.github.oluengo.tansu.data
+
+import io.github.oluengo.tansu.nostr.EventSigning
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ZapsInTest {
+    private fun sk(b: Int) = ByteArray(32) { b.toByte() }
+    private val me = EventSigning.sign(1, emptyList(), "", sk(0x7f), 1).pubkey
+    private val ana = sk(0x21); private val lns = sk(0x41)
+
+    private fun zap(at: Long, bolt11: String?, msats: Long?, msg: String = "", key: ByteArray = ana, to: String = me, note: String? = null): io.github.oluengo.tansu.nostr.Event {
+        val req = EventSigning.sign(9734, listOfNotNull(listOf("p", to), msats?.let { listOf("amount", "$it") }, note?.let { listOf("e", it) }), msg, key, at - 1)
+        return EventSigning.sign(9735, listOfNotNull(listOf("p", to), bolt11?.let { listOf("bolt11", it) }, listOf("description", req.toJson().toString()), note?.let { listOf("e", it) }), "", lns, at)
+    }
+
+    @Test fun importes() {
+        assertEquals(250_000L, ZapsIn.bolt11Sats("lnbc2500u1pxyz"))
+        assertEquals(21L, ZapsIn.bolt11Sats("lnbc210n1pabc"))
+        assertEquals(100_000_000L, ZapsIn.bolt11Sats("LNBC11pjunk"))
+        assertNull(ZapsIn.bolt11Sats("lnbc1pnoamount"))
+        assertNull(ZapsIn.bolt11Sats(null))
+    }
+
+    @Test fun recibidos() {
+        val n = "ab".repeat(32)
+        val a = zap(200, "lnbc210n1p", 99_000, "¡Gracias!", note = n)
+        val b = zap(100, null, 1_000_000)
+        val other = zap(300, "lnbc10u1p", null, to = "cc".repeat(32))
+        val l = ZapsIn.parse(listOf(a, b, other, a), me)
+        assertEquals(listOf(a.id, b.id), l.map { it.id })
+        assertEquals(21L, l[0].sats); assertEquals("¡Gracias!", l[0].message); assertEquals(n, l[0].note)
+        assertEquals(1_000L, l[1].sats)
+        assertEquals(EventSigning.sign(1, emptyList(), "", ana, 1).pubkey, l[0].from)
+        assertEquals(21L to 1_021L, ZapsIn.totals(l, 150))
+        // Firma del recibo que no vale: fuera
+        assertEquals(emptyList<ZapsIn.Zap>(), ZapsIn.parse(listOf(a.copy(tags = a.tags + listOf(listOf("x", "y")))), me))
+    }
+}

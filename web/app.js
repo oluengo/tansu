@@ -31,7 +31,7 @@ const LS = {
 };
 const BETA = location.pathname.includes("/beta/");
 const P = BETA ? "tansu-beta." : "tansu."; // los datos de la beta van aparte
-const VERSION = "0.5.5" + (BETA ? " beta" : "");
+const VERSION = "0.5.6" + (BETA ? " beta" : "");
 
 // ---------- Idioma ----------
 const LANGS = ["ca", "es", "en"];
@@ -1048,6 +1048,57 @@ function pactView(sn, r) {
   setTimeout(() => { loadRefs(l); loadPeople([r.pk]); }, 0);
   return l.length ? l.map(e => evRow(sn, e)).join("") : `<p class="muted" style="padding:10px">${T("act_none")}</p>`;
 }
+// ---------- Zaps recibidos (pedido por Oscar el 26-12-2026; sin ID) ----------
+// Los recibos (9735) con tu npub en «p»: los firma el servidor Lightning de quien cobra; dentro va la petición (9734) de quien paga.
+// Solo se ven: no son eventos tuyos (no van a la actividad, ni a exportar, ni a «En riesgo»). Lo mismo que Android (ZapsIn.kt).
+const zin = {};
+function bolt11Sats(inv) {
+  const m = /^ln(?:bcrt|bc|tbs|tb)(\d+)([munp]?)1/i.exec(String(inv || "").trim()); if (!m) return null;
+  const d = { m: 1e5, u: 100, n: 0.1, p: 1e-4 }[m[2].toLowerCase()] ?? 1e8; return Math.floor(+m[1] * d);
+}
+function parseZapsIn(receipts, pk) {
+  const seen = new Set(), out = [];
+  for (const rc of receipts) {
+    if (seen.has(rc.id) || rc.kind !== 9735 || !rc.tags.some(t => t[0] === "p" && t[1] === pk) || !N.verify(rc)) continue;
+    seen.add(rc.id);
+    let req = null; try { req = JSON.parse(tag(rc, "description") || ""); } catch {}
+    if (req?.kind !== 9734) req = null;
+    const rp = (req?.tags || []).filter(t => t[0] === "p").map(t => t[1]);
+    if (rp.length && !rp.includes(pk)) continue;
+    const sats = bolt11Sats(tag(rc, "bolt11")) ?? Math.floor(+((req?.tags || []).find(t => t[0] === "amount")?.[1] || 0) / 1000);
+    out.push({ id: rc.id, at: rc.created_at, sats: sats || 0, from: req && N.verify(req) ? req.pubkey : null, msg: String(req?.content || "").trim().slice(0, 500), note: tag(rc, "e") || (req?.tags || []).find(t => t[0] === "e")?.[1] || null, rc });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+const zinTotals = l => { const since = Date.now() / 1000 - 30 * 86400; return [l.filter(z => z.at >= since).reduce((t, z) => t + z.sats, 0), l.reduce((t, z) => t + z.sats, 0)]; };
+async function loadZapsIn(pk, force) {
+  if (!pk || (zin[pk] && !force)) return;
+  zin[pk] = { loading: true, list: zin[pk]?.list || [] };
+  const sn = snap(), relays = [...new Set([...(sn?.relays || []), ...appRelays()])];
+  try { zin[pk] = { done: true, list: parseZapsIn(await N.query(relays, [{ kinds: [9735], "#p": [pk], limit: 2000 }], 8000), pk) }; }
+  catch { zin[pk] = { done: true, failed: true, list: [] }; }
+  render();
+}
+function zapsInView(sn, r) {
+  const pk = acc().pubkey; loadZapsIn(pk);
+  const Z = zin[pk];
+  if (!Z?.done) return `<div class="center"><div class="spin" style="margin:30px auto 8px"></div></div>`;
+  if (Z.failed) return `<p class="muted" style="padding:10px">${T("load_failed")} <button class="btn t" data-a="zinreload">${T("retry")}</button></p>`;
+  const [month, all] = zinTotals(Z.list);
+  setTimeout(() => { loadPeople(Z.list.slice(0, 600).map(z => z.from).filter(Boolean)); loadRefs(Z.list.slice(0, 300).filter(z => z.note).map(z => ({ kind: 9735, tags: [["e", z.note]] }))); }, 0);
+  let h = `<div class="group zitot"><div><b>${month.toLocaleString(lang)}</b> sats<div class="small muted">${T("zi_month")}</div></div><div><b>${all.toLocaleString(lang)}</b> sats<div class="small muted">${TP("zi_count", Z.list.length)}</div></div></div>`;
+  if (!Z.list.length) return h + `<p class="muted" style="padding:10px">${T("zi_none")}</p>`;
+  const LIM = r.lim || 300;
+  h += Z.list.slice(0, LIM).map(z => {
+    const ref = z.note ? refs.get(z.note) || actEv(z.note) : null;
+    const who = z.from ? personHtml(z.from) : `<b>${T("zi_anon")}</b>`;
+    const quote = ref ? `<div class="quote small">${esc(plain(ref.content).slice(0, 160))}</div>` : "";
+    const body = `<span class="t"><div class="small">${who} · <b>${z.sats.toLocaleString(lang)} sats</b></div>${quote}${z.msg ? `<div class="evtxt">${esc(plain(z.msg))}</div>` : ""}<div class="m">${esc(ago(z.at))}</div></span>`;
+    return z.from ? `<button class="row evd zrow" data-a="go" data-x='${J({ v: "person", pk: z.from })}'>${pAv(z.from)}${body}</button>` : `<div class="row evd zrow"><span class="av">?</span>${body}</div>`;
+  }).join("");
+  if (Z.list.length > LIM) h += `<button class="btn t" style="margin:8px" data-a="actmore">${T("act_more", Z.list.length - LIM)}</button>`;
+  return h + `<p class="small muted" style="padding:10px">${T("zi_note")}</p>`;
+}
 const csvCell = v => /[",\n;]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 /** Cuándo y con qué app (va al pie de cada evento). */
 const whenApp = e => esc(ago(e.created_at)) + (clientOf(e) ? " · " + esc(clientOf(e)) : "");
@@ -1147,6 +1198,10 @@ function activity(sn) {
     for (const [k] of fs) {
       const l = f[k] || [], sub = k === "articles" ? T("act_s_articles", l.filter(e => e.kind === 30023).length, l.filter(e => e.kind === 30024).length) : k === "other" ? [...new Set(l.map(e => e.kind))].sort((a, b) => a - b).slice(0, 8).join(", ") : T("act_s_" + k);
       h += `<button class="row" data-a="go" data-x='${J({ v: "act", k })}'><span class="ico ${g === "pub" || g === "inter" ? "g" : g === "priv" ? "" : "n"}">${AICON[k]}</span><span class="t"><div class="n">${T("act_f_" + k)}</div>${sub ? `<div class="m">${esc(sub)}</div>` : ""}</span><span class="cnt">${l.length.toLocaleString(lang)}</span></button>`;
+    }
+    if (g === "inter") {
+      const Z = zin[acc().pubkey]; setTimeout(() => loadZapsIn(acc().pubkey), 0);
+      h += `<button class="row" data-a="go" data-x='{"v":"zapsin"}'><span class="ico g">${ic("zap")}</span><span class="t"><div class="n">${T("zi_title")}</div><div class="m">${Z?.done ? T("zi_sub", zinTotals(Z.list)[1].toLocaleString(lang)) : T("zi_s")}</div></span><span class="cnt">${Z?.done ? (Z.failed ? "?" : Z.list.length.toLocaleString(lang)) : "…"}</span></button>`;
     }
   }
   if (sn.act.cacheOnly.size) h += `<p class="small muted" style="padding:8px 10px">${TP("act_cache_note", sn.act.cacheOnly.size)}</p>`;
@@ -2374,7 +2429,7 @@ function render() {
   else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
   else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
   else if (r.v === "trash") h += trashView();
-  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, people: peopleView, person: personView, pact: pactView, fversions: fversionsView, fversion: fversionView, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[r.v] || home)(sn, r);
+  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, people: peopleView, person: personView, pact: pactView, fversions: fversionsView, fversion: fversionView, zapsin: zapsInView, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[r.v] || home)(sn, r);
   // La actividad se lee al entrar en Actividad, Relés o Herramientas (o en lo que cuelga de ellas)
   if (sn && !sn.act && ["activity", "relays", "tools"].includes(st.route[0].v)) setTimeout(() => loadActivity(sn.pubkey), 0);
   // Lo descifrado para buscar se olvida al salir de la búsqueda (TAN-004)
@@ -2433,6 +2488,7 @@ function title(r) {
   if (r.v === "tools") return T("tab_tools");
   if (r.v === "act") return T("act_f_" + r.k);
   if (r.v === "fversions") return T("fv_title");
+  if (r.v === "zapsin") return T("zi_title");
   if (r.v === "fversion") return r.id === "file" ? T("fv_file") : T("fv_title");
   if (r.v === "people") { const n = peopleOf(r.k).length; return T(r.k === "follows" ? "pp_follows" : "pp_followers") + " · " + (r.k === "followers" ? "≈ " : "") + n.toLocaleString(lang); }
   if (r.v === "person") return personName(r.pk);
@@ -2704,6 +2760,7 @@ const ACT = {
   settingsgo() { closeLayer(); go({ v: "settings" }); },
   peoplego() { closeLayer(); st.sel = null; st.route = [{ v: "activity" }]; history.replaceState({ n: 1 }, ""); go({ v: "people", k: "follows" }); },
   folreload() { loadFollowers(acc().pubkey, true); render(); },
+  zinreload() { loadZapsIn(acc().pubkey, true); render(); },
   pmenu() { peopleMenu(); },
   /** .csv con todo el perfil de cada persona (lo que se ve con el filtro puesto). */
   pexport() {
@@ -2867,7 +2924,7 @@ const ACT = {
   gdone() { st.sel = null; closeLayer(); render(); },
   // ---------- TAN-006 ----------
   tab(el) { st.sel = null; st.route = [{ v: el.dataset.x }]; history.replaceState({ n: 1 }, ""); render(); scrollTo(0, 0); },
-  actreload() { loadActivity(acc().pubkey, true); },
+  actreload() { delete zin[acc().pubkey]; loadActivity(acc().pubkey, true); },
   actf(el) { cur().f = el.dataset.x; render(); },
   actsearch() { const r = cur(); r.searching = !r.searching; if (!r.searching) r.q = ""; render(); $("#aq")?.focus(); },
   actmore() { cur().lim = (cur().lim || 200) + 200; render(); },

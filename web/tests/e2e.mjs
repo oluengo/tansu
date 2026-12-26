@@ -59,7 +59,10 @@ const n3 = ev(1, [["client", "Amethyst"], ["p", "no-es-una-clave"], ["p", getPub
 const n4 = ev(1, [["client", "bot-tool"]], "Buenos días Nostr", 1_704_200_000);
 const spamText = "🚀 Gana 10x con este token: t.me/moon";
 const zr = ev(9734, [["p", "ee".repeat(32)], ["amount", "21000"], ["relays", "wss://nos.lol"]], "", T0 - 500);
-const ACTIVITY = [n1, n2, n3, n4,
+// Zap recibido: de ana (F2) a la primera nota, con mensaje
+const zin = finalizeEvent({ kind: 9734, created_at: T0 - 120, tags: [["p", PK], ["e", n1.id], ["amount", "21000"]], content: "¡Buen post!" }, F2);
+const zinRc = finalizeEvent({ kind: 9735, created_at: T0 - 110, tags: [["p", PK], ["e", n1.id], ["bolt11", "lnbc210n1pexample"], ["description", JSON.stringify(zin)]], content: "" }, LNS);
+const ACTIVITY = [n1, n2, n3, n4, zinRc,
   ev(7, [["e", "ab".repeat(32)], ["p", "ee".repeat(32)]], "+", T0 - 100),
   ev(5, [["e", "dd".repeat(32)], ["k", "1"]], "", T0 - 200),
   ev(4, [["p", "ee".repeat(32)]], "c2VjcmV0?iv=aXY=", T0 - 300),
@@ -441,7 +444,15 @@ try {
   ok(await page.locator("#app .row").count() === 1 && (await page.locator("#app .row").textContent()).includes("Lisboa"), "búsqueda en el texto");
   await page.click("button[data-a=actsearch]");
   await page.screenshot({ path: "/tmp/web-notas.png", fullPage: true });
-  // «Sigues» y «Te siguen» (pedido por Oscar el 25-12-2026)
+  // Zaps recibidos (Oscar, 26-12-2026)
+  await page.click(".bnav button[data-x=activity]");
+  await page.click(".row:has-text('Zaps recibidos')");
+  await page.waitForSelector(".zrow", { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector(".zrow")?.textContent.includes("@ana"), null, { timeout: 8000 }).catch(() => {});
+  const zt = await page.locator("#app").textContent();
+  ok(zt.includes("21 sats") && zt.includes("¡Buen post!") && zt.includes("@ana") && zt.includes("últimos 30 días") && (await page.locator(".zrow").count()) === 1, "zaps recibidos: de quién, cuántos sats, su mensaje y el total");
+  await page.click("button[aria-label='Volver']");
+
   await page.click(".bnav button[data-x=activity]");
   await page.waitForFunction(() => [...document.querySelectorAll("#app .row")].some(b => b.textContent.includes("Te siguen") && b.textContent.includes("≈ 2")), null, { timeout: 15000 });
   ok((await page.locator(".row", { hasText: "Sigues" }).first().locator(".cnt").textContent()).trim() === "2", "Actividad › Cuenta: «Sigues · 2» y «Te siguen · ≈ 2»");

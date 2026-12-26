@@ -279,6 +279,22 @@ internal fun ActivityScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit
                         Text("%,d".format(l.size), color = Ts.colors.muted, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+                if (g == "inter") item(key = "zapsin") {
+                    // Zaps recibidos: solo ver (no son eventos de la cuenta)
+                    LaunchedEffect(st.pubkey) { c.explorer.loadZapsIn() }
+                    val z = st.zapsIn[st.pubkey]
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { go(Route.ZapsIn) }.padding(10.dp).testTag("act_zapsin"),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ActIcon("zaps")
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.zi_title), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(if (z != null) stringResource(R.string.zi_sub, "%,d".format(z.sumOf { it.sats })) else stringResource(R.string.zi_s), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        }
+                        Text(when { z == null -> "…"; st.pubkey in st.zapsInFailed -> "?"; else -> "%,d".format(z.size) }, color = Ts.colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
             if (act.cacheOnly.isNotEmpty()) item {
                 Text(ctx.resources.getQuantityString(R.plurals.act_cache_note, act.cacheOnly.size, act.cacheOnly.size), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))

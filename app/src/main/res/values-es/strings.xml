@@ -589,6 +589,13 @@
     <string name="pp_with_you">Su actividad contigo</string>
     <string name="pp_no_app">No hay ninguna app de Nostr para abrirlo. Copia la npub y pégala en tu app.</string>
     <string name="pp_last">la última: %1$s</string>
+    <string name="zi_title">Zaps recibidos</string>
+    <string name="zi_s">lo que te mandan</string>
+    <string name="zi_sub">%1$s sats en total</string>
+    <string name="zi_month">últimos 30 días</string>
+    <string name="zi_none">No hay zaps para ti en estos relés.</string>
+    <string name="zi_anon">Anónimo</string>
+    <string name="zi_note">Recibos de zap (kind 9735) con tu npub, en tus relés y los de Tansu. Solo para ver: no son tuyos, así que no se exportan ni se copian.</string>
     <string name="pp_saved">Guardado %1$s</string>
     <string name="pp_saved_offline">los relés no contestaron</string>
     <string name="pp_updating">Actualizando…</string>
@@ -810,6 +817,10 @@
     <plurals name="pp_with_n">
         <item quantity="one">%d evento tuyo va a esta persona</item>
         <item quantity="other">%d eventos tuyos van a esta persona</item>
+    </plurals>
+    <plurals name="zi_count">
+        <item quantity="one">%d zap</item>
+        <item quantity="other">%d zaps</item>
     </plurals>
     <plurals name="fv_people">
         <item quantity="one">%d persona</item>

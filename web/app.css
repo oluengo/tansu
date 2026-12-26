@@ -280,3 +280,6 @@ span.av:not([style]):has(img){background:var(--soft)}
 .prls{padding:0 12px}.prl{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}.prl:last-child{border-bottom:0}
 .prl .mono{flex:1;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prl .svi{width:15px;height:15px}
 .row.ver.cur{background:var(--accent-soft)}.fvd{margin-top:10px}.fvd .small{margin-top:2px;line-height:1.5}
+/* Zaps recibidos */
+.zitot{display:flex;gap:10px}.zitot>div{flex:1}.zitot b{font-size:18px}
+.zrow{align-items:flex-start;text-align:left;width:100%}.zrow .evtxt{margin:3px 0;font-size:14px;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

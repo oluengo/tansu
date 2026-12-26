@@ -478,3 +478,43 @@ internal fun PActScreen(c: AppContainer, snap: Snapshot, pk: String, go: (Route)
         items(l, key = { it.id }) { e -> EvRow(c, snap, e, null) { go(Route.Ev(e.id)) } }
     }
 }
+
+// ---------- Zaps recibidos (pedido por Oscar el 26-12-2026; sin ID) ----------
+
+@Composable
+internal fun ZapsInScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit) {
+    val st by c.explorer.state.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    LaunchedEffect(st.pubkey) { c.explorer.loadZapsIn() }
+    val l = st.zapsIn[st.pubkey]
+    if (l == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return }
+    LaunchedEffect(l.size) {
+        c.explorer.loadPeople(l.take(600).mapNotNull { it.from })
+        c.explorer.loadRefs(l.take(300).mapNotNull { z -> z.note?.let { io.github.oluengo.tansu.nostr.Event(z.id, "", z.at, 9735, listOf(listOf("e", it)), "", "") } })
+    }
+    val (month, all) = remember(l) { io.github.oluengo.tansu.data.ZapsIn.totals(l, System.currentTimeMillis() / 1000 - 30 * 86400L) }
+    LazyColumn(Modifier.fillMaxSize().testTag("zapsin"), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp)) {
+                Column(Modifier.weight(1f)) { Text("%,d sats".format(month), fontWeight = FontWeight.Bold, fontSize = 18.sp); Text(stringResource(R.string.zi_month), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall) }
+                Column(Modifier.weight(1f)) { Text("%,d sats".format(all), fontWeight = FontWeight.Bold, fontSize = 18.sp); Text(pluralStringResource(R.plurals.zi_count, l.size, l.size), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        if (st.pubkey in st.zapsInFailed) item { TextButton(onClick = { c.explorer.loadZapsIn(force = true) }) { Text(stringResource(R.string.load_failed) + " · " + stringResource(R.string.retry)) } }
+        else if (l.isEmpty()) item { Text(stringResource(R.string.zi_none), color = Ts.colors.muted, modifier = Modifier.padding(10.dp)) }
+        items(l.take(500), key = { it.id }) { z ->
+            val ref = z.note?.let { st.refs[it] ?: snap.activity?.events?.get(it) }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).let { m -> z.from?.let { f -> m.clickable { go(Route.Person(f)) } } ?: m }.padding(vertical = 8.dp, horizontal = 6.dp).testTag("zrow"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (z.from != null) PAvatar(c, z.from) else Box(Modifier.size(40.dp).clip(CircleShape).background(Ts.colors.accentSoft), contentAlignment = Alignment.Center) { Text("?", color = MaterialTheme.colorScheme.primary) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text((z.from?.let { personLabel(c, it) } ?: stringResource(R.string.zi_anon)) + " · " + "%,d sats".format(z.sats), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (ref != null) Quote(c, ref)
+                    if (z.message.isNotEmpty()) Text(plainText(c, z.message), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(ago(ctx, z.at), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item { Text(stringResource(R.string.zi_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp)) }
+    }
+}

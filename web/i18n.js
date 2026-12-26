@@ -591,6 +591,13 @@ window.TANSU_I18N = {
 "pp_with_you": "Your activity with them",
 "pp_no_app": "No Nostr app to open it. Copy the npub and paste it in your app.",
 "pp_last": "the latest: %1$s",
+"zi_title": "Zaps received",
+"zi_s": "what others send you",
+"zi_sub": "%1$s sats in all",
+"zi_month": "last 30 days",
+"zi_none": "No zaps to you found on these relays.",
+"zi_anon": "Anonymous",
+"zi_note": "Zap receipts (kind 9735) with your npub, on your relays and Tansu's. Only to look at: they are not yours, so they are not exported or copied.",
 "pp_saved": "Saved %1$s",
 "pp_saved_offline": "the relays did not answer",
 "pp_updating": "Updating…",
@@ -1408,6 +1415,13 @@ window.TANSU_I18N = {
 "pp_with_you": "Su actividad contigo",
 "pp_no_app": "No hay ninguna app de Nostr para abrirlo. Copia la npub y pégala en tu app.",
 "pp_last": "la última: %1$s",
+"zi_title": "Zaps recibidos",
+"zi_s": "lo que te mandan",
+"zi_sub": "%1$s sats en total",
+"zi_month": "últimos 30 días",
+"zi_none": "No hay zaps para ti en estos relés.",
+"zi_anon": "Anónimo",
+"zi_note": "Recibos de zap (kind 9735) con tu npub, en tus relés y los de Tansu. Solo para ver: no son tuyos, así que no se exportan ni se copian.",
 "pp_saved": "Guardado %1$s",
 "pp_saved_offline": "los relés no contestaron",
 "pp_updating": "Actualizando…",
@@ -2225,6 +2239,13 @@ window.TANSU_I18N = {
 "pp_with_you": "La seva activitat amb tu",
 "pp_no_app": "No hi ha cap app de Nostr per obrir-ho. Copia la npub i enganxa-la a la teva app.",
 "pp_last": "l'última: %1$s",
+"zi_title": "Zaps rebuts",
+"zi_s": "el que t'envien",
+"zi_sub": "%1$s sats en total",
+"zi_month": "darrers 30 dies",
+"zi_none": "No hi ha zaps per a tu en aquests relés.",
+"zi_anon": "Anònim",
+"zi_note": "Rebuts de zap (kind 9735) amb la teva npub, als teus relés i als de Tansu. Només per veure: no són teus, així que no s'exporten ni es copien.",
 "pp_saved": "Desat %1$s",
 "pp_saved_offline": "els relés no han respost",
 "pp_updating": "Actualitzant…",
@@ -2467,6 +2488,10 @@ window.TANSU_I18N = {
 "%d event of yours goes to them",
 "%d events of yours go to them"
 ],
+"zi_count": [
+"%d zap",
+"%d zaps"
+],
 "fv_people": [
 "%d person",
 "%d people"
@@ -2665,6 +2690,10 @@ window.TANSU_I18N = {
 "%d evento tuyo va a esta persona",
 "%d eventos tuyos van a esta persona"
 ],
+"zi_count": [
+"%d zap",
+"%d zaps"
+],
 "fv_people": [
 "%d persona",
 "%d personas"
@@ -2862,6 +2891,10 @@ window.TANSU_I18N = {
 "pp_with_n": [
 "%d esdeveniment teu va a aquesta persona",
 "%d esdeveniments teus van a aquesta persona"
+],
+"zi_count": [
+"%d zap",
+"%d zaps"
 ],
 "fv_people": [
 "%d persona",

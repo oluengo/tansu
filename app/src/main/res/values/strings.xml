@@ -589,6 +589,13 @@
     <string name="pp_with_you">Your activity with them</string>
     <string name="pp_no_app">No Nostr app to open it. Copy the npub and paste it in your app.</string>
     <string name="pp_last">the latest: %1$s</string>
+    <string name="zi_title">Zaps received</string>
+    <string name="zi_s">what others send you</string>
+    <string name="zi_sub">%1$s sats in all</string>
+    <string name="zi_month">last 30 days</string>
+    <string name="zi_none">No zaps to you found on these relays.</string>
+    <string name="zi_anon">Anonymous</string>
+    <string name="zi_note">Zap receipts (kind 9735) with your npub, on your relays and Tansu\'s. Only to look at: they are not yours, so they are not exported or copied.</string>
     <string name="pp_saved">Saved %1$s</string>
     <string name="pp_saved_offline">the relays did not answer</string>
     <string name="pp_updating">Updating…</string>
@@ -810,6 +817,10 @@
     <plurals name="pp_with_n">
         <item quantity="one">%d event of yours goes to them</item>
         <item quantity="other">%d events of yours go to them</item>
+    </plurals>
+    <plurals name="zi_count">
+        <item quantity="one">%d zap</item>
+        <item quantity="other">%d zaps</item>
     </plurals>
     <plurals name="fv_people">
         <item quantity="one">%d person</item>

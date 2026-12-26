@@ -42,6 +42,9 @@ const repost = ev(6, [["e", "ef".repeat(32)], ["p", getPublicKey(F1)]], "", 15 *
 const deletion = ev(5, [["e", "12".repeat(32)]], "", 1 * DAY);
 const zr = ev(9734, [["p", getPublicKey(F1)], ["amount", "21000"], ["relays", A]], "¡Gracias!", 1 * DAY);
 const receipt = ev(9735, [["p", getPublicKey(F1)], ["P", PK], ["description", JSON.stringify(zr)]], "", 1 * DAY, LNS);
+// Zap recibido: de ana a la primera nota, con mensaje (lo firma el servidor Lightning)
+const zinReq = ev(9734, [["p", PK], ["e", notes[0].id], ["amount", "21000"]], "¡Buen post!", 2 * 3600, F1);
+const zinRc = ev(9735, [["p", PK], ["e", notes[0].id], ["bolt11", "lnbc210n1pexample"], ["description", JSON.stringify(zinReq)]], "", 2 * 3600 - 10, LNS);
 const wrap = ev(1059, [["p", PK]], "AgA…cifrado", 4 * DAY, EPH);
 const other = ev(1018, [], "", 30 * DAY);
 const mute = ev(10000, [], "", 300 * DAY);
@@ -68,7 +71,7 @@ const others = [
 const mine = [profile, relays, follows, ...notes, reply, article, draft, reaction, repost, deletion, zr, other, mute, ...appData];
 const onlyA = new Set([notes[3].id, article.id, appData[1].id]);
 writeFileSync(new URL("seed.json", import.meta.url), JSON.stringify({
-  7777: [...mine, oldFollows, receipt, wrap, ...others, ...crowd],
+  7777: [...mine, oldFollows, receipt, zinRc, wrap, ...others, ...crowd],
   7778: [...mine.filter(e => !onlyA.has(e.id)), receipt, ...others.slice(0, 2), ...crowd],
 }));
 console.log("seed.json:", PK);

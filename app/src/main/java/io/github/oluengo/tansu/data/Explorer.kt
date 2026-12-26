@@ -86,6 +86,9 @@ class Explorer(
         val relaysOf: Map<String, List<io.github.oluengo.tansu.data.People.RelayUse>?> = emptyMap(),
         /** Versiones de tu lista de seguidos que guarda cada relé, por cuenta (null = buscándolas). */
         val followVersions: Map<String, Map<String, List<Event>>?> = emptyMap(),
+        /** Zaps recibidos por cuenta (null = buscándolos; vacío también si no se pudo). */
+        val zapsIn: Map<String, List<io.github.oluengo.tansu.data.ZapsIn.Zap>?> = emptyMap(),
+        val zapsInFailed: Set<String> = emptySet(),
         /** Cambia al guardar o quitar una versión en el dispositivo (para volver a pintar). */
         val fvTick: Int = 0,
         val refs: Map<String, Event> = emptyMap(),
@@ -797,6 +800,27 @@ class Explorer(
                 cpu { latestValidByAuthor(evs.filter { it.kind == 3 })[pk]?.tagValues("p")?.size ?: -1 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { -1 }
             _state.update { it.copy(theirFollows = it.theirFollows + (pk to n)) }
+        }
+    }
+
+    /**
+     * Zaps recibidos (pedido por Oscar el 26-12-2026; sin ID): recibos 9735 con la npub de la cuenta en «p», en sus relés y los de Tansu.
+     * Solo se ven: no son eventos de la cuenta (no van a la actividad, ni a exportar, ni a «En riesgo»).
+     */
+    fun loadZapsIn(force: Boolean = false) {
+        val st = _state.value
+        val pk = st.pubkey ?: return
+        if (pk in st.zapsIn && !force) return
+        _state.update { it.copy(zapsIn = it.zapsIn + (pk to null), zapsInFailed = it.zapsInFailed - pk) }
+        val relays = (st.snapshot?.relays.orEmpty() + RelayPool.DEFAULT).distinct()
+        scope.launch {
+            try {
+                val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(9735), tags = mapOf("p" to listOf(pk)), limit = 2000)), 8000)
+                val l = cpu { io.github.oluengo.tansu.data.ZapsIn.parse(evs, pk) }
+                _state.update { it.copy(zapsIn = it.zapsIn + (pk to l)) }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                _state.update { it.copy(zapsIn = it.zapsIn + (pk to emptyList()), zapsInFailed = it.zapsInFailed + pk) }
+            }
         }
     }
 

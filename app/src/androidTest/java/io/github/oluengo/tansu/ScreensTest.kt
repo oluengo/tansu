@@ -95,6 +95,9 @@ class ScreensTest {
         back(); back()
         // «Sigues» y «Te siguen»
         fun toAct(tag: String) { waitFor(text(s(R.string.act_f_notes), false)); compose.onAllNodes(hasScrollAction(), useUnmergedTree = true)[0].performScrollToNode(hasTestTag(tag)); tap(hasTestTag(tag)) }
+        // Zaps recibidos
+        toAct("act_zapsin"); waitFor(text("21 sats")); waitFor(text("¡Buen post!")); waitFor(text("@ana (npub1")); shot("06a-zaps-recibidos")
+        back()
         // 1.500 personas: tiene que cargar los nombres sin cerrarse ni bloquearse
         toAct("act_follows"); waitFor(text("@ana (npub1")); waitFor(text("@persona 0000"), 60_000); shot("06b-sigues")
         compose.onAllNodes(hasScrollAction(), useUnmergedTree = true)[0].performScrollToNode(hasText("@persona 0400", substring = true)); shot("06b2-sigues-abajo")

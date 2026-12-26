@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.5.6]
+
+- Zaps received: Activity › Interactions › «Zaps received», with who sent each one (or «Anonymous»), how many sats, their message, the note it went to and the totals (last 30 days and all). Read from the zap receipts (kind 9735) with your npub on your relays and Tansu's; only to look at (they are not yours, so they are not exported or copied).
+
 ## [0.5.5]
 
 - Followers is kept on the device with its date («Saved 2 h ago · Refresh»): it is looked up again after a day or when you tap «Refresh».

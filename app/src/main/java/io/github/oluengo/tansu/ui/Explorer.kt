@@ -191,6 +191,7 @@ fun ExplorerScreen(
                 is Route.Ev -> EvScreen(c, account, route.id, back)
                 is Route.People -> PeopleScreen(c, snap, route.k, actF, { actF = it }, actQ, { actQ = it }, actSearch, go, peopleMenu, { peopleMenu = it })
                 Route.FVersions -> FVersionsScreen(c, snap, go)
+                Route.ZapsIn -> ZapsInScreen(c, snap, go)
                 is Route.FVersion -> FVersionScreen(c, snap, route.id, back)
                 is Route.Person -> PersonScreen(c, snap, route.pk, go)
                 is Route.PAct -> PActScreen(c, snap, route.pk, go)
@@ -316,6 +317,7 @@ private fun title(route: Route, snap: Snapshot?): String = when (route) {
     is Route.People -> stringResource(if (route.k == "follows") R.string.pp_follows else R.string.pp_followers)
     is Route.PAct -> stringResource(R.string.pp_with_you)
     Route.FVersions -> stringResource(R.string.fv_title)
+    Route.ZapsIn -> stringResource(R.string.zi_title)
     is Route.FVersion -> stringResource(if (route.id == "file") R.string.fv_file else R.string.fv_title)
     is Route.Ev -> snap?.activity?.events?.get(route.id)?.let { actFolderLabel(io.github.oluengo.tansu.data.Activity.folderOf(it)) } ?: ""
     Route.Risk -> stringResource(R.string.risk_title)
