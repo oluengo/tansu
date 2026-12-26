@@ -483,7 +483,7 @@
     <string name="set_privacy">Privacidad</string>
     <string name="set_version">Versión y novedades</string>
     <string name="set_code">Código y licencia</string>
-    <string name="set_support">Apoyar al creador ⚡</string>
+    <string name="set_support">Apoyar al creador</string>
     <string name="upd_sum_on">Aviso de versiones nuevas: sí</string>
     <string name="upd_sum_off">Aviso de versiones nuevas: no</string>
     <string name="upd_sum_web">La web se actualiza sola</string>
@@ -589,6 +589,58 @@
     <string name="pp_with_you">Su actividad contigo</string>
     <string name="pp_no_app">No hay ninguna app de Nostr para abrirlo. Copia la npub y pégala en tu app.</string>
     <string name="pp_last">la última: %1$s</string>
+    <string name="pp_saved">Guardado %1$s</string>
+    <string name="pp_saved_offline">los relés no contestaron</string>
+    <string name="pp_updating">Actualizando…</string>
+    <string name="pp_refresh">Actualizar</string>
+    <string name="pp_menu_more">Más opciones</string>
+    <string name="pp_export_all">Exportar .csv (todo el perfil)</string>
+    <string name="pp_relays">Relés que usa</string>
+    <string name="pp_relays_wait">Buscando su lista de relés…</string>
+    <string name="pp_relays_none">No hay lista de relés (NIP-65).</string>
+    <string name="pp_rw">lee y escribe</string>
+    <string name="pp_r">lee</string>
+    <string name="pp_w">escribe</string>
+    <string name="pp_profile_of">perfil del %1$s</string>
+    <string name="set_photos">Fotos de las personas</string>
+    <string name="set_photos_sub">En «Sigues», «Te siguen» y cada perfil. Solo por https://; si una no carga, la inicial.</string>
+    <string name="priv_photos">Las webs de las fotos de las personas que ves («Sigues», «Te siguen», perfiles).</string>
+    <string name="fv_title">Versiones de tu lista</string>
+    <string name="fv_save_json">Guardar copia de la lista (.json)</string>
+    <string name="fv_restore_file">Restaurar desde un archivo…</string>
+    <string name="fv_versions">Versiones anteriores</string>
+    <string name="fv_save_device">Guardar esta versión en este dispositivo</string>
+    <string name="fv_intro">Algunos relés guardan copias antiguas de tu lista de seguidos, y también las versiones que guardaste en este dispositivo. Si una app la vació o le quitó gente, aquí la recuperas.</string>
+    <string name="fv_none">No hay versiones de tu lista de seguidos.</string>
+    <string name="fv_none_current">Aún no hay lista de seguidos.</string>
+    <string name="fv_current">actual</string>
+    <string name="fv_same">las mismas personas</string>
+    <string name="fv_on_device">este dispositivo</string>
+    <string name="fv_in">en %1$s</string>
+    <string name="fv_file">Versión del archivo</string>
+    <string name="fv_is_current">Es tu lista actual.</string>
+    <string name="fv_vs_current">Respecto a tu lista actual:</string>
+    <string name="fv_see_all">Verlas todas</string>
+    <string name="fv_restore_this">Restaurar esta versión</string>
+    <string name="fv_add_title">Añadir las que faltan</string>
+    <string name="fv_sign_note">Firma una lista nueva (pide tu firma) y la envía a tus relés. Tu lista de seguidos es pública. Antes, la actual va a la papelera.</string>
+    <string name="fv_resend_note">El archivo es tu lista más reciente: se reenvía tal cual (ya firmada), sin pedir firma.</string>
+    <string name="fv_readonly">Cuenta de solo lectura: puedes ver las versiones, no restaurarlas.</string>
+    <string name="fv_forget">Quitar de este dispositivo</string>
+    <string name="fv_forgot">Quitada de este dispositivo</string>
+    <string name="fv_saved_json">Copia guardada</string>
+    <string name="fv_saved_device">Versión guardada en este dispositivo</string>
+    <string name="fv_restore_intro">Elige un .json con tu lista de seguidos (la copia que guarda Tansu, o un evento kind 3 firmado por esta cuenta). Verás qué cambia antes de enviar nada.</string>
+    <string name="fv_bad_file">Ese archivo no tiene una lista de seguidos firmada por esta cuenta.</string>
+    <string name="fv_confirm_all">Tu lista pasará a ser esta versión: se añaden %1$s personas y se quitan %2$s.</string>
+    <string name="fv_confirm_resend">Tu lista más reciente se vuelve a enviar a tus relés tal cual.</string>
+    <string name="fv_restore_go">Firmar y restaurar</string>
+    <string name="fv_add_go">Firmar y añadir</string>
+    <string name="fv_trash_title">Lista de seguidos (antes de restaurar)</string>
+    <string name="fv_done">Lista de seguidos restaurada</string>
+    <string name="fv_done_add">Añadidas a tu lista de seguidos</string>
+    <string name="e_footer_license">Licencia MIT</string>
+    <string name="e_footer_code">Código</string>
     <string name="ui_title">Actualizar a %s</string>
     <string name="ui_whatsnew">Novedades</string>
     <string name="ui_size">APK: %s</string>
@@ -668,7 +720,7 @@
     <string name="act_t_repost">Repost</string>
     <string name="act_t_repost_k">Repost (kind %s)</string>
     <string name="act_t_reaction">Reacción %s</string>
-    <string name="act_t_zap">⚡ %s sats</string>
+    <string name="act_t_zap">Zap · %s sats</string>
     <string name="act_t_dm">Mensaje cifrado</string>
     <string name="act_t_profile">Perfil: %s</string>
     <string name="act_t_follows">Siguiendo: %s</string>
@@ -758,6 +810,26 @@
     <plurals name="pp_with_n">
         <item quantity="one">%d evento tuyo va a esta persona</item>
         <item quantity="other">%d eventos tuyos van a esta persona</item>
+    </plurals>
+    <plurals name="fv_people">
+        <item quantity="one">%d persona</item>
+        <item quantity="other">%d personas</item>
+    </plurals>
+    <plurals name="fv_missing">
+        <item quantity="one">Falta %d en la actual</item>
+        <item quantity="other">Faltan %d en la actual</item>
+    </plurals>
+    <plurals name="fv_extra">
+        <item quantity="one">%d más en la actual</item>
+        <item quantity="other">%d más en la actual</item>
+    </plurals>
+    <plurals name="fv_add_missing">
+        <item quantity="one">Añadir solo la %d que falta</item>
+        <item quantity="other">Añadir solo las %d que faltan</item>
+    </plurals>
+    <plurals name="fv_confirm_add">
+        <item quantity="one">Se añade %d persona; no se quita a nadie.</item>
+        <item quantity="other">Se añaden %d personas; no se quita a nadie.</item>
     </plurals>
     <plurals name="pp_exported">
         <item quantity="one">%d persona exportada</item>

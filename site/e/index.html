@@ -14,6 +14,7 @@ main{max-width:620px;margin:0 auto;padding:22px 16px 40px}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:16px;color:var(--muted);font-size:13px}.top img{width:28px;height:28px;border-radius:8px}.top a{color:inherit;text-decoration:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 .au{display:flex;align-items:center;gap:12px}.av{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:600;background-size:cover;background-position:center;flex:none}
+.av{position:relative;overflow:hidden}.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .n{font-weight:600}.m{color:var(--muted);font-size:13px;word-break:break-all}
 .body{white-space:pre-wrap;word-break:break-word;margin:14px 0 10px;font-size:16px}
 h2{margin:12px 0 4px;font-size:20px}
@@ -22,24 +23,46 @@ h2{margin:12px 0 4px;font-size:20px}
 .note{color:var(--muted);font-size:12.5px;margin-top:16px}.ok{color:var(--ok)}.bad{color:var(--danger)}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;margin:30px auto}@keyframes s{to{transform:rotate(360deg)}}
 .quote{border-left:3px solid var(--line);padding-left:10px;color:var(--muted);margin:10px 0}
+/* Perfil en tarjeta (Oscar, 26-12-2026) e iconos monocromos */
+.card.pc{padding:0;overflow:hidden}.ban{height:130px;background:linear-gradient(120deg,var(--accent-soft),var(--line));background-size:cover;background-position:center}
+.pb{padding:0 20px 18px;margin-top:-36px}.pb .av{width:72px;height:72px;font-size:28px;border:3px solid var(--card);box-sizing:content-box}
+.wtop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.pb .n{font-size:20px;font-weight:700;margin-top:6px}
+.ics{display:flex;gap:8px}.ib{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}.ib:hover{color:var(--ink)}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.kv{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin:4px 0;word-break:break-all}.kv a{color:var(--accent)}
+.sec{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 6px}
+.rls{border:1px solid var(--line);border-radius:10px}.rl{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}.rl:last-child{border-bottom:0}
+.rl .u{flex:1;color:var(--ink);font-family:ui-monospace,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{text-align:center;color:var(--muted);font-size:12.5px;margin-top:18px}.foot a{color:var(--accent);text-decoration:none}
 </style></head><body><main>
 <div class="top"><a href="../"><img src="../icon.svg" alt=""></a><a href="../">Tansu</a><span>· <span id="lead"></span></span></div>
 <div id="out" class="card"><div class="spin"></div></div>
-<p class="note" id="foot"></p>
+<p class="foot"><a href="../">Tansu</a> · <a id="lic" href="https://github.com/oluengo/tansu/blob/main/LICENSE"></a> · <a id="src" href="https://github.com/oluengo/tansu"></a></p>
 </main>
 <script src="../app/nostr.js"></script>
 <script>
 (() => {
   const L = (navigator.language || "es").slice(0, 2), lang = ["es", "ca", "en"].includes(L) ? L : "en";
   const S = {
-    es: { lead: "evento de Nostr", loading: "Buscando en los relés…", none: "No se ha encontrado en los relés del enlace.", bad: "Enlace no válido.", open: "Abrir en una app de Nostr", copy: "Copiar", copied: "Copiado", sig: "firma", ok: "válida", from: "Leído de %d relés", foot: "Página de Tansu, sin servidor: tu navegador lee el evento de los relés del enlace. No guarda nada ni pide iniciar sesión.", reply: "En respuesta a", profile: "Perfil", kind: "kind %d", reaction: "Reacción", repost: "Repost", zap: "Zap de %s sats", article: "Artículo", media: "Foto, vídeo o archivo", note: "Nota" },
-    ca: { lead: "esdeveniment de Nostr", loading: "Cercant als relays…", none: "No s'ha trobat als relays de l'enllaç.", bad: "Enllaç no vàlid.", open: "Obre en una app de Nostr", copy: "Copia", copied: "Copiat", sig: "signatura", ok: "vàlida", from: "Llegit de %d relays", foot: "Pàgina de Tansu, sense servidor: el teu navegador llegeix l'esdeveniment dels relays de l'enllaç. No desa res ni demana iniciar sessió.", reply: "En resposta a", profile: "Perfil", kind: "kind %d", reaction: "Reacció", repost: "Repost", zap: "Zap de %s sats", article: "Article", media: "Foto, vídeo o fitxer", note: "Nota" },
-    en: { lead: "Nostr event", loading: "Looking on the relays…", none: "Not found on the link's relays.", bad: "Not a valid link.", open: "Open in a Nostr app", copy: "Copy", copied: "Copied", sig: "signature", ok: "valid", from: "Read from %d relays", foot: "Tansu page, no server: your browser reads the event from the link's relays. It stores nothing and asks you to sign in to nothing.", reply: "Replying to", profile: "Profile", kind: "kind %d", reaction: "Reaction", repost: "Repost", zap: "Zap of %s sats", article: "Article", media: "Photo, video or file", note: "Note" },
+    es: { lead: "evento de Nostr", loading: "Buscando en los relés…", none: "No se ha encontrado en los relés del enlace.", bad: "Enlace no válido.", open: "Abrir en una app de Nostr", copy: "Copiar", copied: "Copiado", sig: "firma", ok: "válida", from: "Leído de %d relés", reply: "En respuesta a", profile: "Perfil", kind: "kind %d", reaction: "Reacción", repost: "Repost", zap: "Zap de %s sats", article: "Artículo", media: "Foto, vídeo o archivo", note: "Nota", share: "Compartir", web: "Web", ln: "Lightning", relays: "Relés que usa", rw: "lee y escribe", r: "lee", w: "escribe", pdate: "Perfil del %s", sigok: "firma comprobada", lic: "Licencia MIT", src: "Código" },
+    ca: { lead: "esdeveniment de Nostr", loading: "Cercant als relays…", none: "No s'ha trobat als relays de l'enllaç.", bad: "Enllaç no vàlid.", open: "Obre en una app de Nostr", copy: "Copia", copied: "Copiat", sig: "signatura", ok: "vàlida", from: "Llegit de %d relays", reply: "En resposta a", profile: "Perfil", kind: "kind %d", reaction: "Reacció", repost: "Repost", zap: "Zap de %s sats", article: "Article", media: "Foto, vídeo o fitxer", note: "Nota", share: "Comparteix", web: "Web", ln: "Lightning", relays: "Relés que fa servir", rw: "llegeix i escriu", r: "llegeix", w: "escriu", pdate: "Perfil del %s", sigok: "signatura comprovada", lic: "Llicència MIT", src: "Codi" },
+    en: { lead: "Nostr event", loading: "Looking on the relays…", none: "Not found on the link's relays.", bad: "Not a valid link.", open: "Open in a Nostr app", copy: "Copy", copied: "Copied", sig: "signature", ok: "valid", from: "Read from %d relays", reply: "Replying to", profile: "Profile", kind: "kind %d", reaction: "Reaction", repost: "Repost", zap: "Zap of %s sats", article: "Article", media: "Photo, video or file", note: "Note", share: "Share", web: "Website", ln: "Lightning", relays: "Relays they use", rw: "reads and writes", r: "reads", w: "writes", pdate: "Profile from %s", sigok: "signature checked", lic: "MIT license", src: "Code" },
   }[lang];
   document.documentElement.lang = lang;
   const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const N = window.TansuNostr, DEF = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net"], IDX = ["wss://purplepag.es"];
-  $("#lead").textContent = S.lead; $("#foot").textContent = S.foot;
+  $("#lead").textContent = S.lead; $("#lic").textContent = S.lic; $("#src").textContent = S.src;
+  const IC = { open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>', link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', relay: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>' };
+  const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+  /** Botones solo con icono (el nombre, al pasar por encima o con el lector de pantalla). */
+  const icons = (openHref, copyText, copyLabel) => `<div class="ics"><a class="ib" href="${esc(openHref)}" title="${esc(S.open)}" aria-label="${esc(S.open)}">${ic("open")}</a><button class="ib" id="cp" data-x="${esc(copyText)}" title="${esc(copyLabel)}" aria-label="${esc(copyLabel)}">${ic("copy")}</button><button class="ib" id="sh" title="${esc(S.share)}" aria-label="${esc(S.share)}">${ic("share")}</button></div>`;
+  const wire = () => {
+    $("#cp").onclick = async () => { try { await navigator.clipboard.writeText($("#cp").dataset.x); $("#cp").title = S.copied; $("#cp").style.color = "var(--ok)"; } catch {} };
+    $("#sh").onclick = async () => { try { if (navigator.share) await navigator.share({ url: location.href }); else { await navigator.clipboard.writeText(location.href); $("#sh").style.color = "var(--ok)"; } } catch {} };
+  };
   const out = h => { $("#out").innerHTML = h; };
   const code = decodeURIComponent(location.hash.slice(1)).replace(/^nostr:/, "").trim(), d = N.decodeCode(code);
   if (!d || !["nevent", "naddr", "nprofile", "note", "npub"].includes(d.type)) return out(`<p class="bad">${S.bad}</p>`);
@@ -58,24 +81,45 @@ h2{margin:12px 0 4px;font-size:20px}
     let nip05 = "";
     const m = /^([^@\s]+)@([a-z0-9.-]+\.[a-z]{2,})$/i.exec(prof.nip05 || "");
     if (m) { try { const j = await (await fetch(`https://${m[2]}/.well-known/nostr.json?name=${encodeURIComponent(m[1])}`, { credentials: "omit", referrerPolicy: "no-referrer" })).json(); if (j?.names?.[m[1]] === e.pubkey) nip05 = prof.nip05.replace(/^_@/, ""); } catch {} }
-    const pic = /^https:\/\//.test(prof.picture || "") ? `background-image:url('${esc(encodeURI(prof.picture))}')` : "";
+    // La foto encima de la inicial: si no carga, se queda la inicial
+    const avh = () => `<span class="av">${esc(name.slice(0, 1).toUpperCase())}${/^https:\/\//.test(prof.picture || "") ? `<img src="${esc(encodeURI(prof.picture))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
     const tg = n => e.tags.find(t => t[0] === n)?.[1];
     const when = new Date(e.created_at * 1000).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
     const label = { 0: S.profile, 1: S.note, 6: S.repost, 16: S.repost, 7: S.reaction, 30023: S.article, 1063: S.media, 20: S.media, 21: S.media, 22: S.media }[e.kind] || (e.kind === 9735 ? fmt(S.zap, (() => { try { return Math.floor(+JSON.parse(tg("description")).tags.find(t => t[0] === "amount")[1] / 1000).toLocaleString(lang); } catch { return "?"; } })()) : fmt(S.kind, e.kind));
     let body = "";
     if (e.kind === 0) body = `<div class="body">${esc(prof.about || "")}</div>`;
     else if (e.kind === 30023) body = `<h2>${esc(tg("title") || "")}</h2>${tg("summary") ? `<p class="m">${esc(tg("summary"))}</p>` : ""}<div class="body">${esc(e.content)}</div>`;
-    else if (e.kind === 7) body = `<div class="body">${esc(!e.content || e.content === "+" ? "♥" : e.content)}</div>`;
+    else if (e.kind === 7) body = `<div class="body">${esc(!e.content || e.content === "+" ? "♥\uFE0E" : e.content)}</div>`;
     else if (e.kind === 6) { let o = null; try { o = JSON.parse(e.content); } catch {} body = o ? `<div class="quote">${esc(String(o.content || "").slice(0, 600))}</div>` : ""; }
     else if (e.kind === 9735) { let z = {}; try { z = JSON.parse(tg("description")); } catch {} body = z.content ? `<div class="body">${esc(z.content)}</div>` : ""; }
     else body = `<div class="body">${esc(e.content)}</div>`;
     const client = tg("client");
-    out(`<div class="au"><span class="av" style="${pic}">${pic ? "" : esc(name.slice(0, 1).toUpperCase())}</span><div><div class="n">${esc(name)}</div><div class="m">${nip05 ? esc(nip05) + " ✓ · " : ""}${esc(N.npub(e.pubkey).slice(0, 16))}…</div></div></div>
+    const npub = N.npub(e.pubkey), str = v => typeof v === "string" ? v.trim() : "";
+    if (e.kind === 0) {
+      // Perfil en tarjeta: portada, foto, nombre, NIP-05, npub, descripción, web, Lightning y los relés que usa (NIP-65)
+      const ban = /^https:\/\//.test(str(prof.banner)) ? ` style="background-image:url('${esc(encodeURI(str(prof.banner)))}')"` : "";
+      const w0 = str(prof.website), web = /^https?:\/\//i.test(w0) ? w0 : /^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(w0) ? "https://" + w0 : "";
+      let rl = [];
+      try {
+        const r = (await N.query([...IDX, ...relays], [{ kinds: [10002], authors: [e.pubkey], limit: 3 }], 5000)).filter(x => x.pubkey === e.pubkey && N.verify(x)).sort((a, b) => b.created_at - a.created_at)[0];
+        const m2 = new Map(); for (const t of r?.tags || []) if (t[0] === "r" && /^wss?:\/\//i.test(t[1] || "")) { const u = t[1].trim().replace(/\/+$/, ""), o = m2.get(u) || { u, r: false, w: false }; if (t[2] === "read") o.r = true; else if (t[2] === "write") o.w = true; else o.r = o.w = true; m2.set(u, o); }
+        rl = [...m2.values()].slice(0, 30);
+      } catch {}
+      $("#out").className = "card pc";
+      out(`<div class="ban"${ban}></div><div class="pb"><div class="wtop">${avh()}${icons("nostr:" + npub, npub, S.copy + " npub")}</div>
+        <div class="n">${esc(name)}</div><div class="m">${nip05 ? esc(nip05) + " ✓ · " : ""}<span style="font-family:ui-monospace,monospace">${esc(npub.slice(0, 12))}…${esc(npub.slice(-4))}</span></div>
+        ${str(prof.about) ? `<div class="body" style="font-size:15px">${esc(str(prof.about))}</div>` : ""}
+        ${web ? `<div class="kv">${ic("link")} <a href="${esc(web)}" target="_blank" rel="noopener nofollow">${esc(web.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></div>` : ""}
+        ${str(prof.lud16) ? `<div class="kv">${ic("zap")} <span>${esc(str(prof.lud16))}</span></div>` : ""}
+        ${rl.length ? `<div class="sec">${esc(S.relays)}</div><div class="rls">${rl.map(x => `<div class="rl">${ic("relay")}<span class="u">${esc(x.u)}</span><span>${esc(x.r && x.w ? S.rw : x.w ? S.w : S.r)}</span></div>`).join("")}</div>` : ""}
+        <div class="m" style="margin-top:12px">${fmt(S.pdate, new Date(e.created_at * 1000).toLocaleDateString(lang))} · <span class="ok">${esc(S.sigok)}</span></div></div>`);
+      wire(); document.title = `${name} · Tansu`; return;
+    }
+    out(`<div class="au">${avh()}<div style="flex:1;min-width:0"><div class="n">${esc(name)}</div><div class="m">${nip05 ? esc(nip05) + " ✓ · " : ""}${esc(npub.slice(0, 16))}…</div></div>${icons("nostr:" + code, code, S.copy + " " + d.type)}</div>
       ${body}
       <div class="m">${esc(label)} · ${esc(when)}${client ? " · " + esc(client) : ""}</div>
-      <div class="m">${fmt(S.from, found.size)}: ${esc([...found].map(u => u.replace(/^wss:\/\//, "").replace(/\/$/, "")).join(", "))} · ${S.sig} <span class="ok">✓ ${S.ok}</span></div>
-      <div class="btns"><a class="btn p" href="nostr:${esc(e.kind === 0 ? N.npub(e.pubkey) : code)}">${S.open}</a><button class="btn" id="cp">${S.copy} ${esc(e.kind === 0 ? "npub" : d.type)}</button></div>`);
-    $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(e.kind === 0 ? N.npub(e.pubkey) : code); $("#cp").textContent = S.copied; } catch {} };
+      <div class="m">${fmt(S.from, found.size)}: ${esc([...found].map(u => u.replace(/^wss:\/\//, "").replace(/\/$/, "")).join(", "))} · ${S.sig} <span class="ok">✓ ${S.ok}</span></div>`);
+    wire();
     document.title = `${name} · Tansu`;
   })();
 })();

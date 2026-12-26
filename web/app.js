@@ -50,6 +50,46 @@ function T(k, ...a) {
 const TP = (k, n) => { const p = I18N.p[lang][k] || I18N.p.en[k]; return (n === 1 ? p[0] : p[1]).replace("%d", n); };
 
 // ---------- Constantes ----------
+// ---------- Iconos monocromos (Oscar, 26-12-2026: «o todos en color, o todos monocromáticos») ----------
+// Líneas del color del texto (currentColor), nunca emojis de colores.
+const ICONS = {
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 8.8-8.8M16 7l3 3M14 9l2 2"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  upload: '<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  hourglass: '<path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>',
+  signal: '<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>',
+  database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  checks: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  square: '<rect x="3" y="3" width="18" height="18" rx="3"/>',
+  palette: '<path d="M12 21a9 9 0 1 1 9-9c0 2.5-2 4-4.5 4H15a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 21z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  bug: '<rect x="8" y="7" width="8" height="13" rx="4"/><path d="M9.5 7a2.5 2.5 0 0 1 5 0M3 13h5M16 13h5M4 8l4 2M20 8l-4 2M4 19l4-2M20 19l-4-2"/>',
+  idea: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  heart: '<path d="M12 20s-7-4.5-9-9a4.5 4.5 0 0 1 9-3 4.5 4.5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
+  warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
+  relay: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+};
+const ic = (n, cls = "") => `<svg class="svi ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
 const BUILTIN = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net"];
 const INDEXERS = ["wss://purplepag.es"];
 const APP_DATA = 30078, DELETION = 5, RELAY_LIST = 10002;
@@ -70,7 +110,7 @@ const AGROUPS = [
 ];
 const AFOLDERS = Object.fromEntries(AGROUPS.flatMap(([, fs]) => fs));
 const AKNOWN = new Set(AGROUPS.flatMap(([, fs]) => fs.flatMap(([, k]) => k || [])));
-const AICON = { notes: "✎", articles: "❡", media: "▤", reposts: "⟲", reactions: "♥", zaps: "⚡", dms: "✉", account: "◉", deletions: "⌫", other: "?" };
+const AICON = { notes: "✎", articles: "❡", media: "▤", reposts: "⟲", reactions: ic("heart"), zaps: ic("zap"), dms: ic("mail"), account: "◉", deletions: "⌫", other: "?" };
 /** Reemplazables (0, 3, 10000–19999) y direccionables (30000–39999): se identifican por dirección, no por id. */
 const isRepl = k => k === 0 || k === 3 || (k >= 10000 && k < 20000) || (k >= 30000 && k < 40000);
 const folderOf = e => { for (const [k, ks] of Object.entries(AFOLDERS)) if (ks && ks.includes(e.kind)) return k; return "other"; };
@@ -322,7 +362,7 @@ function relaySheet(r, curKey) {
   else if (!i && !wsBlocked(r)) h += `<p class="muted">${T("ri_none")}</p>`;
   if (wsBlocked(r)) h += `<p class="err">${T("ri_ws_web")}</p>`;
   else if (inAcc && !sn.reached.has(r)) h += `<p class="err">${T("ri_down")}</p><button class="btn t" data-a="relayretry" data-x="${esc(r)}">${T("retry")}</button>`;
-  h += [...warnings(r), ...(signalsOf(r).lost > 0 ? [T("rel_w_lost")] : [])].map(w => `<div class="warn small">⚠ ${esc(w)}</div>`).join("");
+  h += [...warnings(r), ...(signalsOf(r).lost > 0 ? [T("rel_w_lost")] : [])].map(w => `<div class="warn small">${ic("warn")} ${esc(w)}</div>`).join("");
   h += reliability(r);
   if (i) {
     h += `<div class="sec">${T("ri_access")}</div><dl class="info">`
@@ -408,7 +448,7 @@ function pickBody() {
       const lim = p.more.has(g) ? items.length : 6;
       h += items.slice(0, lim).map(x => `<button class="it ${x.key === p.cur ? "here" : ""}" ${x.blocked ? "disabled" : `data-a="pksel" data-x="${esc(x.key)}"`}>
         <span class="cb ${p.sel.has(x.key) ? "on" : ""}">${p.sel.has(x.key) ? "✓" : ""}</span>
-        <span class="n"><b>${esc(x.label)}${x.key === p.cur ? ` <span class="badge acc">${T("pk_here")}</span>` : ""}</b><span>${esc([x.parts ? TP("parts", x.parts) : null, size(x.bytes)].filter(Boolean).join(" · "))}${x.blocked ? `<span class="why">⚠ ${esc(x.blocked)}</span>` : ""}</span></span>${stLabel(x.state)}</button>`).join("");
+        <span class="n"><b>${esc(x.label)}${x.key === p.cur ? ` <span class="badge acc">${T("pk_here")}</span>` : ""}</b><span>${esc([x.parts ? TP("parts", x.parts) : null, size(x.bytes)].filter(Boolean).join(" · "))}${x.blocked ? `<span class="why">${ic("warn")} ${esc(x.blocked)}</span>` : ""}</span></span>${stLabel(x.state)}</button>`).join("");
       if (items.length > lim) h += `<button class="more" data-a="pkmore" data-x="${esc(g)}">${T("pk_more", items.length - lim)}</button>`;
     }
     h += `</div>`;
@@ -426,7 +466,7 @@ function relays(sn, r) {
   let h = `<p class="small muted" style="padding:4px 10px">${T("ri_list_note")}</p><div class="chips filters">${FILTERS.map(([k, l]) => `<button class="${k === f ? "on" : ""}" data-a="rfilter" data-x="${k}">${T(l)}</button>`).join("")}</div>`;
   if (!shown.length) h += `<p class="muted" style="padding:10px">${T("ri_empty_filter")}</p>`;
   h += shown.map(u => { const i = st.info[u], s = statsOf(sn, u), rej = N.rejections[u];
-    return `<button class="group rcard" data-a="relayinfo" data-x="${esc(u)}"><div class="rhead"><span class="t"><b>${esc(i?.name || host(u))}</b>${i?.name && i.name !== host(u) ? `<div class="mono small muted">${esc(host(u))}</div>` : ""}</span>${starsHtml(ratingOf(signalsOf(u))?.stars)}</div>${summaryLine(signalsOf(u))}<div style="margin-top:6px">${relayChips(u, sn)}</div><div class="small muted">${esc(roleOf(sn, u))}</div>${s ? `<div class="small">${T("ri_stats", ...s)}</div>` : ""}${rej ? `<div class="warn small">⚠ ${esc(T("ri_w_reject", rej.slice(0, 120)))}</div>` : ""}</button>`; }).join("");
+    return `<button class="group rcard" data-a="relayinfo" data-x="${esc(u)}"><div class="rhead"><span class="t"><b>${esc(i?.name || host(u))}</b>${i?.name && i.name !== host(u) ? `<div class="mono small muted">${esc(host(u))}</div>` : ""}</span>${starsHtml(ratingOf(signalsOf(u))?.stars)}</div>${summaryLine(signalsOf(u))}<div style="margin-top:6px">${relayChips(u, sn)}</div><div class="small muted">${esc(roleOf(sn, u))}</div>${s ? `<div class="small">${T("ri_stats", ...s)}</div>` : ""}${rej ? `<div class="warn small">${ic("warn")} ${esc(T("ri_w_reject", rej.slice(0, 120)))}</div>` : ""}</button>`; }).join("");
   return h + `<div class="stack" style="padding:0 4px"><button class="btn block" data-a="addrelaydlg">+ ${T("ri_add_relay")}</button></div>`;
 }
 // ---------- Buscar en todas las cuentas y carpetas (TAN-004) ----------
@@ -470,7 +510,7 @@ async function searchAll(q, content) {
 }
 function searchView(sn, r) {
   const sa = st.sa && st.sa.q === r.q ? st.sa : null, content = r.content ?? sa?.content ?? false;
-  let h = `<label class="search">🔍<input id="sa-q" placeholder="${T("sa_hint")}" value="${esc(r.q || "")}" autocomplete="off"></label>
+  let h = `<label class="search">${ic("search")}<input id="sa-q" placeholder="${T("sa_hint")}" value="${esc(r.q || "")}" autocomplete="off"></label>
     <label class="chk" style="display:flex;gap:8px;align-items:center;padding:6px 10px"><input type="checkbox" id="sa-c" ${content ? "checked" : ""} data-a="sacontent"> ${T("sa_content")}</label>
     ${content ? `<p class="small muted" style="padding:0 10px">${T("sa_content_note")}</p>` : ""}
     <div class="stack" style="padding:0 6px"><button class="btn block p" data-a="sago" ${sa?.running ? "disabled" : ""}>${T("sa_go")}</button></div>`;
@@ -526,7 +566,7 @@ function risk(sn) {
   for (const x of items) {
     const v = x.key.startsWith("v:") ? actEv(x.key.slice(2)) : null;
     const e = x.key.startsWith("e:") ? sn.entries.find(y => "e:" + y.d === x.key) : null, l = e || v ? null : sn.lists.find(y => "l:" + address(y) === x.key);
-    h += (v ? evRow(sn, v) : e ? entryRow(e, true) : l ? listRow(l) : "") + `<div class="small riskwhy">⚠ ${esc(x.why.join(" · "))}</div>`;
+    h += (v ? evRow(sn, v) : e ? entryRow(e, true) : l ? listRow(l) : "") + `<div class="small riskwhy">${ic("warn")} ${esc(x.why.join(" · "))}</div>`;
   }
   return h;
 }
@@ -703,7 +743,8 @@ async function loadCounts(e) {
 // la nota a la que va cada cosa (un trozo) y un enlace público a cada evento: oluengo.github.io/tansu/e/#nevent1…
 const SITE = "https://oluengo.github.io/tansu";
 const people = LS.get(P + "people", {}), peopleAsk = new Map(), refs = new Map(), refsAsk = new Set();
-const savePeople = () => { const k = Object.keys(people); if (k.length > 800) k.slice(0, k.length - 800).forEach(x => delete people[x]); LS.set(P + "people", people); };
+const PEOPLE_MAX = 2000;
+const savePeople = () => { const k = Object.keys(people); if (k.length > PEOPLE_MAX) k.slice(0, k.length - PEOPLE_MAX).forEach(x => delete people[x]); try { LS.set(P + "people", people); } catch {} };
 function personName(pk) {
   if (!pk) return "?";
   const a = st.accounts.find(x => x.pubkey === pk); if (a) return nameOf(a);
@@ -731,7 +772,7 @@ const str = v => typeof v === "string" ? v.trim() : "";
 const latestValid = l => [...new Map(l.map(e => [e.id, e])).values()].sort((a, b) => b.created_at - a.created_at).find(e => N.verify(e));
 async function loadPeople(pks) {
   // Solo claves válidas (una «p» mal formada hace que el relé rechace la tanda entera) y en tandas de 50
-  const DAY = 864e5, miss = [...new Set(pks.map(pk => String(pk || "").trim().toLowerCase()))].filter(pk => /^[0-9a-f]{64}$/.test(pk) && Date.now() - (peopleAsk.get(pk) || 0) > 120e3 && (!people[pk] || (!people[pk].name && Date.now() - (people[pk].at || 0) > DAY)));
+  const DAY = 864e5, miss = [...new Set(pks.map(pk => String(pk || "").trim().toLowerCase()))].filter(pk => /^[0-9a-f]{64}$/.test(pk) && Date.now() - (peopleAsk.get(pk) || 0) > 120e3 && (!people[pk] || !("uname" in people[pk]) || (!people[pk].name && Date.now() - (people[pk].at || 0) > DAY)));
   if (!miss.length) return;
   miss.forEach(pk => peopleAsk.set(pk, Date.now()));
   const sn = snap(), relays = [...new Set([...INDEXERS, ...(sn?.relays || []), ...appRelays()])], nips = [];
@@ -745,7 +786,11 @@ async function loadPeople(pks) {
       const e = latestValid(evs.filter(x => x.pubkey === pk && x.kind === 0));
       let o = null; try { o = JSON.parse(e?.content || "{}"); } catch {}
       if (!o || typeof o !== "object") o = {};
-      people[pk] = { name: (str(o.display_name) || str(o.name)).slice(0, 60) || null, nip05: str(o.nip05).slice(0, 100) || null, about: str(o.about).slice(0, 300), at: Date.now() };
+      // Todo el perfil (para la ficha y el .csv); fotos y portada solo por https://
+      const https = v => /^https:\/\//i.test(str(v)) ? str(v).slice(0, 500) : null;
+      people[pk] = { name: (str(o.display_name) || str(o.name)).slice(0, 60) || null, uname: str(o.name).slice(0, 60) || null, dname: str(o.display_name).slice(0, 60) || null,
+        nip05: str(o.nip05).slice(0, 100) || null, about: str(o.about).slice(0, 600), picture: https(o.picture), banner: https(o.banner),
+        website: str(o.website).slice(0, 200) || null, lud16: str(o.lud16).slice(0, 120) || null, pdate: e?.created_at || null, at: Date.now() };
       if (people[pk].nip05) nips.push(pk);
     }
     render(); // los nombres, en cuanto llegan
@@ -803,16 +848,24 @@ function eventLink(sn, e) {
 // Solo para ver y abrir: Tansu no cambia la lista de seguidos. «Te siguen» es aproximado: Nostr no guarda seguidores,
 // así que se buscan las listas de seguidos (kind 3) que incluyen tu npub, en tus relés y en los de Tansu (hasta 2.000).
 const FOL_MAX = 2000, fol = {}, theirFollows = {};
+// «Te siguen» se guarda en este navegador con su fecha: al entrar se enseña lo guardado y solo se vuelve a buscar
+// si tiene más de 1 día (o al tocar «Actualizar»).
+const FOL_DAY = 864e5;
 async function loadFollowers(pk, force) {
-  if (!pk || (fol[pk] && !force && (fol[pk].loading || fol[pk].done))) return;
-  fol[pk] = { loading: true, list: fol[pk]?.list || new Map() };
+  if (!pk) return;
+  if (!fol[pk]) { const c = LS.get(P + "fol:" + pk, null); if (c?.list) fol[pk] = { done: true, list: new Map(c.list), capped: !!c.capped, at: c.at }; }
+  const F = fol[pk];
+  if (F?.loading || (F?.done && !force && !F.failed && Date.now() - (F.at || 0) < FOL_DAY) || (F?.failed && !force)) return;
+  fol[pk] = { loading: true, done: !!F?.done, list: F?.list || new Map(), at: F?.at, capped: F?.capped };
   const sn = snap(), relays = [...new Set([...(sn?.relays || []), ...appRelays()])];
   try {
     const evs = (await N.query(relays, [{ kinds: [3], "#p": [pk], limit: FOL_MAX }], 8000)).filter(e => e.pubkey !== pk && e.kind === 3);
     const by = new Map(); for (const e of evs) (by.get(e.pubkey) || by.set(e.pubkey, []).get(e.pubkey)).push(e);
     const m = new Map(); for (const [a, l] of by) { const e = latestValid(l); if (e) m.set(a, e.created_at); }
-    fol[pk] = { done: true, list: m, capped: by.size >= FOL_MAX };
-  } catch { fol[pk] = { done: true, failed: true, list: new Map() }; }
+    if (!m.size && F?.list?.size) throw new Error("empty"); // los relés no contestan: se queda lo guardado
+    fol[pk] = { done: true, list: m, capped: by.size >= FOL_MAX, at: Date.now() };
+    LS.set(P + "fol:" + pk, { at: fol[pk].at, capped: fol[pk].capped, list: [...m] });
+  } catch { fol[pk] = F?.list?.size ? { ...F, loading: false, done: true, stale: true } : { done: true, failed: true, list: new Map() }; }
   render();
 }
 async function loadTheirFollows(pk) {
@@ -844,40 +897,150 @@ function peopleList(r) {
     .sort((a, b) => personName(a.pk).replace(/^@/, "").localeCompare(personName(b.pk).replace(/^@/, ""), lang));
 }
 const relTag = (k, p) => p.mutual ? `<span class="ok">${T("pp_mutual")}</span>` : k === "follows" ? `<span class="muted">${T("pp_notback_one")}</span>` : `<span class="warn-t">${T("pp_notfollowed_one")}</span>`;
-const pAv = (pk, cls = "") => { const a = st.accounts.find(x => x.pubkey === pk); return a ? avatar(a, cls) : `<span class="av ${cls}">${esc(personName(pk).replace("@", "").slice(0, 1).toUpperCase())}</span>`; };
-const personRow = (k, p) => `<div class="row prow"><button class="rowmain" data-a="go" data-x='${J({ v: "person", pk: p.pk })}'>${pAv(p.pk)}<span class="t"><div class="n">${personHtml(p.pk).replace(/ <span class="muted">· [^<]*✓<\/span>/, "")}</div><div class="m">${people[p.pk]?.nip05 ? esc(people[p.pk].nip05.replace(/^_@/, "")) + (personNip05(p.pk) ? " ✓" : " " + T("pp_nip_unchecked")) : T("pp_no_nip")} · ${relTag(k, p)}</div></span></button><a class="chev" href="${esc(npubUri(p.pk))}" title="${T("pp_open_app")}" aria-label="${T("pp_open_app")}">↗</a></div>`;
+// Fotos de todas las personas (de serie, sí; se quitan en Ajustes › Vista). Solo https://; si no carga, la inicial.
+const photosOn = () => st.settings.photos !== false;
+const pInitial = pk => esc(personName(pk).replace("@", "").slice(0, 1).toUpperCase() || "?");
+const pAv = (pk, cls = "") => {
+  const a = st.accounts.find(x => x.pubkey === pk); if (a) return avatar(a, cls);
+  const pic = photosOn() ? people[pk]?.picture : null;
+  return `<span class="av ${cls}">${pInitial(pk)}${pic ? `<img src="${esc(encodeURI(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
+};
+const personRow = (k, p) => `<div class="row prow"><button class="rowmain" data-a="go" data-x='${J({ v: "person", pk: p.pk })}'>${pAv(p.pk)}<span class="t"><div class="n">${personHtml(p.pk).replace(/ <span class="muted">· [^<]*✓<\/span>/, "")}</div><div class="m">${people[p.pk]?.nip05 ? esc(people[p.pk].nip05.replace(/^_@/, "")) + (personNip05(p.pk) ? " ✓" : " " + T("pp_nip_unchecked")) : T("pp_no_nip")} · ${relTag(k, p)}</div></span></button><a class="rowic" href="${esc(npubUri(p.pk))}" title="${T("pp_open_app")}" aria-label="${T("pp_open_app")}">${ic("open")}</a></div>`;
 function peopleView(sn, r) {
   const w = actLoading(sn); if (w) return w;
   const me = acc().pubkey; loadFollowers(me);
   const F = fol[me], all = peopleOf(r.k), f = r.f || "all";
   const cnt = c => all.filter(p => c === "mutual" ? p.mutual : c === "notback" ? (r.k === "follows" ? !p.followsMe : !p.iFollow) : c === "nonip" ? !personNip05(p.pk) : c === "spam" ? pSpam(p) : true).length;
-  let h = r.searching ? `<label class="search">🔍<input id="aq" data-in="aq" placeholder="${T("pp_q")}" value="${esc(r.q || "")}" autocomplete="off"></label>` : "";
+  let h = r.searching ? `<label class="search">${ic("search")}<input id="aq" data-in="aq" placeholder="${T("pp_q")}" value="${esc(r.q || "")}" autocomplete="off"></label>` : "";
+  if (r.k === "followers" && F?.at) h += `<div class="savedline small muted">${F.loading ? T("pp_updating") : T("pp_saved", ago(Math.floor(F.at / 1000)))}${F.stale ? " · " + T("pp_saved_offline") : ""} · <button class="btn t small" data-a="folreload" ${F.loading ? "disabled" : ""}>${T("pp_refresh")}</button></div>`;
   h += `<div class="chips filters scroll">${P_FILTERS(r.k).map(c => `<button class="${c === f ? "on" : ""}" data-a="actf" data-x="${c}">${T("pp_c_" + (c === "notback" ? (r.k === "follows" ? "notback" : "notfollowed") : c))}${c === "all" ? "" : " · " + cnt(c)}</button>`).join("")}</div>`;
   if (r.k === "followers") h += `<p class="note warnbox">${T("pp_approx")}${F?.capped ? " " + T("pp_capped", FOL_MAX) : ""}</p>`;
-  if (r.k === "followers" && F?.loading) h += `<div class="center"><div class="spin" style="margin:16px auto 8px"></div><p class="small muted">${T("pp_loading")}</p></div>`;
+  if (r.k === "followers" && F?.loading && !F.done) h += `<div class="center"><div class="spin" style="margin:16px auto 8px"></div><p class="small muted">${T("pp_loading")}</p></div>`;
   if (r.k === "followers" && F?.failed) h += `<p class="muted" style="padding:10px">${T("load_failed")} <button class="btn t" data-a="folreload">${T("retry")}</button></p>`;
   const l = peopleList(r), LIM = r.lim || 300;
   if (all.length) setTimeout(() => loadPeople(all.slice(0, 2000).map(p => p.pk)), 0);
-  if (!l.length && !(r.k === "followers" && F?.loading)) return h + `<p class="muted" style="padding:10px">${T(all.length ? "act_none_filter" : r.k === "follows" ? "pp_none_follows" : "pp_none_followers")}</p>`;
+  if (!l.length && !(r.k === "followers" && F?.loading && !F.done)) return h + `<p class="muted" style="padding:10px">${T(all.length ? "act_none_filter" : r.k === "follows" ? "pp_none_follows" : "pp_none_followers")}</p>`;
   h += l.slice(0, LIM).map(p => personRow(r.k, p)).join("");
   if (l.length > LIM) h += `<button class="btn t" style="margin:8px" data-a="actmore">${T("act_more", l.length - LIM)}</button>`;
-  return h + `<p class="small muted" style="padding:10px">${T("pp_sorted")} · <button class="btn t small" data-a="pexport">⇩ ${T("pp_export")}</button></p>`;
+  return h + `<p class="small muted" style="padding:10px">${T("pp_sorted")}</p>`;
+}
+/** Menú ⋮ de «Sigues» (copia, restaurar, versiones, versión en el dispositivo, .csv) y de «Te siguen» (solo .csv). */
+function peopleMenu() {
+  const r = cur(), mi = (a, i, t, x = "") => `<button class="row" data-a="${a}"${x}><span class="mic">${ic(i)}</span><span class="t"><div class="n">${t}</div></span></button>`;
+  let h = "";
+  if (r.k === "follows") {
+    const n = followVersions().length;
+    h += mi("fsave", "download", T("fv_save_json")) + mi("frestore", "upload", T("fv_restore_file")) + mi("fversions", "history", T("fv_versions") + (n ? " · " + n : ""))
+      + mi("fdevice", "phone", T("fv_save_device")) + `<hr class="divider">`;
+  }
+  sheet(`<div class="pmenu">${h}${mi("pexport", "table", T("pp_export_all"))}</div>`);
 }
 /** Lo tuyo que va a esa persona: respuestas, reacciones, zaps y menciones (etiqueta p). */
 const actWith = (sn, pk) => Object.values(sn.act?.folders || {}).flat().filter(e => e.kind !== 3 && e.tags.some(t => t[0] === "p" && t[1] === pk)).sort((a, b) => b.created_at - a.created_at);
+// Relés que usa cada persona: su lista NIP-65 (kind 10002), «lee», «escribe» o las dos.
+const relaysOf = {};
+async function loadRelaysOf(pk) {
+  if (relaysOf[pk] !== undefined) return;
+  relaysOf[pk] = null;
+  try {
+    const e = latestValid((await N.query([...new Set([...INDEXERS, ...(snap()?.relays || []), ...appRelays()])], [{ kinds: [10002], authors: [pk], limit: 3 }], 6000)).filter(x => x.pubkey === pk && x.kind === 10002));
+    relaysOf[pk] = e ? nip65rw(e) : [];
+  } catch { relaysOf[pk] = []; }
+  render();
+}
+const nip65rw = e => { const m = new Map(); for (const t of e.tags) if (t[0] === "r" && /^wss?:\/\//i.test(t[1] || "")) { const u = t[1].trim().replace(/\/+$/, ""), o = m.get(u) || { url: u, read: false, write: false }; if (t[2] === "read") o.read = true; else if (t[2] === "write") o.write = true; else o.read = o.write = true; m.set(u, o); } return [...m.values()].slice(0, 30); };
+const rwText = x => T(x.read && x.write ? "pp_rw" : x.write ? "pp_w" : "pp_r");
+const safeUrl = u => { const v = String(u || "").trim(); return /^https?:\/\//i.test(v) ? v : v && /^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(v) ? "https://" + v : null; };
 function personView(sn, r) {
-  const pk = r.pk; setTimeout(() => { loadPeople([pk]); loadTheirFollows(pk); if (sn.act?.done) loadFollowers(acc().pubkey); }, 0);
-  const mine = followsSet(), theirs = followersOf(), p = people[pk] || {}, n = theirFollows[pk], withMe = sn.act?.done ? actWith(sn, pk) : [];
+  const pk = r.pk; setTimeout(() => { loadPeople([pk]); loadTheirFollows(pk); loadRelaysOf(pk); if (sn.act?.done) loadFollowers(acc().pubkey); }, 0);
+  const mine = followsSet(), theirs = followersOf(), p = people[pk] || {}, n = theirFollows[pk], withMe = sn.act?.done ? actWith(sn, pk) : [], rl = relaysOf[pk];
   const rel = mine.has(pk) && theirs.has(pk) ? T("pp_mutual_long") : mine.has(pk) ? T("pp_you_follow") : theirs.has(pk) ? T("pp_follows_you") : "";
-  let h = `<div class="group pcard">${pAv(pk, "xl")}<div class="pname">${esc(personName(pk))}</div><div class="small muted mono">${esc(shortNpub(pk))}</div>
-    ${p.nip05 ? `<div class="small muted">${esc(p.nip05.replace(/^_@/, ""))}${personNip05(pk) ? " ✓" : " " + T("pp_nip_unchecked")}</div>` : ""}
+  const web = safeUrl(p.website), ib = (i, t, tag) => tag.replace("%", `class="pib" title="${t}" aria-label="${t}"`).replace("$", ic(i));
+  const banner = photosOn() && p.banner ? ` style="background-image:url('${esc(encodeURI(p.banner))}')"` : "";
+  let h = `<div class="pbanner"${banner}></div><div class="pprof">${pAv(pk, "xl")}
+    <div class="pname">${esc(personName(pk))}</div>
+    <div class="small muted">${p.nip05 ? esc(p.nip05.replace(/^_@/, "")) + (personNip05(pk) ? " ✓" : " " + T("pp_nip_unchecked")) + " · " : ""}<span class="mono">${esc(shortNpub(pk))}</span></div>
+    <div class="picons">${ib("open", T("pp_open_app"), `<a % href="${esc(npubUri(pk))}">$</a>`)}${ib("globe", T("pp_open_web"), `<a % href="${esc(profileLink(pk))}" target="_blank" rel="noopener">$</a>`)}${ib("copy", T("pp_copy_npub"), `<button % data-a="copytext" data-x="${npub(pk)}">$</button>`)}${ib("share", T("pp_share"), `<button % data-a="evshare" data-x="${esc(profileLink(pk))}">$</button>`)}</div>
     ${p.about ? `<p class="pabout">${esc(plain(p.about))}</p>` : ""}
-    <div class="small muted">${[rel, n > 0 ? T("pp_they_follow", n.toLocaleString(lang)) : ""].filter(Boolean).join(" · ")}</div></div>`;
-  h += `<div class="pacts"><a class="btn pri" href="${esc(npubUri(pk))}">${T("pp_open_app")}</a><a class="btn" href="${esc(profileLink(pk))}" target="_blank" rel="noopener">${T("pp_open_web")}</a>
-    <button class="btn" data-a="copytext" data-x="${npub(pk)}">${T("pp_copy_npub")}</button><button class="btn" data-a="evshare" data-x="${esc(profileLink(pk))}">${T("pp_share")}</button></div>`;
-  h += `<p class="small muted" style="padding:8px 10px">${T("pp_links_note")}</p>`;
+    ${web ? `<div class="pkv">${ic("link")} <a href="${esc(web)}" target="_blank" rel="noopener nofollow">${esc(web.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></div>` : ""}
+    ${p.lud16 ? `<div class="pkv">${ic("zap")} <span>${esc(p.lud16)}</span></div>` : ""}
+    <div class="small muted">${[rel, n > 0 ? T("pp_they_follow", n.toLocaleString(lang)) : "", p.pdate ? T("pp_profile_of", fmtDay(p.pdate)) : ""].filter(Boolean).join(" · ")}</div></div>`;
+  h += `<div class="sec">${T("pp_relays")}${rl?.length ? " · " + rl.length : ""}</div>`;
+  h += rl === null || rl === undefined ? `<p class="small muted" style="padding:6px 14px">${T("pp_relays_wait")}</p>` : !rl.length ? `<p class="small muted" style="padding:6px 14px">${T("pp_relays_none")}</p>`
+    : `<div class="group prls">${rl.map(x => `<div class="prl">${ic("relay")}<span class="mono">${esc(x.url)}</span><span class="small muted">${rwText(x)}</span></div>`).join("")}</div>`;
   if (withMe.length) h += `<div class="sec">${T("pp_with_you")}</div><button class="row" data-a="go" data-x='${J({ v: "pact", pk })}'><span class="t"><div class="n">${TP("pp_with_n", withMe.length)}</div><div class="m">${T("pp_last", ago(withMe[0].created_at))}</div></span><span class="chev">›</span></button>`;
   return h;
+}
+const fmtDay = sec => new Date(sec * 1000).toLocaleDateString(lang, { day: "2-digit", month: "2-digit", year: "numeric" });
+// ---------- Copia y versiones de tu lista de seguidos (pedido por Oscar el 26-12-2026; sin ID) ----------
+// Versiones: las que guardan los relés (tuyos, de Tansu e índices) y las que guardas tú en este dispositivo (solo a mano, hasta 20).
+// Restaurar siempre enseña qué cambia; firma una lista nueva (la actual va antes a la papelera); solo lectura: ver, no restaurar.
+const FV_MAX = 20;
+const myFollows = () => (actOf()?.folders.account || []).find(e => e.kind === 3) || null;
+const devVersions = pk => LS.get(P + "fver:" + pk, []);
+const fvState = {};
+function followVersions() {
+  const pk = acc()?.pubkey, cur0 = myFollows(), m = new Map();
+  const add = (e, where) => { if (!e || e.kind !== 3 || e.pubkey !== pk) return; const o = m.get(e.id) || { ev: e, relays: new Set(), device: false }; if (where === "device") o.device = true; else if (where) o.relays.add(where); m.set(e.id, o); };
+  if (cur0) add(cur0, null);
+  for (const [url, l] of Object.entries(fvState[pk]?.byRelay || {})) l.forEach(e => add(e, url));
+  devVersions(pk).forEach(e => add(e, "device"));
+  if (cur0) { const sn = snap(); holdersOf(sn, cur0).forEach(u => m.get(cur0.id).relays.add(u)); }
+  return [...m.values()].sort((a, b) => b.ev.created_at - a.ev.created_at);
+}
+async function loadFollowVersions(force) {
+  const pk = acc()?.pubkey; if (!pk || (fvState[pk] && !force)) return;
+  fvState[pk] = { loading: true, byRelay: {} };
+  const sn = snap(), relays = [...new Set([...(sn?.relays || []), ...BUILTIN, ...INDEXERS])].filter(u => !wsBlocked(u)), byRelay = {};
+  try {
+    const res = await N.queryEach(relays, [{ kinds: [3], authors: [pk], limit: 50 }], 8000);
+    for (const r of res) byRelay[r.url] = r.events.filter(e => e.pubkey === pk && e.kind === 3 && N.verify(e));
+  } catch {}
+  fvState[pk] = { done: true, byRelay }; render();
+}
+const pset = e => new Set((e?.tags || []).filter(t => t[0] === "p" && typeof t[1] === "string").map(t => t[1].trim().toLowerCase()).filter(x => /^[0-9a-f]{64}$/.test(x)));
+const fvDiff = (e, cur0) => { const a = pset(e), b = pset(cur0); return { missing: [...a].filter(x => !b.has(x)), extra: [...b].filter(x => !a.has(x)), n: a.size }; };
+function fversionsView(sn, r) {
+  const w = actLoading(sn); if (w) return w;
+  loadFollowVersions();
+  const pk = acc().pubkey, cur0 = myFollows(), l = followVersions(), F = fvState[pk];
+  let h = `<p class="small muted" style="padding:10px 14px 4px">${T("fv_intro")}</p>`;
+  if (F?.loading) h += `<div class="center"><div class="spin" style="margin:10px auto"></div></div>`;
+  if (!l.length && F?.done) return h + `<p class="muted" style="padding:10px">${T("fv_none")}</p>`;
+  h += l.map(v => {
+    const d = fvDiff(v.ev, cur0), isCur = cur0 && v.ev.id === cur0.id;
+    const where = [...v.relays].map(host).slice(0, 4).join(", ") + (v.device ? (v.relays.size ? ", " : "") + T("fv_on_device") : "");
+    const delta = isCur ? T("fv_current") : [d.missing.length ? "+" + d.missing.length : "", d.extra.length ? "−" + d.extra.length : ""].filter(Boolean).join(" ") || T("fv_same");
+    return `<button class="row ver${isCur ? " cur" : ""}" data-a="go" data-x='${J({ v: "fversion", id: v.ev.id })}'><span class="t"><div class="n">${fmtDay(v.ev.created_at)} · ${TP("fv_people", d.n)}</div><div class="m">${esc(delta)} · ${T("fv_in", esc(where || "—"))}</div></span>${isCur ? "" : `<span class="chev">›</span>`}</button>`;
+  }).join("");
+  return h;
+}
+const nameList = (pks, max = 6) => pks.slice(0, max).map(x => esc(personName(x))).join(", ") + (pks.length > max ? ", …" : "");
+function fversionView(sn, r) {
+  const w = actLoading(sn); if (w) return w;
+  const cur0 = myFollows(), file = r.id === "file" ? st.fvFile : null, v = file ? { ev: file, relays: new Set(), device: false } : followVersions().find(x => x.ev.id === r.id);
+  if (!v) return `<p class="muted" style="padding:10px">${T("fv_none")}</p>`;
+  const d = fvDiff(v.ev, cur0), isCur = cur0 && v.ev.id === cur0.id, can = canSign(acc());
+  setTimeout(() => loadPeople([...d.missing, ...d.extra].slice(0, 400)), 0);
+  let h = `<div class="group"><b>${file ? T("fv_file") : fmtDay(v.ev.created_at)}</b> · ${TP("fv_people", d.n)}${file ? ` <span class="muted">(${fmtDay(v.ev.created_at)})</span>` : ""}
+    <div class="small muted">${isCur ? T("fv_is_current") : T("fv_vs_current")}</div>`;
+  if (d.missing.length) h += `<div class="fvd"><b class="ok">${TP("fv_missing", d.missing.length)}</b><div class="small">${nameList(d.missing, r.all ? 400 : 6)}</div></div>`;
+  if (d.extra.length) h += `<div class="fvd"><b class="warn-t">${TP("fv_extra", d.extra.length)}</b><div class="small">${nameList(d.extra, r.all ? 400 : 6)}</div></div>`;
+  if ((d.missing.length > 6 || d.extra.length > 6) && !r.all) h += `<button class="btn t small" data-a="fvall">${T("fv_see_all")}</button>`;
+  h += `</div>`;
+  if (!isCur && can && (d.missing.length || d.extra.length)) {
+    h += `<div class="stack" style="padding:0 12px"><button class="btn p block" data-a="fvrestore" data-x="all">${T("fv_restore_this")}</button>`;
+    if (d.missing.length && d.extra.length) h += `<button class="btn block" data-a="fvrestore" data-x="add">${TP("fv_add_missing", d.missing.length)}</button>`;
+    h += `</div><p class="small muted" style="padding:8px 14px">${T("fv_sign_note")}</p>`;
+  } else if (!isCur && !can) h += `<p class="small muted" style="padding:8px 14px">${T("fv_readonly")}</p>`;
+  if (v.device) h += `<div style="padding:0 12px 12px"><button class="btn t d" data-a="fvforget" data-x="${v.ev.id}">${T("fv_forget")}</button></div>`;
+  return h;
+}
+/** Lee un archivo con tu lista de seguidos: un evento kind 3 firmado por esta cuenta (o una lista / .jsonl con alguno). */
+function parseFollowFile(text, pk) {
+  const t = String(text || "").trim(); let raw = [];
+  try { const o = JSON.parse(t); raw = Array.isArray(o) ? o : [o]; } catch { raw = t.split("\n").map(l => { try { return JSON.parse(l); } catch { return null; } }); }
+  return raw.filter(e => e && e.kind === 3 && e.pubkey === pk && typeof e.sig === "string" && N.verify(e)).sort((a, b) => b.created_at - a.created_at)[0] || null;
 }
 function pactView(sn, r) {
   const w = actLoading(sn); if (w) return w;
@@ -906,7 +1069,7 @@ function bodyOf(e) {
   if (k === 1 || k === 1063 || k === 20 || k === 21 || k === 22) return plain(e.content).trim();
   if (k === 30023 || k === 30024) return [tag(e, "title"), tag(e, "summary")].filter(Boolean).join(" — ");
   if (k === 9734) return e.content ? T("det_zap_comment", e.content) : "";
-  if (k === 7) return !e.content || e.content === "+" ? "♥" : e.content.slice(0, 40);
+  if (k === 7) return !e.content || e.content === "+" ? "♥\uFE0E" : e.content.slice(0, 40);
   return "";
 }
 
@@ -921,7 +1084,7 @@ function evTitle(e) {
   if (k === 20 || k === 21 || k === 22) return tag(e, "title") || firstLine(c) || T("act_t_media");
   if (k === 6) return T("act_t_repost");
   if (k === 16) return T("act_t_repost_k", tag(e, "k") || "?");
-  if (k === 7) return T("act_t_reaction", !c || c === "+" ? "♥" : c.slice(0, 20));
+  if (k === 7) return T("act_t_reaction", !c || c === "+" ? "♥\uFE0E" : c.slice(0, 20));
   if (k === 9734) { const m = +(e.tags.find(t => t[0] === "amount")?.[1] || 0); return T("act_t_zap", m ? Math.floor(m / 1000).toLocaleString(lang) : "?"); }
   if (k === 4 || k === 1059) return T("act_t_dm");
   if (k === 0) { let o = {}; try { o = JSON.parse(c); } catch {} return T("act_t_profile", o.display_name || o.name || "—"); }
@@ -958,7 +1121,7 @@ const RICH = new Set([1, 6, 7, 16, 9734, 4, 1059, 20, 21, 22, 1063, 30023, 30024
 const evRow = (sn, e) => { const k = "v:" + e.id;
   if (!RICH.has(e.kind)) return `<button ${selAttrs(k, { v: "ev", id: e.id })}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="n">${esc(evTitle(e).slice(0, 140))}</div><div class="m">${esc(evMeta(e))}</div>${dotsOf(sn, e)}</span>${evBadge(sn, e)}</button>`;
   const ref = refEvent(e), body = bodyOf(e), c = sn.act.counts[e.id], R = repliesOf(e.id);
-  const nums = [c && !c.loading ? `♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} · ⟲ ${c.reposts || 0}` : "", R?.length ? "↳ " + R.length : ""].filter(Boolean).join(" · ");
+  const nums = [c && !c.loading ? `${ic("heart")} ${c.likes || 0} · ${ic("zap")} ${(c.sats || 0).toLocaleString(lang)} · ⟲ ${c.reposts || 0}` : "", R?.length ? "↳ " + R.length : ""].filter(Boolean).join(" · ");
   // Bien estructurado: 1) quién y a quién · 2) la nota a la que va · 3) el mensaje · 4) cuándo, app, recuentos y relés
   const quote = ref && e.kind !== 1059 ? `<div class="quote"><span class="qwho">${esc(personLabel(ref.pubkey))}</span>${esc(plain(ref.content).slice(0, 280))}</div>`
     : refOf(e) && e.kind !== 1059 ? `<div class="quote muted">${T(refMissing(e) ? "det_ref_none" : "det_ref_loading")}</div>` : "";
@@ -978,8 +1141,8 @@ function activity(sn) {
     h += `<div class="sec">${T("act_g_" + g)}</div>`;
     if (g === "acct") {
       const F = fol[acc().pubkey]; setTimeout(() => loadFollowers(acc().pubkey), 0);
-      h += `<button class="row" data-a="go" data-x='${J({ v: "people", k: "follows" })}'><span class="ico n">👥</span><span class="t"><div class="n">${T("pp_follows")}</div><div class="m">${T("pp_s_follows")}</div></span><span class="cnt">${peopleOf("follows").length.toLocaleString(lang)}</span></button>`;
-      h += `<button class="row" data-a="go" data-x='${J({ v: "people", k: "followers" })}'><span class="ico n">👤</span><span class="t"><div class="n">${T("pp_followers")}</div><div class="m">${T("pp_s_followers")}</div></span><span class="cnt">${F?.done ? (F.failed ? "?" : "≈ " + F.list.size.toLocaleString(lang)) : "…"}</span></button>`;
+      h += `<button class="row" data-a="go" data-x='${J({ v: "people", k: "follows" })}'><span class="ico n">${ic("users")}</span><span class="t"><div class="n">${T("pp_follows")}</div><div class="m">${T("pp_s_follows")}</div></span><span class="cnt">${peopleOf("follows").length.toLocaleString(lang)}</span></button>`;
+      h += `<button class="row" data-a="go" data-x='${J({ v: "people", k: "followers" })}'><span class="ico n">${ic("user")}</span><span class="t"><div class="n">${T("pp_followers")}</div><div class="m">${T("pp_s_followers")}</div></span><span class="cnt">${F?.done ? (F.failed ? "?" : "≈ " + F.list.size.toLocaleString(lang)) : "…"}</span></button>`;
     }
     for (const [k] of fs) {
       const l = f[k] || [], sub = k === "articles" ? T("act_s_articles", l.filter(e => e.kind === 30023).length, l.filter(e => e.kind === 30024).length) : k === "other" ? [...new Set(l.map(e => e.kind))].sort((a, b) => a - b).slice(0, 8).join(", ") : T("act_s_" + k);
@@ -1002,8 +1165,8 @@ function actFolder(sn, r) {
   const all = sn.act.folders[r.k] || [], f = r.f || "all", years = [...new Set(all.map(e => new Date(e.created_at * 1000).getFullYear()))].sort((a, b) => b - a);
   if ((r.k === "notes" || r.k === "articles") && all.length) setTimeout(() => loadReplies(acc().pubkey, all), 0);
   const chips = [...ACT_FILTERS(r.k), ...years.map(String), "risk"];
-  let h = r.searching ? `<label class="search">🔍<input id="aq" data-in="aq" placeholder="${T(r.k === "dms" ? "act_q_dms" : "act_q")}" value="${esc(r.q || "")}" autocomplete="off" ${r.k === "dms" ? "disabled" : ""}></label>` : "";
-  h += `<div class="chips filters scroll">${chips.map(c => `<button class="${c === f ? "on" : ""}" data-a="actf" data-x="${c}">${/^\d{4}$/.test(c) ? c : c === "risk" ? "⚠ " + T("act_c_risk") : T("act_c_" + c)}</button>`).join("")}</div>`;
+  let h = r.searching ? `<label class="search">${ic("search")}<input id="aq" data-in="aq" placeholder="${T(r.k === "dms" ? "act_q_dms" : "act_q")}" value="${esc(r.q || "")}" autocomplete="off" ${r.k === "dms" ? "disabled" : ""}></label>` : "";
+  h += `<div class="chips filters scroll">${chips.map(c => `<button class="${c === f ? "on" : ""}" data-a="actf" data-x="${c}">${/^\d{4}$/.test(c) ? c : c === "risk" ? ic("warn") + " " + T("act_c_risk") : T("act_c_" + c)}</button>`).join("")}</div>`;
   if (r.k === "dms") h += `<p class="small muted" style="padding:4px 10px">${T("act_dms_note")}</p>`;
   if (r.k === "other") h += `<p class="small muted" style="padding:4px 10px">${T("act_other_note")}</p>`;
   const l = actList(sn, r), LIM = r.lim || 200;
@@ -1045,8 +1208,8 @@ function evItem(sn, r) {
   if (author) h += `<div class="row" style="padding:0">${st.accounts.find(x => x.pubkey === author) ? avatar(st.accounts.find(x => x.pubkey === author), "l") : `<span class="av l">${esc(personName(author).replace("@", "").slice(0, 1).toUpperCase())}</span>`}<span class="t"><div class="n">${esc(personName(author))}</div><div class="m">${personNip05(author) ? esc(personNip05(author)) + " ✓ · " : ""}${shortNpub(author)}</div></span></div>`;
   if (ref) h += `<div class="small muted" style="margin-top:8px">${whoLine(e)}</div><div class="quote">${esc(personLabel(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 400))}</div>`;
   if (e.kind === 1 || e.kind === 1063 || e.kind === 20 || e.kind === 21 || e.kind === 22) h += `<p class="note" style="white-space:pre-wrap">${richText(e.content)}</p>`;
-  if (c && !c.loading && hasRep) h += `<div class="small muted">♥ ${c.likes || 0} · ⚡ ${(c.sats || 0).toLocaleString(lang)} sats · ⟲ ${c.reposts || 0}${R ? " · ↳ " + TP("act_replies", R.length) : ""} <span class="muted">(${T("act_counts_note")})</span></div>`;
-  if (link) h += `<div class="evlink">🔗 <span class="mono">${esc(link.replace("https://", "").slice(0, 44))}…</span></div><div class="acts"><button class="btn" data-a="copytext" data-x="${esc(link)}">${T("det_copy_link")}</button><button class="btn" data-a="evshare" data-x="${esc(link)}">${T("det_share")}</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${T("det_open")}</a></div>`;
+  if (c && !c.loading && hasRep) h += `<div class="small muted">${ic("heart")} ${c.likes || 0} · ${ic("zap")} ${(c.sats || 0).toLocaleString(lang)} sats · ⟲ ${c.reposts || 0}${R ? " · ↳ " + TP("act_replies", R.length) : ""} <span class="muted">(${T("act_counts_note")})</span></div>`;
+  if (link) h += `<div class="evlink">${ic("link")} <span class="mono">${esc(link.replace("https://", "").slice(0, 44))}…</span></div><div class="acts"><button class="btn" data-a="copytext" data-x="${esc(link)}">${T("det_copy_link")}</button><button class="btn" data-a="evshare" data-x="${esc(link)}">${T("det_share")}</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${T("det_open")}</a></div>`;
   else if (e.kind === 4 || e.kind === 1059) h += `<p class="small muted">${T("det_no_link_dm")}</p>`;
   h += `</div>`;
   const ment = [...new Set(e.tags.filter(t => t[0] === "p" && t[1]).map(t => t[1]))], tt = [...new Set(e.tags.filter(t => t[0] === "t" && t[1]).map(t => "#" + t[1]))];
@@ -1109,7 +1272,7 @@ function relaysTab(sn, r) {
   h += shown.map(u => {
     const i = st.info[u], pc = sn.relays.includes(u) ? shareOf(sn, u) : null, g = ratingOf(signalsOf(u)), rej = N.rejections[u];
     const bits = [pc != null ? pc + " %" : wsBlocked(u) ? T("ri_ws_short") : sn.relays.includes(u) ? T("relay_unknown") : T("rt_not_account"), isLocalRelay(u) ? T("ri_local") : null, paidOf(i) ? T("ri_paid") : i?.payment === false ? T("ri_free") : null, i?.auth ? T("ri_auth") : null, delOf(i) === false ? T("ri_nodel") : null].filter(Boolean);
-    return `<button class="row rrow rcard" data-a="relayinfo" data-x="${esc(u)}"><span class="t"><div class="n">${esc(i?.name && i.name !== host(u) ? `${i.name} · ${host(u)}` : host(u))}</div>${pc != null ? `<div class="meter"><i style="width:${pc}%"></i></div>` : ""}<div class="m">${esc(bits.join(" · "))}</div>${summaryLine(signalsOf(u))}${rej ? `<div class="warn small">⚠ ${esc(T("ri_w_reject", rej.slice(0, 100)))}</div>` : ""}</span>${starsHtml(g?.stars)}<span class="chev">›</span></button>`;
+    return `<button class="row rrow rcard" data-a="relayinfo" data-x="${esc(u)}"><span class="t"><div class="n">${esc(i?.name && i.name !== host(u) ? `${i.name} · ${host(u)}` : host(u))}</div>${pc != null ? `<div class="meter"><i style="width:${pc}%"></i></div>` : ""}<div class="m">${esc(bits.join(" · "))}</div>${summaryLine(signalsOf(u))}${rej ? `<div class="warn small">${ic("warn")} ${esc(T("ri_w_reject", rej.slice(0, 100)))}</div>` : ""}</span>${starsHtml(g?.stars)}<span class="chev">›</span></button>`;
   }).join("");
   const mine = appRelays();
   h += `<div class="stack" style="padding:0 4px"><button class="btn block" data-a="addrelaydlg">＋ ${T("ri_add_relay")}</button></div>`;
@@ -1123,15 +1286,15 @@ function relaysTab(sn, r) {
 function tools(sn) {
   const n = riskOf(sn).length, row = (act, ico, cls, t, m, x = "") => `<button class="row" data-a="${act}" ${x ? `data-x='${x}'` : ""}><span class="ico ${cls}">${ico}</span><span class="t"><div class="n">${t}</div>${m ? `<div class="m">${m}</div>` : ""}</span><span class="chev">›</span></button>`;
   let h = !sn.act?.done ? `<p class="small muted" style="padding:4px 10px">${sn.act?.loading ? T("act_loading") : ""}</p>` : "";
-  h += `<button class="row${n ? " warnrow" : ""}" data-a="go" data-x='{"v":"risk"}'><span class="ico w">⚠</span><span class="t"><div class="n">${T("tl_risk", n)}</div><div class="m">${T("tl_risk_sub")}</div></span><span class="chev">›</span></button>`;
+  h += `<button class="row${n ? " warnrow" : ""}" data-a="go" data-x='{"v":"risk"}'><span class="ico w">${ic("warn")}</span><span class="t"><div class="n">${T("tl_risk", n)}</div><div class="m">${T("tl_risk_sub")}</div></span><span class="chev">›</span></button>`;
   // TAN-007: actividad que quizá no es tuya («Mis apps» se lee al entrar en Herramientas)
   if (sn.act?.done && !st.myApps[sn.pubkey]) setTimeout(() => loadMyApps(sn), 0);
   const ns = susNotices(sn), na = ns.filter(x => x.kind === "app").length, ask = sn.act?.done && st.myApps[sn.pubkey]?.state === "done" && !st.myApps[sn.pubkey].apps && canSign(acc()) && appsOf([...sn.act.events.values()].filter(e => e.pubkey === sn.pubkey)).length > 0;
   const sub = ns.length ? [na ? TP("sus_sub_apps", na) : "", ns.length - na ? TP("sus_sub_changes", ns.length - na) : ""].filter(Boolean).join(" · ") : ask ? T("myapps_ask") : T("sus_sub_none");
   h += `<button class="row${ns.length || ask ? " warnrow" : ""}" data-a="go" data-x='{"v":"sus"}'><span class="ico w">?</span><span class="t"><div class="n">${T("tl_sus", ns.length)}</div><div class="m">${esc(sub)}</div></span><span class="chev">›</span></button>`;
   h += `<div class="sec">${T("tl_copy")}</div>` + row("exportall", "⇩", "", T("tl_export"), T("tl_export_sub")) + (canSign(acc()) ? row("importdlg", "⇧", "", T("tl_import"), T("tl_import_sub")) : "");
-  h += `<div class="sec">${T("tl_clean")}</div>` + (canSign(acc()) ? row("agedlg", "⌛", "g", T("tl_age"), T("tl_age_sub")) + row("resendask", "⌫", "g", T("tl_resend"), T("tl_resend_sub")) : "")
-    + row("go", "🗑", "g", T("trash"), TP("trash_count", trashCache.length), '{"v":"trash"}');
+  h += `<div class="sec">${T("tl_clean")}</div>` + (canSign(acc()) ? row("agedlg", ic("hourglass"), "g", T("tl_age"), T("tl_age_sub")) + row("resendask", "⌫", "g", T("tl_resend"), T("tl_resend_sub")) : "")
+    + row("go", ic("trash"), "g", T("trash"), TP("trash_count", trashCache.length), '{"v":"trash"}');
   if (!canSign(acc())) h += `<p class="small muted" style="padding:8px 10px">${T("act_readonly")}</p>`;
   return h;
 }
@@ -1212,7 +1375,7 @@ function leakView(sn) {
   const when = `<p class="small muted">${T("leak_when", fmtDate(L.at))}</p>`;
   if (L.phase === "safe") return `<div class="center"><div class="big ok">✓</div><h3>${T("leak_safe")}</h3><p class="small">${T("leak_safe_body", name)}</p><p class="small muted">${T("leak_safe_note")}</p>${when}</div>`;
   const r = L.res, evs = r.events;
-  return `<div class="center"><div class="big bad">⚠</div><h3>${T("leak_leaked")}</h3></div>
+  return `<div class="center"><div class="big bad">${ic("warn")}</div><h3>${T("leak_leaked")}</h3></div>
     <div class="group"><p class="small">${T("leak_found")}</p><ul class="small">${(r.categories.length ? r.categories : ["?"]).map(c => `<li><b>${esc(leakCat(c))}</b></li>`).join("")}</ul>
     ${evs.length ? `<button class="row" data-a="leakevs"><span class="t"><div class="n">${TP("leak_see", evs.length)}</div></span><span class="chev">›</span></button>` : ""}</div>
     ${todo()}${when}`;
@@ -1288,7 +1451,7 @@ async function saveMyApps(apps) {
   st.myApps[a.pubkey] = { state: "done", apps: new Set(list) };
   delete st.opened[okey(a.pubkey, SUS.D)];
 }
-const SUS_ICON = { app: "?", profile: "◉", follows: "☰", relays: "◎", deletions: "⌫", zaps: "⚡" };
+const SUS_ICON = { app: "?", profile: "◉", follows: "☰", relays: "◎", deletions: "⌫", zaps: ic("zap") };
 function susTitle(n) {
   if (n.kind === "app") return T("sus_app", n.app);
   if (n.kind === "profile") return T("sus_profile");
@@ -1327,7 +1490,7 @@ function myAppsView(sn) {
 }
 function notMineView(sn, r) {
   const n = susNotices(sn).find(x => x.key === r.key);
-  return `<div class="center"><div class="big bad">⚠</div><h3>${T("notmine_title")}</h3>${n?.app ? `<p class="small">${T("notmine_app", `<b>${esc(nameOf(acc()))}</b>`, `<b>${esc(n.app)}</b>`)}</p>` : ""}</div>
+  return `<div class="center"><div class="big bad">${ic("warn")}</div><h3>${T("notmine_title")}</h3>${n?.app ? `<p class="small">${T("notmine_app", `<b>${esc(nameOf(acc()))}</b>`, `<b>${esc(n.app)}</b>`)}</p>` : ""}</div>
     <div class="group"><b>${T("todo_title")}</b><ol class="small todo"><li>${T("notmine_check")}</li><li>${T("notmine_revoke")}</li><li>${T("notmine_else")}</li></ol></div>
     <div class="acts"><button class="btn" data-a="back">${T("close")}</button>${canSign(acc()) ? `<button class="btn p" data-a="go" data-x='{"v":"leak"}'>${T("notmine_go")}</button>` : ""}</div>`;
 }
@@ -1373,7 +1536,7 @@ function groupBar(sn) {
   const b = (act, icon, label, on, cls = "") => `<button data-a="${act}" class="${cls}" ${on ? "" : "disabled"}><span class="i">${icon}</span>${label}</button>`;
   if (cur().v === "act" || [...st.sel].some(k => k.startsWith("v:")))
     return `<div class="gbar">${b("gcopy", "⇪", T("g_copy"), n && canSign(a))}${b("gdel", "⇣", T("g_delete"), n && canSign(a), "d")}${b("gexport", "⇩", T("export"), n)}${b("gmore", "⋯", T("g_more"), true)}</div>`;
-  return `<div class="gbar">${b("gcopy", "⇪", T("g_copy"), n)}${b("gdel", "⇣", T("g_delete"), n && canSign(a), "d")}${b("gacc", "👤", T("g_account"), hasEntries && others)}${b("gmore", "⋯", T("g_more"), true)}</div>`;
+  return `<div class="gbar">${b("gcopy", "⇪", T("g_copy"), n)}${b("gdel", "⇣", T("g_delete"), n && canSign(a), "d")}${b("gacc", ic("user"), T("g_account"), hasEntries && others)}${b("gmore", "⋯", T("g_more"), true)}</div>`;
 }
 const grpRelays = () => [...new Set([...snap().relays, ...appRelays(), ...st.grp.extra])];
 const grpKeys = () => st.grp?.keys || [...(st.sel || [])];
@@ -1408,7 +1571,7 @@ function grpRender() {
   const nRel = TP("g_relays", tgt.length);
   sheet(`<div class="pk"><div class="pk-body" style="padding-top:14px"><h3 style="margin:0">${T(del ? "g_delete" : "g_copy")}</h3><div class="small muted">${TP("sel_count", picks.length)} · ${size(bytes)}</div>
     <div class="grows">${rows}</div>${del ? "" : `<button class="btn t small" data-a="grpother">${T("g_other")}</button>`}
-    ${warn.map(w => `<div class="gwarn${del ? " d" : ""}">⚠ ${esc(w)}</div>`).join("")}</div>
+    ${warn.map(w => `<div class="gwarn${del ? " d" : ""}">${ic("warn")} ${esc(w)}</div>`).join("")}</div>
     <div class="pk-bar"><div class="small muted">${tgt.length ? T(del ? "g_del_sum" : "g_copy_sum", work, nRel) : T("g_pick_relays")}</div>
     <button class="btn block ${del ? "dfill" : "p"}" data-a="grpgo" ${tgt.length && work ? "" : "disabled"}>${T(del ? "g_del_go" : "g_copy_go", nRel)}</button></div></div>`);
   $(".sheet").classList.add("tall");
@@ -1419,7 +1582,7 @@ function groupResult(del, out) {
     const parts = [T(del ? "g_r_deleted" : "g_r_copied", host(o.relay), o.done)];
     if (o.failed) parts.push(T("g_r_failed", o.failed) + (o.reason ? ` («${o.reason.slice(0, 80)}»)` : ""));
     if (o.ignored) parts.push(T("g_r_ignored", o.ignored));
-    return `<div class="${bad ? "warn" : ""}">${bad ? "⚠" : "✓"} ${esc(parts.join(" · "))}</div>`;
+    return `<div class="${bad ? "warn" : ""}">${bad ? ic("warn") : "✓"} ${esc(parts.join(" · "))}</div>`;
   }).join("");
   const sk = out[0]?.skipped ? `<p class="small muted">${TP("g_r_skipped", out[0].skipped)}</p>` : "";
   setTimeout(() => dialog(`<h3>${T("g_result")}</h3><div class="gres">${lines}</div>${sk}<div class="acts"><button class="btn p" data-a="gdone">${T("g_done")}</button></div>`), 0);
@@ -1434,7 +1597,7 @@ function relaysGroup(sn, events, key) {
   const signer = canSign(acc());
   const acts = x => x.state === "unknown" ? "" : (x.state === "older" && signer ? `<button class="btn t small" data-a="cmpopen" data-x='${J({ key, relay: x.relay })}'>${T("cmp_action")}</button>` : "") + (needsSync(x) ? `<button class="btn t small" data-a="relaycopy" data-x='${J({ key, relay: x.relay })}'>${T("relay_copy_here")}</button>` : "")
     + (signer && ["current", "older", "partial"].includes(x.state) ? `<button class="btn t small danger" data-a="relaydelask" data-x='${J({ key, relay: x.relay })}'>${T("delete")}</button>` : "");
-  const warn = x => warnings(x.relay, events).map(w => `<div class="warn small">⚠ ${esc(w)}</div>`).join("");
+  const warn = x => warnings(x.relay, events).map(w => `<div class="warn small">${ic("warn")} ${esc(w)}</div>`).join("");
   return `<div class="group"><b>${T("relays_where")}</b>${c.map(x => `<div class="tagrow"><button class="v mono rlink" data-a="relayinfo" data-x="${esc(x.relay)}" data-k="${esc(key)}">${esc(host(x.relay))}</button>${lab(x)}${acts(x)}</div>${warn(x)}`).join("")}
     <div class="stack">${miss ? `<button class="btn block" data-a="sync" data-x="${esc(key)}">${T("relays_sync", miss)}</button>` : ""}<button class="btn block" data-a="relayother" data-x="${esc(key)}">${T("relay_copy_other")}</button></div>
     <p class="small muted">${T("relays_sync_note")} ${T("relays_where_note")}</p></div>`;
@@ -1555,10 +1718,10 @@ function reliability(r) {
   const hist = (s.histTotal || 0) >= 3 ? T("rel_avail_hist", s.histOk, s.histTotal) : T("rel_avail_nohist");
   const word = g ? T("rel_w" + g.stars) : T("rel_unrated");
   let h = `<div class="sec">${T("rel_title")}</div><div class="score">${starsHtml(g?.stars, true)}<span><b>${word}</b>${g ? `<span class="small muted">${T(g.partial ? "rel_partial" : "rel_full")}</span>` : ""}</span></div>`
-    + sig("📡", T("rel_avail"), `${mon} · ${hist}`, g?.avail)
-    + sig("🗄", T("rel_keep"), !s.kept ? T("rel_keep_none") : s.lost > 0 ? T("rel_keep_lost", s.lost, s.kept) : T("rel_keep_ok", s.kept), g?.keep)
-    + sig("👥", T("rel_follows"), s.counting ? T("rel_follows_wait") : T("rel_follows_v", s.follows || 0), g?.follows)
-    + sig("⚡", T("rel_speed"), s.ms != null ? T("rel_speed_v", s.ms) : T("rel_speed_none"), g?.speed);
+    + sig(ic("signal"), T("rel_avail"), `${mon} · ${hist}`, g?.avail)
+    + sig(ic("database"), T("rel_keep"), !s.kept ? T("rel_keep_none") : s.lost > 0 ? T("rel_keep_lost", s.lost, s.kept) : T("rel_keep_ok", s.kept), g?.keep)
+    + sig(ic("users"), T("rel_follows"), s.counting ? T("rel_follows_wait") : T("rel_follows_v", s.follows || 0), g?.follows)
+    + sig(ic("zap"), T("rel_speed"), s.ms != null ? T("rel_speed_v", s.ms) : T("rel_speed_none"), g?.speed);
   if (g) h += `<details class="how"><summary>${T("rel_how")}</summary><table>${[["rel_avail", "avail"], ["rel_keep", "keep"], ["rel_follows", "follows"], ["rel_speed", "speed"]].map(([l, k]) =>
     `<tr><td>${T(l)} (${W[k]}%)</td><td>${g[k] == null ? T("rel_no_signal") : pc(g[k])}</td></tr>`).join("")}<tr><td><b>${T("rel_total")}</b></td><td><b>${pc(g.score)} → ${g.stars} ★${g.capped ? " " + T("rel_cap") : ""}</b></td></tr></table></details>`;
   return h;
@@ -1951,6 +2114,28 @@ const OPS = {
   },
 };
 Object.assign(OPS, {
+  /** Restaurar tu lista de seguidos: si el archivo es tu lista más reciente se reenvía tal cual; si no, se firma una nueva
+   *  (toda la versión, o solo añadir las que faltan). La lista actual va antes a la papelera. */
+  async followRestore({ ev, mode, at, tid }) {
+    const a = acc(), sn = snap(), cur0 = myFollows();
+    let saved;
+    if (mode !== "add" && (!cur0 || ev.id === cur0.id || ev.created_at > cur0.created_at)) {
+      if (await N.publish(sn.relays, ev) === 0) throw new TErr("offline"); saved = ev;
+    } else {
+      const s = signerOf(a);
+      const tags = mode === "add" ? [...(cur0?.tags || []), ...ev.tags.filter(t => t[0] === "p" && fvDiff(ev, cur0).missing.includes(String(t[1]).trim().toLowerCase()))] : ev.tags;
+      if (cur0) await toTrash(a.pubkey, T("fv_trash_title"), [cur0], tid);
+      saved = await publishSigned(s, sn.relays, { kind: 3, created_at: Math.max(at, (cur0?.created_at || 0) + 1), tags, content: mode === "add" ? (cur0?.content || "") : ev.content });
+    }
+    const act = sn.act;
+    if (act) {
+      if (cur0 && cur0.id !== saved.id) act.events.delete(cur0.id);
+      act.events.set(saved.id, saved);
+      act.folders.account = [saved, ...(act.folders.account || []).filter(e => e.kind !== 3)].sort((x, y) => y.created_at - x.created_at);
+      for (const u of sn.relays) markAt(u, [saved], true);
+    }
+    toast(T(mode === "add" ? "fv_done_add" : "fv_done"));
+  },
   /** «Es spam»: silencia esas cuentas en la lista de silenciados (10000, parte privada, conservando lo que tenga); denunciar (NIP-56) solo si se pide. */
   async spam({ pks, ids, mute, report, at, tid }) {
     const a = acc(), sn = snap(), s = signerOf(a);
@@ -1980,7 +2165,7 @@ Object.assign(OPS, {
     for (const e of evs) { st.busy = T("busy_step", ++i, evs.length); renderBusy(); for (const r of relays) if (await N.publish([r], e) > 0) per[r]++; }
     st.imp = null;
     await refresh(); loadActivity(acc().pubkey, true);
-    setTimeout(() => dialog(`<h3>${T("imp_result")}</h3><div class="gres">${relays.map(r => `<div class="${per[r] < evs.length ? "warn" : ""}">${per[r] < evs.length ? "⚠" : "✓"} ${esc(T("imp_r", host(r), per[r], evs.length))}</div>`).join("")}</div><div class="acts"><button class="btn p" data-a="close">${T("g_done")}</button></div>`), 0);
+    setTimeout(() => dialog(`<h3>${T("imp_result")}</h3><div class="gres">${relays.map(r => `<div class="${per[r] < evs.length ? "warn" : ""}">${per[r] < evs.length ? ic("warn") : "✓"} ${esc(T("imp_r", host(r), per[r], evs.length))}</div>`).join("")}</div><div class="acts"><button class="btn p" data-a="close">${T("g_done")}</button></div>`), 0);
   },
   /** Reenviar mis borrados: cada petición de borrado (kind 5), tal cual, a los relays de la cuenta que no la tienen. */
   async resend() {
@@ -2140,7 +2325,7 @@ function jvTree(a) {
   return `<ul class="jtree">${a.map(o => {
     const ck = JV.kids(o), kids = ck ? o[ck] : null, t = JV.title(o);
     const meta = Object.entries(o).filter(([k, v]) => k !== ck && JV.isPrim(v) && v !== null && v !== t).map(([k, v]) => JV.human(k) + ": " + v).join(" · ");
-    const head = `<div class="jnode"><span class="jic ${kids ? "f" : ""}">${kids ? "📁" : "📄"}</span><span class="t"><div class="n">${esc(t ?? "")}</div>${meta ? `<div class="m">${esc(meta)}</div>` : ""}</span>${kids ? `<span class="jcnt">${kids.length}</span>` : ""}</div>`;
+    const head = `<div class="jnode"><span class="jic ${kids ? "f" : ""}">${kids ? ic("folder") : ic("file")}</span><span class="t"><div class="n">${esc(t ?? "")}</div>${meta ? `<div class="m">${esc(meta)}</div>` : ""}</span>${kids ? `<span class="jcnt">${kids.length}</span>` : ""}</div>`;
     if (!kids) return `<li>${head}</li>`;
     const inner = !kids.length ? `<div class="muted small" style="padding-left:36px">${T("value_empty_list")}</div>`
       : kids.every(k => JV.isObj(k) && JV.title(k) != null) ? jvTree(kids) : `<div style="padding-left:36px">${jvNode(kids)}</div>`;
@@ -2189,7 +2374,7 @@ function render() {
   else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
   else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
   else if (r.v === "trash") h += trashView();
-  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, people: peopleView, person: personView, pact: pactView, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[r.v] || home)(sn, r);
+  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, people: peopleView, person: personView, pact: pactView, fversions: fversionsView, fversion: fversionView, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[r.v] || home)(sn, r);
   // La actividad se lee al entrar en Actividad, Relés o Herramientas (o en lo que cuelga de ellas)
   if (sn && !sn.act && ["activity", "relays", "tools"].includes(st.route[0].v)) setTimeout(() => loadActivity(sn.pubkey), 0);
   // Lo descifrado para buscar se olvida al salir de la búsqueda (TAN-004)
@@ -2209,7 +2394,7 @@ function renderBusy() {
 }
 const SEL_VIEWS = ["home", "folder", "lists", "risk", "act"];
 // Abajo, siempre: Datos · Actividad · Relés · Herramientas (punto si hay algo en riesgo)
-const TABS = [["home", "▣", "tab_data"], ["activity", "✎", "tab_activity"], ["relays", "◎", "tab_relays"], ["tools", "⚒", "tab_tools"]];
+const TABS = [["home", ic("folder"), "tab_data"], ["activity", ic("pulse"), "tab_activity"], ["relays", ic("relay"), "tab_relays"], ["tools", ic("wrench"), "tab_tools"]];
 function navBar(sn) {
   const at = st.route[0].v, dot = riskOf(sn).length > 0 || susNotices(sn).length > 0;
   return `<nav class="bnav">${TABS.map(([v, i, l]) => `<button class="${at === v ? "on" : ""}" data-a="tab" data-x="${v}"><i>${i}${v === "tools" && dot ? '<b class="dot" aria-label="⚠"></b>' : ""}</i>${T(l)}</button>`).join("")}</nav>`;
@@ -2229,12 +2414,13 @@ function topBar(r) {
   // Arriba, siempre: la cuenta (tocar para cambiar), buscar en todo y ⋮ (ajustes). Dentro: volver y el título.
   if (root) {
     const extra = r.v === "relays" ? `<button class="icon-btn" data-a="addrelaydlg" aria-label="${T("ri_add_relay")}">＋</button>` : r.v === "tools" ? "" : `<button class="icon-btn" data-a="go" data-x='{"v":"search"}' aria-label="${T("sa_title")}">⌕</button>`;
-    const selb = SEL_VIEWS.includes(r.v) && snap() && r.v === "home" ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☑</button>` : "";
+    const selb = SEL_VIEWS.includes(r.v) && snap() && r.v === "home" ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">${ic("checks")}</button>` : "";
     return `<div class="top"><button class="chip acc" data-a="accounts">${avatar(a)}<span>${esc(nameOf(a))}</span> ▾</button><span class="sp"></span>${selb}${extra}<button class="icon-btn" data-a="moremenu" aria-label="${T("settings")}">⋮</button></div>`;
   }
   const findb = r.v === "act" || r.v === "people" ? `<button class="icon-btn" data-a="actsearch" aria-label="${T("act_q")}">⌕</button>` : "";
-  const selb = SEL_VIEWS.includes(r.v) && snap() ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">☐</button>` : "";
-  return `<div class="top"><button class="icon-btn" data-a="back" aria-label="${T("back")}">←</button><h1>${esc(title(r))}</h1>${findb}${selb}</div>`;
+  const selb = SEL_VIEWS.includes(r.v) && snap() ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">${ic("checks")}</button>` : "";
+  const menub = r.v === "people" ? `<button class="icon-btn" data-a="pmenu" aria-label="${T("pp_menu_more")}">⋮</button>` : "";
+  return `<div class="top"><button class="icon-btn" data-a="back" aria-label="${T("back")}">←</button><h1>${esc(title(r))}</h1>${findb}${selb}${menub}</div>`;
 }
 function title(r) {
   const sn = snap();
@@ -2246,6 +2432,8 @@ function title(r) {
   if (r.v === "activity") return T("tab_activity");
   if (r.v === "tools") return T("tab_tools");
   if (r.v === "act") return T("act_f_" + r.k);
+  if (r.v === "fversions") return T("fv_title");
+  if (r.v === "fversion") return r.id === "file" ? T("fv_file") : T("fv_title");
   if (r.v === "people") { const n = peopleOf(r.k).length; return T(r.k === "follows" ? "pp_follows" : "pp_followers") + " · " + (r.k === "followers" ? "≈ " : "") + n.toLocaleString(lang); }
   if (r.v === "person") return personName(r.pk);
   if (r.v === "pact") return T("pp_with_you");
@@ -2271,14 +2459,14 @@ function encBadge(enc) {
 // Selección de varios datos: claves "e:<d>" y "l:<dirección>" (como eventsOf). st.sel = Set o null.
 const selOn = () => !!st.sel;
 const cbx = (cls) => `<span class="cb ${cls}" aria-hidden="true">${cls === "on" ? "✓" : cls === "mid" ? "–" : ""}</span>`;
-const folderRow = (name, meta, r, icon = "📁", keys = []) => {
+const folderRow = (name, meta, r, icon = ic("folder"), keys = []) => {
   const on = st.sel ? keys.filter(k => st.sel.has(k)).length : 0, cls = on === 0 ? "" : on === keys.length ? "on" : "mid";
   if (selOn()) return `<div class="row${on ? " sel" : ""}"><button class="rowmain" data-a="togkeys" data-x='${J(keys)}' ${keys.length ? "" : "disabled"}>${cbx(cls)}<span class="ico f">${icon}</span><span class="t"><div class="n">${esc(name)}</div><div class="m">${esc(meta)}${on ? ` · <b class="acc-t">${T("pk_chosen", on)}</b>` : ""}</div></span></button><button class="chev" data-a="go" data-x='${J(r)}' aria-label="${esc(name)}">›</button></div>`;
   return `<button class="row" data-a="go" data-x='${J(r)}' data-keys='${J(keys)}'><span class="ico f">${icon}</span><span class="t"><div class="n">${esc(name)}</div><div class="m">${esc(meta)}</div></span><span class="chev">›</span></button>`;
 };
 const selAttrs = (k, go) => selOn() ? `data-a="togkeys" data-x='${J([k])}' class="row${st.sel.has(k) ? " sel" : ""}"` : `data-a="go" data-x='${J(go)}' data-keys='${J([k])}' class="row"`;
 const entryRow = (e, full) =>
-  `<button ${selAttrs("e:" + e.d, { v: "item", d: e.d })}>${selOn() ? cbx(st.sel.has("e:" + e.d) ? "on" : "") : ""}<span class="ico">${e.enc === "nip44" || e.enc === "nip04" ? "🔒" : "📄"}</span><span class="t"><div class="n">${esc(full ? e.d : e.name)}</div><div class="m">${esc(ago(e.updated) + " · " + size(e.bytes) + (e.parts.length ? " · " + TP("parts", e.parts.length) : ""))}</div></span>${snap() ? relaysBadge(snap(), e.events) : ""}${encBadge(e.enc)}</button>`;
+  `<button ${selAttrs("e:" + e.d, { v: "item", d: e.d })}>${selOn() ? cbx(st.sel.has("e:" + e.d) ? "on" : "") : ""}<span class="ico">${e.enc === "nip44" || e.enc === "nip04" ? ic("lock") : ic("file")}</span><span class="t"><div class="n">${esc(full ? e.d : e.name)}</div><div class="m">${esc(ago(e.updated) + " · " + size(e.bytes) + (e.parts.length ? " · " + TP("parts", e.parts.length) : ""))}</div></span>${snap() ? relaysBadge(snap(), e.events) : ""}${encBadge(e.enc)}</button>`;
 const listRow = e =>
   `<button ${selAttrs("l:" + address(e), { v: "list", addr: address(e) })}>${selOn() ? cbx(st.sel.has("l:" + address(e)) ? "on" : "") : ""}<span class="ico">☰</span><span class="t"><div class="n">${esc(listTitle(e))}</div><div class="m">${esc(`kind ${e.kind} · ${TP("public_items", publicItems(e).length)} · ${ago(e.created_at)}`)}</div></span>${e.content ? encBadge(encoding(e.content)) : ""}</button>`;
 
@@ -2288,7 +2476,7 @@ function home(sn) {
   for (const e of sn.entries) (groups[e.app] ||= []).push(e);
   h += `<div class="sec">${T("drawer_apps")}</div>`;
   if (!sn.entries.length) h += `<p class="muted" style="padding:0 10px">${T("apps_empty")}</p>`;
-  for (const [app, l] of Object.entries(groups)) h += folderRow(appName(app), TP("items", l.length) + " · " + ago(Math.max(...l.map(x => x.updated))), { v: "folder", app }, "📁", l.map(x => "e:" + x.d));
+  for (const [app, l] of Object.entries(groups)) h += folderRow(appName(app), TP("items", l.length) + " · " + ago(Math.max(...l.map(x => x.updated))), { v: "folder", app }, ic("folder"), l.map(x => "e:" + x.d));
   h += `<div class="sec">${T("drawer_lists")}</div>` + folderRow(T("folder_lists"), TP("items", sn.lists.length), { v: "lists" }, "☰", sn.lists.map(x => "l:" + address(x)));
   if (selOn()) h += `<p class="small muted" style="padding:8px 10px">${T("sel_hint_home")}</p>`;
   h += `<p class="small muted" style="padding:14px 10px">${T("privacy_short")} · <button class="btn t small" data-a="refresh">↻ ${T("retry")}</button></p>`;
@@ -2308,7 +2496,7 @@ function item(sn, r) {
   // La misma ficha para todo (TAN-006): Contenido · Relés
   const tabs = FTABS(r, [["content", T("f_content")], ["relays", relTabLabel(sn, e.events)]]);
   if (r.tab === "relays") return tabs + relaysGroup(sn, e.events, "e:" + e.d);
-  let h = tabs + `<div class="badges">${encBadge(e.enc)}${sealed ? `<span class="badge lock">🔒 ${T("kr_protected")}</span>` : ""}<span class="badge">${esc(appName(e.app))}</span>${e.parts.length ? `<span class="badge">${TP("parts", e.parts.length)}</span>` : ""}<span class="badge">${size(e.bytes)}</span></div>`;
+  let h = tabs + `<div class="badges">${encBadge(e.enc)}${sealed ? `<span class="badge lock">${ic("lock")} ${T("kr_protected")}</span>` : ""}<span class="badge">${esc(appName(e.app))}</span>${e.parts.length ? `<span class="badge">${TP("parts", e.parts.length)}</span>` : ""}<span class="badge">${size(e.bytes)}</span></div>`;
   h += `<div class="group"><dl class="info"><dt>d</dt><dd class="mono">${esc(e.d)}</dd><dt>kind</dt><dd>30078 · NIP-78</dd><dt>${T("info_updated")}</dt><dd>${fullDate(e.updated)}</dd>`;
   if (o?.manifest) for (const k of ["app", "profile", "v"]) if (o.manifest[k] != null && typeof o.manifest[k] !== "object") h += `<dt>${k}</dt><dd>${esc(o.manifest[k])}</dd>`;
   h += `</dl></div>`;
@@ -2359,7 +2547,7 @@ function list(sn, r) {
   if (!d) {
     h += `<div class="group"><b>${T("list_public", pub.length)}</b>${pub.length ? pub.map(t => tagRow(t)).join("") : `<div class="small muted">${T("none")}</div>`}</div>`;
     if (e.content) {
-      h += `<div class="group"><b>🔒 ${T("list_private")}</b> ${priv ? `<span class="badge">${priv.length}</span>` : ""}`;
+      h += `<div class="group"><b>${ic("lock")} ${T("list_private")}</b> ${priv ? `<span class="badge">${priv.length}</span>` : ""}`;
       if (priv) h += priv.length ? priv.map(t => tagRow(t)).join("") : `<div class="small muted">${T("none")}</div>`;
       else if (!canSign(a)) h += `<div class="small muted">${T("readonly_cannot_decrypt")}</div>`;
       else h += `<div style="margin-top:8px"><button class="btn p" data-a="openlist" data-x="${esc(r.addr)}">${T("decrypt")}</button></div>`;
@@ -2372,7 +2560,7 @@ function list(sn, r) {
   h += `<p class="small muted">${T("lists_edit_rules")}</p>`;
   for (const isPriv of [false, true]) {
     const rows = d.items.map((it, i) => [it, i]).filter(([it]) => it.priv === isPriv);
-    h += `<div class="group"><div style="display:flex;align-items:center"><b style="flex:1">${isPriv ? "🔒 " + T("list_private") : T("list_public", rows.length)}</b>${isPriv ? `<button class="btn t" data-a="itemdlg" data-x="-1">+ ${T("add")}</button>` : ""}</div>`;
+    h += `<div class="group"><div style="display:flex;align-items:center"><b style="flex:1">${isPriv ? ic("lock") + " " + T("list_private") : T("list_public", rows.length)}</b>${isPriv ? `<button class="btn t" data-a="itemdlg" data-x="-1">+ ${T("add")}</button>` : ""}</div>`;
     h += rows.length ? rows.map(([it, i]) => tagRow(it.tag,
       (isPriv ? `<button class="btn t" data-a="itemdlg" data-x="${i}">${T("edit")}</button>` : `<button class="btn t" data-a="mkpriv" data-x="${i}">${T("make_private")}</button>`)
       + `<button class="icon-btn" data-a="rmitem" data-x="${i}" aria-label="${T("remove")}">✕</button>`)).join("") : `<div class="small muted">${T("none")}</div>`;
@@ -2386,7 +2574,7 @@ function list(sn, r) {
 // Ajustes (TAN-008): un índice por bloques, en el mismo orden que Usus, Wavestr y Mimamori; cada bloque abre su pantalla.
 const SET_BLOCKS = [[null, ["accounts", "view"]], ["set_general", ["language", "theme"]], ["set_nostr", ["signer", "relays"]], [null, ["updates"]], [null, ["privacy"]], ["settings_about", ["version", "code", "support"]]];
 const SET_NAME = { accounts: "accounts", view: "set_view", language: "settings_language", theme: "settings_theme", signer: "set_signer", relays: "tab_relays", updates: "set_updates", privacy: "set_privacy", version: "set_version", code: "set_code", support: "set_support" };
-const SET_ICON = { accounts: "👥", view: "🎨", language: "🌐", theme: "◐", signer: "🔑", relays: "◎", updates: "⟳", privacy: "🛡", version: "ℹ", code: "&lt;/&gt;", support: "⚡" };
+const SET_ICON = { accounts: ic("users"), view: ic("palette"), language: ic("globe"), theme: "◐", signer: ic("key"), relays: "◎", updates: "⟳", privacy: ic("shield"), version: "ℹ", code: "&lt;/&gt;", support: ic("zap") };
 function settings(sec) {
   if (!sec) {
     const a = acc(), sn = snap();
@@ -2409,7 +2597,8 @@ function settings(sec) {
   if (sec === "view") {
     const s = st.settings, v = LS.get(P + "view", "visual");
     return `<div class="group"><b>${T("settings_accent")}</b><div class="small muted">${T("accent_" + s.accent)}</div><div class="swatches">${Object.keys(ACCENTS).map(k => `<button class="sw ${s.accent === k ? "on" : ""}" style="background:${ACCENTS[k][0]}" data-a="accent" data-x="${k}" aria-label="${T("accent_" + k)}"></button>`).join("")}</div></div>
-      <div class="group"><b>${T("set_view_content")}</b><div class="seg">${["visual", "code"].map(m => `<button class="${v === m ? "on" : ""}" data-a="setview" data-x="${m}">${T("view_" + m)}</button>`).join("")}</div><p class="small muted">${T("set_view_note")}</p></div>`;
+      <div class="group"><b>${T("set_view_content")}</b><div class="seg">${["visual", "code"].map(m => `<button class="${v === m ? "on" : ""}" data-a="setview" data-x="${m}">${T("view_" + m)}</button>`).join("")}</div><p class="small muted">${T("set_view_note")}</p></div>
+      <div class="group" style="padding:4px 8px"><label class="row click"><input type="checkbox" data-a="setphotos" ${photosOn() ? "checked" : ""}><span class="t"><div class="n">${T("set_photos")}</div><div class="m">${T("set_photos_sub")}</div></span></label></div>`;
   }
   if (sec === "language") {
     const cl = LS.get(P + "lang", null);
@@ -2422,11 +2611,11 @@ function settings(sec) {
   if (sec === "updates") return `<div class="group"><b>${T("version", VERSION)}</b><p class="small">${T("upd_web_note")}</p></div>
       <div class="sec">${T("about_updates")} · ${T("android_app")}</div>
       <div class="group" style="padding:4px 8px">
-        <a class="row" href="https://zapstore.dev/apps/io.github.oluengo.tansu" target="_blank" rel="noopener"><span class="ico">⚡</span><span class="t"><div class="n">Zapstore</div><div class="m">${T("about_zapstore_sub")}</div></span>↗</a>
+        <a class="row" href="https://zapstore.dev/apps/io.github.oluengo.tansu" target="_blank" rel="noopener"><span class="ico">${ic("zap")}</span><span class="t"><div class="n">Zapstore</div><div class="m">${T("about_zapstore_sub")}</div></span>↗</a>
         <a class="row" href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noopener" data-copylink="${REPO}"><span class="ico">⟳</span><span class="t"><div class="n">Obtainium</div><div class="m">${T("about_obtainium_sub")}</div></span>↗</a>
-        <a class="row" href="${REPO}/releases" target="_blank" rel="noopener"><span class="ico">🤖</span><span class="t"><div class="n">${T("about_releases")}</div><div class="m">${T("about_releases_sub")}</div></span>↗</a>
+        <a class="row" href="${REPO}/releases" target="_blank" rel="noopener"><span class="ico">${ic("download")}</span><span class="t"><div class="n">${T("about_releases")}</div><div class="m">${T("about_releases_sub")}</div></span>↗</a>
       </div>${st.install ? `<div class="group"><button class="btn p block" data-a="install">${T("install_app")}</button><p class="small muted">${T("install_note")}</p></div>` : ""}`;
-  if (sec === "privacy") return `<div class="group"><b>${T("priv_title")}</b><ul class="small leakl"><li>${T("priv_relays")}</li><li>${T("priv_leak")}</li><li>${T("priv_images")}</li><li>${T("priv_nip05")}</li></ul></div><p class="small muted">${T("priv_never")} ${T("web_storage_note")}</p>`;
+  if (sec === "privacy") return `<div class="group"><b>${T("priv_title")}</b><ul class="small leakl"><li>${T("priv_relays")}</li><li>${T("priv_leak")}</li><li>${T("priv_images")}</li>${photosOn() ? `<li>${T("priv_photos")}</li>` : ""}<li>${T("priv_nip05")}</li></ul></div><p class="small muted">${T("priv_never")} ${T("web_storage_note")}</p>`;
   if (sec === "relays") {
     const mine = appRelays(), sn = snap();
     return `${sn ? `<div class="stack"><button class="btn block" data-a="go" data-x='{"v":"relays"}'>${T("ri_see_all")}</button></div>` : ""}<div class="group"><b>${T("relays_app")}</b><p class="small muted">${T("relays_app_sub")}</p>${mine.map(u => `<div class="tagrow"><div class="v mono">${esc(u)}</div>${mine.length > 1 ? `<button class="icon-btn" data-a="rmrelay" data-x="${esc(u)}" aria-label="${esc(T("relay_remove", u))}">✕</button>` : ""}</div>`).join("")}
@@ -2443,12 +2632,12 @@ function settings(sec) {
   if (sec === "version") return `<div class="center">${LOGO.replace('class="logo"', 'class="logo" style="width:72px;height:72px;border-radius:18px"')}<h2 style="margin:10px 0 2px">Tansu</h2><div class="muted">${T("version", VERSION)}</div><p class="small muted">${T("about_ai")}</p></div>
       <div class="group" style="padding:4px 8px">
         <a class="row" href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener"><span class="ico">✦</span><span class="t"><div class="n">${T("about_changes")}</div><div class="m">${T("about_changes_sub")}</div></span>↗</a>
-        <a class="row" href="${REPO}/releases" target="_blank" rel="noopener"><span class="ico">🤖</span><span class="t"><div class="n">${T("about_releases")}</div><div class="m">${T("about_releases_sub")}</div></span>↗</a>
+        <a class="row" href="${REPO}/releases" target="_blank" rel="noopener"><span class="ico">${ic("download")}</span><span class="t"><div class="n">${T("about_releases")}</div><div class="m">${T("about_releases_sub")}</div></span>↗</a>
       </div>`;
   if (sec === "code") return `<div class="group" style="padding:4px 8px">
         <a class="row" href="${REPO}" target="_blank" rel="noopener"><span class="ico">&lt;/&gt;</span><span class="t"><div class="n">${T("about_source")}</div><div class="m">github.com/oluengo/tansu</div></span>↗</a>
-        <a class="row" href="${REPO}/issues/new?labels=bug" target="_blank" rel="noopener"><span class="ico">🐞</span><span class="t"><div class="n">${T("about_bug")}</div><div class="m">${T("about_bug_sub")}</div></span>↗</a>
-        <a class="row" href="${REPO}/issues/new?labels=enhancement" target="_blank" rel="noopener"><span class="ico">💡</span><span class="t"><div class="n">${T("about_idea")}</div><div class="m">${T("about_idea_sub")}</div></span>↗</a>
+        <a class="row" href="${REPO}/issues/new?labels=bug" target="_blank" rel="noopener"><span class="ico">${ic("bug")}</span><span class="t"><div class="n">${T("about_bug")}</div><div class="m">${T("about_bug_sub")}</div></span>↗</a>
+        <a class="row" href="${REPO}/issues/new?labels=enhancement" target="_blank" rel="noopener"><span class="ico">${ic("idea")}</span><span class="t"><div class="n">${T("about_idea")}</div><div class="m">${T("about_idea_sub")}</div></span>↗</a>
       </div>
       <div class="group"><b>${T("about_license_title")}</b><p class="small">${T("about_license_body")}</p><p class="small">${T("about_warranty")}</p>${lang !== "en" ? `<p class="small muted">${T("about_legal_english")}</p>` : ""}</div>
       <div class="sec">${T("credits_title")}</div>
@@ -2456,8 +2645,8 @@ function settings(sec) {
   // Las mismas direcciones que Usus (src/js/18-ajustes.js) y Wavestr (About.kt): copiar y enviar zap
   if (sec === "support") return `<div class="group"><p class="small">${T("support_body")}</p>
         <button class="row" data-a="copytext" data-x="${BTC}"><span class="ico" style="background:#F7931A;color:#fff">₿</span><span class="t"><div class="n">Bitcoin</div><div class="m mono">${BTC.slice(0, 12)}…${BTC.slice(-6)}</div></span></button>
-        <button class="row" data-a="copytext" data-x="${LN}"><span class="ico" style="background:#7B3FE4;color:#fff">⚡</span><span class="t"><div class="n">Lightning · zap</div><div class="m mono">${LN}</div></span></button>
-        <a class="btn block" href="lightning:${LN}">⚡ ${T("support_zap")}</a></div>`;
+        <button class="row" data-a="copytext" data-x="${LN}"><span class="ico">${ic("zap")}</span><span class="t"><div class="n">Lightning · zap</div><div class="m mono">${LN}</div></span></button>
+        <a class="btn block" href="lightning:${LN}">${ic("zap")} ${T("support_zap")}</a></div>`;
   return "";
 }
 function loginButtons() {
@@ -2506,19 +2695,56 @@ const ACT = {
   moremenu() {
     const a = acc();
     sheet(`<div class="row">${avatar(a, "l")}<span class="t"><div class="n">${esc(nameOf(a))}</div><div class="m">${shortNpub(a.pubkey)} · ${methodLabel(a.method)}</div></span></div>
-      <button class="row" data-a="accounts"><span class="ico">👥</span><span class="t"><div class="n">${T("acc_switch")}</div></span></button>
-      <button class="row" data-a="peoplego"><span class="ico">👤</span><span class="t"><div class="n">${T("pp_menu")}</div></span><span class="chev">›</span></button>
-      ${canSign(a) ? `<button class="row" data-a="leakopen"><span class="ico">🔑</span><span class="t"><div class="n">${T("leak_menu")}</div></span></button>` : ""}
+      <button class="row" data-a="accounts"><span class="ico">${ic("users")}</span><span class="t"><div class="n">${T("acc_switch")}</div></span></button>
+      <button class="row" data-a="peoplego"><span class="ico">${ic("user")}</span><span class="t"><div class="n">${T("pp_menu")}</div></span><span class="chev">›</span></button>
+      ${canSign(a) ? `<button class="row" data-a="leakopen"><span class="ico">${ic("key")}</span><span class="t"><div class="n">${T("leak_menu")}</div></span></button>` : ""}
       <button class="row" data-a="removeask" data-x="${a.pubkey}"><span class="ico">✕</span><span class="t"><div class="n danger">${T("acc_remove")}</div></span></button>
-      <hr class="divider"><button class="row" data-a="settingsgo"><span class="ico">⚙</span><span class="t"><div class="n">${T("settings")}</div></span><span class="chev">›</span></button>`);
+      <hr class="divider"><button class="row" data-a="settingsgo"><span class="ico">${ic("gear")}</span><span class="t"><div class="n">${T("settings")}</div></span><span class="chev">›</span></button>`);
   },
   settingsgo() { closeLayer(); go({ v: "settings" }); },
   peoplego() { closeLayer(); st.sel = null; st.route = [{ v: "activity" }]; history.replaceState({ n: 1 }, ""); go({ v: "people", k: "follows" }); },
   folreload() { loadFollowers(acc().pubkey, true); render(); },
+  pmenu() { peopleMenu(); },
+  /** .csv con todo el perfil de cada persona (lo que se ve con el filtro puesto). */
   pexport() {
+    closeLayer();
     const r = cur(), l = peopleList({ ...r, q: "" }), rel = p => p.mutual ? "mutual" : r.k === "follows" ? "you_follow" : "follows_you";
-    download(`tansu-${r.k}-${stamp()}.csv`, "name,npub,nip05,relation\n" + l.map(p => [people[p.pk]?.name || "", npub(p.pk), personNip05(p.pk) || "", rel(p)].map(csvCell).join(",")).join("\n") + "\n", "text/csv");
+    const head = "name,display_name,npub,pubkey_hex,nip05,nip05_ok,about,picture,banner,website,lud16,relation,profile_date";
+    const row = p => { const x = people[p.pk] || {}; return [x.uname || "", x.dname || "", npub(p.pk), p.pk, (x.nip05 || "").replace(/^_@/, ""), x.nip05 ? (personNip05(p.pk) ? "yes" : "no") : "", (x.about || "").replace(/\r?\n/g, " "), x.picture || "", x.banner || "", x.website || "", x.lud16 || "", rel(p), x.pdate ? new Date(x.pdate * 1000).toISOString().slice(0, 10) : ""].map(v => csvCell(String(v))).join(","); };
+    download(`tansu-${r.k}-${stamp()}.csv`, head + "\n" + l.map(row).join("\n") + "\n", "text/csv");
     toast(TP("pp_exported", l.length));
+  },
+  /** Copia de tu lista de seguidos: el evento firmado tal cual (.json). */
+  fsave() {
+    closeLayer(); const e = myFollows(); if (!e) return toast(T("fv_none_current"));
+    download(`tansu-follows-${stamp()}.json`, JSON.stringify({ id: e.id, pubkey: e.pubkey, created_at: e.created_at, kind: e.kind, tags: e.tags, content: e.content, sig: e.sig }, null, 1) + "\n", "application/json");
+    toast(T("fv_saved_json"));
+  },
+  frestore() {
+    dialog(`<h3>${T("fv_restore_file")}</h3><p class="small">${T("fv_restore_intro")}</p><input id="fv-f" type="file" accept=".json,.jsonl,application/json"><div id="fv-err" class="err"></div><div class="acts"><button class="btn" data-a="close">${T("cancel")}</button></div>`);
+    $("#fv-f").onchange = async ev => {
+      const f = ev.target.files[0]; if (!f) return;
+      const e = parseFollowFile(await f.text(), acc().pubkey);
+      if (!e) { $("#fv-err").textContent = T("fv_bad_file"); return; }
+      closeLayer(); st.fvFile = e; go({ v: "fversion", id: "file" });
+    };
+  },
+  fversions() { closeLayer(); go({ v: "fversions" }); },
+  /** Guarda la lista actual en este dispositivo (solo a mano; hasta 20 por cuenta). */
+  fdevice() {
+    closeLayer(); const e = myFollows(), pk = acc().pubkey; if (!e) return toast(T("fv_none_current"));
+    const l = devVersions(pk).filter(x => x.id !== e.id); l.unshift(e);
+    LS.set(P + "fver:" + pk, l.sort((a, b) => b.created_at - a.created_at).slice(0, FV_MAX)); toast(T("fv_saved_device")); render();
+  },
+  fvforget(el) { const pk = acc().pubkey; LS.set(P + "fver:" + pk, devVersions(pk).filter(x => x.id !== el.dataset.x)); toast(T("fv_forgot")); back(); },
+  fvall() { cur().all = true; render(); },
+  fvrestore(el) {
+    const r = cur(), mode = el.dataset.x, cur0 = myFollows(), v = r.id === "file" ? st.fvFile : followVersions().find(x => x.ev.id === r.id)?.ev; if (!v) return;
+    const d = fvDiff(v, cur0), same = !cur0 || v.id === cur0.id || v.created_at > cur0.created_at;
+    const body = mode === "add" ? TP("fv_confirm_add", d.missing.length) : same && r.id === "file" ? T("fv_confirm_resend") : T("fv_confirm_all", d.missing.length, d.extra.length);
+    dialog(`<h3>${esc(mode === "add" ? T("fv_add_title") : T("fv_restore_this"))}</h3><p class="small">${esc(body)}</p><p class="small muted">${esc(T(same && r.id === "file" && mode !== "add" ? "fv_resend_note" : "fv_sign_note"))}</p>
+      <div class="acts"><button class="btn" data-a="close">${T("cancel")}</button><button class="btn ${mode === "add" ? "p" : "d"}" data-a="ok">${esc(T(mode === "add" ? "fv_add_go" : "fv_restore_go"))}</button></div>`);
+    pendingOk = () => run("followRestore", { ev: v, mode });
   },
   leakopen() { closeLayer(); if (st.leak?.pk !== acc()?.pubkey || !["wait", "sign"].includes(st.leak.phase)) st.leak = { pk: acc().pubkey, phase: "intro" }; go({ v: "leak" }); },
   leakgo() { leakCheck(); },
@@ -2798,6 +3024,7 @@ const ACT = {
   removeask(el) { const a = st.accounts.find(x => x.pubkey === el.dataset.x); confirmDlg(T("remove_account_title", nameOf(a)), T("remove_account_body"), T("remove"), () => removeAccount(a.pubkey), true); },
   theme(el) { st.settings.theme = el.dataset.x; saveSettings(); },
   accent(el) { st.settings.accent = el.dataset.x; saveSettings(); },
+  setphotos() { st.settings.photos = !photosOn(); saveSettings(); },
   lang(el) { const t = el.dataset.x || null; if (t) LS.set(P + "lang", t); else LS.del(P + "lang"); lang = pickLang(); render(); },
   addrelay() { const u = normRelay($("#relay-in").value); if (!u) { $("#relay-err").textContent = T("relay_invalid"); return; } const l = appRelays(); if (!l.includes(u)) st.settings.relays = [...l, u]; saveSettings(); refresh(); },
   rmrelay(el) { st.settings.relays = appRelays().filter(u => u !== el.dataset.x); saveSettings(); closeLayer(); refresh(); },

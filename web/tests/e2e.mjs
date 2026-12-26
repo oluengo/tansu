@@ -40,7 +40,9 @@ seed.push(
   ev(3, [["p", getPublicKey(F1)], ["p", getPublicKey(F2)], ["p", "npub1malformada"], ["p", getPublicKey(F1).toUpperCase()]], ""),
   finalizeEvent({ kind: 10002, created_at: T0, tags: [["r", "wss://relay.damus.io"], ["r", "wss://nos.lol/"]], content: "" }, F1),
   finalizeEvent({ kind: 10002, created_at: T0, tags: [["r", "wss://relay.damus.io"]], content: "" }, F2),
-  finalizeEvent({ kind: 0, created_at: T0 - 50, tags: [], content: JSON.stringify({ name: "ana" }) }, F2),
+  finalizeEvent({ kind: 0, created_at: T0 - 50, tags: [], content: JSON.stringify({ name: "ana", about: "Dev nostr, fotos y café", picture: "https://127.0.0.1:1/a.png", banner: "http://no-https.example/b.png", website: "ana.example", lud16: "ana@getalby.com" }) }, F2),
+  // Versión anterior de tu lista de seguidos (con una persona más), para «Versiones anteriores»
+  ev(3, [["p", getPublicKey(F1)], ["p", getPublicKey(F2)], ["p", "cc".repeat(32)]], "", 1_690_000_000),
   // «Te siguen»: ana (a la que sigues) y una cuenta sin perfil a la que no sigues
   finalizeEvent({ kind: 3, created_at: T0 - 40, tags: [["p", PK], ["p", getPublicKey(F1)]], content: "" }, F2),
   finalizeEvent({ kind: 3, created_at: T0 - 30, tags: [["p", PK]], content: "" }, hexToBytes("77".repeat(32))),
@@ -427,6 +429,7 @@ try {
   await ep.goto("http://127.0.0.1:8099/tansu/e/" + link.slice(link.indexOf("#")));
   await ep.waitForSelector("text=Probando el nuevo diseño", { timeout: 15000 });
   ok(await ep.locator("text=Leído de").count() === 1 && await ep.locator("a[href^='nostr:nevent1']").count() === 1, "página pública /tansu/e/: la nota, de qué relés y «Abrir en una app de Nostr»");
+  ok(await ep.locator(".ics .ib").count() === 3 && (await ep.locator(".foot").textContent()).replace(/\s+/g, " ").trim() === "Tansu · Licencia MIT · Código", "página pública: botones solo con icono y pie «Tansu · Licencia MIT · Código»");
   await ep.screenshot({ path: "/tmp/web-10-e.png", fullPage: true });
   await ep.close();
   await page.click("button[aria-label='Volver']");
@@ -446,25 +449,67 @@ try {
   await page.waitForSelector(".prow:has-text('@ana')", { timeout: 8000 });
   const pr = await page.locator(".prow").allTextContents();
   ok(pr.length === 2 && pr.some(t => t.includes("@ana") && t.includes("os seguís")) && pr.some(t => t.includes("no te sigue")), "Sigues: 2 personas, ana «os seguís» y la otra «no te sigue»");
-  ok((await page.locator(".prow:has-text('@ana') a.chev").getAttribute("href")).startsWith("nostr:npub1"), "↗ abre en la app de Nostr (nostr:npub)");
+  ok((await page.locator(".prow:has-text('@ana') a.rowic").getAttribute("href")).startsWith("nostr:npub1"), "icono «abrir» en la fila: nostr:npub (app de Nostr)");
+  await page.waitForFunction(() => document.querySelector(".prow .av img"), null, { timeout: 3000 }).catch(() => {});
+  ok(await page.locator(".prow .av img").count() >= 1 || (await page.locator(".prow:has-text('@ana') .av").textContent()).trim() === "A", "fotos: la de ana (https://) o, si no carga, su inicial");
+  ok(await page.locator("svg.svi").count() > 3 && !/[\u{1F300}-\u{1FAFF}]/u.test(await page.locator(".bnav").innerHTML()), "iconos monocromos (SVG), sin emojis en la barra");
   await page.click(".chips.filters button:has-text('Os seguís')");
   ok(await page.locator(".prow").count() === 1, "filtro «Os seguís»");
+  await page.click("button[data-a=pmenu]");
+  ok((await page.locator(".pmenu").textContent()).includes("Guardar copia de la lista (.json)") && (await page.locator(".pmenu").textContent()).includes("Exportar .csv (todo el perfil)"), "⋮ de «Sigues»: copia, restaurar, versiones, guardar en el dispositivo y .csv");
   const [dlp] = await Promise.all([page.waitForEvent("download"), page.click("button[data-a=pexport]")]);
   const csv = readFileSync(await dlp.path(), "utf8");
-  ok(csv.startsWith("name,npub,nip05,relation") && csv.includes("ana,npub1") && csv.includes("mutual"), "exportar .csv: " + csv.split("\n")[1]);
+  ok(csv.startsWith("name,display_name,npub,pubkey_hex,nip05,nip05_ok,about,picture,banner,website,lud16,relation,profile_date") && csv.includes("ana,,npub1") && csv.includes("https://127.0.0.1:1/a.png") && csv.includes("ana@getalby.com") && csv.includes("mutual") && !csv.includes("no-https"), "exportar .csv con todo el perfil: " + csv.split("\n")[1].slice(0, 90));
+  await page.click("button[data-a=pmenu]");
+  const [dlj] = await Promise.all([page.waitForEvent("download"), page.click("button[data-a=fsave]")]);
+  const fj = JSON.parse(readFileSync(await dlj.path(), "utf8"));
+  ok(fj.kind === 3 && fj.sig && fj.created_at === 1_700_000_000, "copia de la lista (.json): el evento firmado tal cual");
+  await page.click("button[data-a=pmenu]"); await page.click("button[data-a=fdevice]");
+  ok(JSON.parse(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.includes("fver:"))?.[1] || "[]")).length === 1, "guardar esta versión en el dispositivo (a mano)");
+  await page.click(".chips.filters button:has-text('Todos')");
   await page.click(".prow:has-text('@ana') .rowmain");
-  await page.waitForSelector(".pcard");
-  ok((await page.locator(".pacts a.pri").getAttribute("href")).startsWith("nostr:npub1") && (await page.locator(".pacts a", { hasText: "Ver perfil en la web" }).getAttribute("href")).includes("/tansu/e/#nprofile1"), "ficha: abrir en la app y ver perfil en la web (#nprofile)");
+  await page.waitForSelector(".pprof");
+  ok((await page.locator(".picons a[title='Abrir en una app de Nostr']").getAttribute("href")).startsWith("nostr:npub1") && (await page.locator(".picons a[title='Ver perfil en la web']").getAttribute("href")).includes("/tansu/e/#nprofile1") && (await page.locator(".picons .pib").count()) === 4, "ficha: 4 botones con icono (abrir, web, copiar, compartir)");
+  await page.waitForFunction(() => document.querySelector("#app").textContent.includes("lee y escribe"), null, { timeout: 8000 }).catch(() => {});
+  const pf = await page.locator("#app").textContent();
+  {
+    const plink = await page.locator(".picons a[title='Ver perfil en la web']").getAttribute("href"), pp = await ctx.newPage();
+    await pp.route("**/tansu/e/", r => r.fulfill({ contentType: "text/html", body: readFileSync(path.join(WEB, "../site/e/index.html"), "utf8") }));
+    await pp.route("**/tansu/app/nostr.js", r => r.fulfill({ contentType: "text/javascript", body: readFileSync(path.join(WEB, "nostr.js"), "utf8") + FAKE() }));
+    await pp.goto("http://127.0.0.1:8099/tansu/e/" + plink.slice(plink.indexOf("#")));
+    await pp.waitForSelector(".card.pc .pb", { timeout: 15000 });
+    const pt = await pp.locator("#out").textContent();
+    ok(pt.includes("ana") && pt.includes("Dev nostr") && pt.includes("ana.example") && pt.includes("ana@getalby.com") && pt.includes("Relés que usa") && pt.includes("wss://relay.damus.io") && pt.includes("firma comprobada") && await pp.locator(".ics .ib").count() === 3, "página pública: perfil en tarjeta (portada, foto, info, relés) con botones de icono");
+    await pp.screenshot({ path: "/tmp/web-14-e-perfil.png", fullPage: true }); await pp.close();
+  }
+  ok(pf.includes("Relés que usa · 1") && pf.includes("wss://relay.damus.io") && pf.includes("lee y escribe") && pf.includes("Dev nostr") && pf.includes("ana.example") && pf.includes("ana@getalby.com"), "ficha: descripción, web, Lightning y relés que usa (NIP-65)");
   await page.waitForFunction(() => document.querySelector("#app").textContent.includes("sigue a 2"), null, { timeout: 8000 }).catch(() => {});
   const pc = await page.locator("#app").textContent();
   ok(pc.includes("Os seguís") && pc.includes("sigue a 2") && pc.includes("Su actividad contigo"), "ficha: relación, a cuántos sigue y su actividad contigo");
   await page.screenshot({ path: "/tmp/web-12-persona.png", fullPage: true });
   await page.click(".row:has-text('evento tuyo')");
   ok((await page.locator(".row.evd").count()) === 1 && (await page.locator(".row.evd").textContent()).includes("Gracias"), "su actividad contigo: la respuesta a ana");
-  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
+  // Versiones anteriores: la de los relés (con una persona más) y la guardada en el dispositivo; «Añadir solo la que falta»
+  await page.click("button[data-a=pmenu]"); await page.click("button[data-a=fversions]");
+  await page.waitForFunction(() => document.querySelectorAll(".row.ver").length >= 2, null, { timeout: 8000 });
+  const vv = await page.locator(".row.ver").allTextContents();
+  ok(vv.length === 2 && vv[0].includes("actual") && vv[0].includes("este dispositivo") && vv[1].includes("3 personas") && vv[1].includes("+1"), "versiones: la actual (también en el dispositivo) y una anterior con +1");
+  await page.locator(".row.ver").nth(1).click();
+  ok((await page.locator("#app").textContent()).includes("Falta 1 en la actual"), "versión: qué falta en la actual");
+  await page.evaluate(() => { window.__published = []; });
+  await page.click("button[data-a=fvrestore][data-x=all]"); await page.click("button[data-a=ok]"); await idle(page);
+  const fpub = (await page.evaluate(() => window.__published)).filter(e => e.kind === 3);
+  ok(fpub.length === 1 && fpub[0].tags.filter(t => t[0] === "p").length === 3 && fpub[0].created_at > 1_700_000_000, "restaurar: firma una lista nueva con las 3 personas");
+  ok(await page.evaluate(() => trashCache.some(x => x.d === "Lista de seguidos (antes de restaurar)" && x.events[0].kind === 3 && x.events[0].created_at === 1_700_000_000)), "la lista anterior va a la papelera");
+  await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
+  await page.waitForFunction(() => document.querySelector("#app").textContent.includes("Sigues · 3") || document.title, null, { timeout: 3000 }).catch(() => {});
+  await page.click("button[aria-label='Volver']");
   await page.click(".row:has-text('Te siguen')");
   await page.waitForFunction(() => document.querySelectorAll(".prow").length === 2, null, { timeout: 8000 });
   ok((await page.locator("#app").textContent()).includes("Aproximado") && (await page.locator(".prow", { hasText: "no le sigues" }).count()) === 1, "Te siguen: aviso de aproximado y «no le sigues»");
+  ok((await page.locator(".savedline").textContent()).includes("Guardado") && (await page.locator(".savedline button[data-a=folreload]").count()) === 1, "Te siguen: «Guardado hace … · Actualizar»");
+  ok(JSON.parse(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.includes("fol:"))?.[1] || "{}")).list?.length === 2, "Te siguen: guardado en el dispositivo");
   await page.waitForFunction(() => [...document.querySelectorAll(".chips.filters button")].some(b => b.textContent.includes("Posible spam · 1")), null, { timeout: 8000 }).catch(() => {});
   ok((await page.locator(".chips.filters").textContent()).includes("Posible spam · 1"), "Te siguen: «Posible spam · 1» (sin perfil y no le sigues)");
   await page.screenshot({ path: "/tmp/web-13-tesiguen.png", fullPage: true });

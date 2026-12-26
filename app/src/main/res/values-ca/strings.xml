@@ -483,7 +483,7 @@
     <string name="set_privacy">Privadesa</string>
     <string name="set_version">Versió i novetats</string>
     <string name="set_code">Codi i llicència</string>
-    <string name="set_support">Dona suport al creador ⚡</string>
+    <string name="set_support">Dona suport al creador</string>
     <string name="upd_sum_on">Avís de versions noves: sí</string>
     <string name="upd_sum_off">Avís de versions noves: no</string>
     <string name="upd_sum_web">El web s\'actualitza sol</string>
@@ -589,6 +589,58 @@
     <string name="pp_with_you">La seva activitat amb tu</string>
     <string name="pp_no_app">No hi ha cap app de Nostr per obrir-ho. Copia la npub i enganxa-la a la teva app.</string>
     <string name="pp_last">l\'última: %1$s</string>
+    <string name="pp_saved">Desat %1$s</string>
+    <string name="pp_saved_offline">els relés no han respost</string>
+    <string name="pp_updating">Actualitzant…</string>
+    <string name="pp_refresh">Actualitza</string>
+    <string name="pp_menu_more">Més opcions</string>
+    <string name="pp_export_all">Exporta .csv (tot el perfil)</string>
+    <string name="pp_relays">Relés que fa servir</string>
+    <string name="pp_relays_wait">Cercant la seva llista de relés…</string>
+    <string name="pp_relays_none">No hi ha llista de relés (NIP-65).</string>
+    <string name="pp_rw">llegeix i escriu</string>
+    <string name="pp_r">llegeix</string>
+    <string name="pp_w">escriu</string>
+    <string name="pp_profile_of">perfil del %1$s</string>
+    <string name="set_photos">Fotos de les persones</string>
+    <string name="set_photos_sub">A «Segueixes», «Et segueixen» i cada perfil. Només per https://; si una no carrega, la inicial.</string>
+    <string name="priv_photos">Els webs de les fotos de les persones que veus («Segueixes», «Et segueixen», perfils).</string>
+    <string name="fv_title">Versions de la teva llista</string>
+    <string name="fv_save_json">Desa una còpia de la llista (.json)</string>
+    <string name="fv_restore_file">Restaura des d\'un fitxer…</string>
+    <string name="fv_versions">Versions anteriors</string>
+    <string name="fv_save_device">Desa aquesta versió en aquest dispositiu</string>
+    <string name="fv_intro">Alguns relés desen còpies antigues de la teva llista de seguits, i també les versions que vas desar en aquest dispositiu. Si una app la va buidar o hi va treure gent, aquí la recuperes.</string>
+    <string name="fv_none">No hi ha versions de la teva llista de seguits.</string>
+    <string name="fv_none_current">Encara no hi ha llista de seguits.</string>
+    <string name="fv_current">actual</string>
+    <string name="fv_same">les mateixes persones</string>
+    <string name="fv_on_device">aquest dispositiu</string>
+    <string name="fv_in">a %1$s</string>
+    <string name="fv_file">Versió del fitxer</string>
+    <string name="fv_is_current">És la teva llista actual.</string>
+    <string name="fv_vs_current">Respecte a la teva llista actual:</string>
+    <string name="fv_see_all">Mostra-les totes</string>
+    <string name="fv_restore_this">Restaura aquesta versió</string>
+    <string name="fv_add_title">Afegeix les que falten</string>
+    <string name="fv_sign_note">Signa una llista nova (demana la teva signatura) i l\'envia als teus relés. La teva llista de seguits és pública. Abans, l\'actual va a la paperera.</string>
+    <string name="fv_resend_note">El fitxer és la teva llista més recent: es reenvia tal qual (ja signada), sense demanar signatura.</string>
+    <string name="fv_readonly">Compte de només lectura: pots veure les versions, no restaurar-les.</string>
+    <string name="fv_forget">Treu d\'aquest dispositiu</string>
+    <string name="fv_forgot">Treta d\'aquest dispositiu</string>
+    <string name="fv_saved_json">Còpia desada</string>
+    <string name="fv_saved_device">Versió desada en aquest dispositiu</string>
+    <string name="fv_restore_intro">Tria un .json amb la teva llista de seguits (la còpia que desa Tansu, o un esdeveniment kind 3 signat per aquest compte). Veuràs què canvia abans d\'enviar res.</string>
+    <string name="fv_bad_file">Aquest fitxer no té una llista de seguits signada per aquest compte.</string>
+    <string name="fv_confirm_all">La teva llista passarà a ser aquesta versió: s\'hi afegeixen %1$s persones i se\'n treuen %2$s.</string>
+    <string name="fv_confirm_resend">La teva llista més recent es torna a enviar als teus relés tal qual.</string>
+    <string name="fv_restore_go">Signa i restaura</string>
+    <string name="fv_add_go">Signa i afegeix</string>
+    <string name="fv_trash_title">Llista de seguits (abans de restaurar)</string>
+    <string name="fv_done">Llista de seguits restaurada</string>
+    <string name="fv_done_add">Afegides a la teva llista de seguits</string>
+    <string name="e_footer_license">Llicència MIT</string>
+    <string name="e_footer_code">Codi</string>
     <string name="ui_title">Actualitza a %s</string>
     <string name="ui_whatsnew">Novetats</string>
     <string name="ui_size">APK: %s</string>
@@ -668,7 +720,7 @@
     <string name="act_t_repost">Repost</string>
     <string name="act_t_repost_k">Repost (kind %s)</string>
     <string name="act_t_reaction">Reacció %s</string>
-    <string name="act_t_zap">⚡ %s sats</string>
+    <string name="act_t_zap">Zap · %s sats</string>
     <string name="act_t_dm">Missatge xifrat</string>
     <string name="act_t_profile">Perfil: %s</string>
     <string name="act_t_follows">Seguint: %s</string>
@@ -758,6 +810,26 @@
     <plurals name="pp_with_n">
         <item quantity="one">%d esdeveniment teu va a aquesta persona</item>
         <item quantity="other">%d esdeveniments teus van a aquesta persona</item>
+    </plurals>
+    <plurals name="fv_people">
+        <item quantity="one">%d persona</item>
+        <item quantity="other">%d persones</item>
+    </plurals>
+    <plurals name="fv_missing">
+        <item quantity="one">En falta %d a l\'actual</item>
+        <item quantity="other">En falten %d a l\'actual</item>
+    </plurals>
+    <plurals name="fv_extra">
+        <item quantity="one">%d més a l\'actual</item>
+        <item quantity="other">%d més a l\'actual</item>
+    </plurals>
+    <plurals name="fv_add_missing">
+        <item quantity="one">Afegeix només la %d que falta</item>
+        <item quantity="other">Afegeix només les %d que falten</item>
+    </plurals>
+    <plurals name="fv_confirm_add">
+        <item quantity="one">S\'hi afegeix %d persona; no se\'n treu ningú.</item>
+        <item quantity="other">S\'hi afegeixen %d persones; no se\'n treu ningú.</item>
     </plurals>
     <plurals name="pp_exported">
         <item quantity="one">%d persona exportada</item>

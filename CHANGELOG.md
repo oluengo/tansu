@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Followers is kept on the device with its date («Saved 2 h ago · Refresh»): it is looked up again after a day or when you tap «Refresh».
+- Following › ⋮: save a copy of your follow list (.json, the signed event as it is), restore it from a file, previous versions (the ones your relays and Tansu's keep, and the ones you save on this device by hand, up to 20) with what changes and «Restore this version» or «Add only the missing ones» (new signature, the current one goes to the trash first; read-only accounts can only look), and export .csv with the whole profile (name, display_name, npub, pubkey_hex, nip05, nip05_ok, about, picture, banner, website, lud16, relation, profile_date).
+- Photos of all the people (only https://; if one does not load, the initial). They can be turned off in Settings › View.
+- Tapping a person opens their profile: banner, photo, name, NIP-05, npub, description, website, Lightning, the relays they use (NIP-65: reads / writes) and your activity with them. The buttons are small icons.
+- Monochrome icons throughout the app (no colour emojis).
+- Public page /tansu/e/: a profile is shown as a card (banner, photo, info, relays), buttons are icon-only and the footer is just «Tansu · MIT license · Code».
+
 ## [0.5.4]
 
 - Fix: Tansu no longer closes when listing Following or Followers with a lot of people. The heavy work (checking signatures and profiles) no longer runs on the screen's thread, only one signature per person is checked, NIP-05 checks go 4 at a time and skip lists bigger than 256 kB, and up to 3,000 names are kept on the device.

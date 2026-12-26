@@ -483,7 +483,7 @@
     <string name="set_privacy">Privacy</string>
     <string name="set_version">Version and what\'s new</string>
     <string name="set_code">Code and licence</string>
-    <string name="set_support">Support the creator ⚡</string>
+    <string name="set_support">Support the creator</string>
     <string name="upd_sum_on">New version notices: on</string>
     <string name="upd_sum_off">New version notices: off</string>
     <string name="upd_sum_web">The web updates by itself</string>
@@ -589,6 +589,58 @@
     <string name="pp_with_you">Your activity with them</string>
     <string name="pp_no_app">No Nostr app to open it. Copy the npub and paste it in your app.</string>
     <string name="pp_last">the latest: %1$s</string>
+    <string name="pp_saved">Saved %1$s</string>
+    <string name="pp_saved_offline">the relays did not answer</string>
+    <string name="pp_updating">Updating…</string>
+    <string name="pp_refresh">Refresh</string>
+    <string name="pp_menu_more">More options</string>
+    <string name="pp_export_all">Export .csv (whole profile)</string>
+    <string name="pp_relays">Relays they use</string>
+    <string name="pp_relays_wait">Looking for their relay list…</string>
+    <string name="pp_relays_none">No relay list (NIP-65) found.</string>
+    <string name="pp_rw">reads and writes</string>
+    <string name="pp_r">reads</string>
+    <string name="pp_w">writes</string>
+    <string name="pp_profile_of">profile from %1$s</string>
+    <string name="set_photos">People\'s photos</string>
+    <string name="set_photos_sub">In Following, Followers and each profile. Only over https://; if one does not load, the initial.</string>
+    <string name="priv_photos">The websites of the photos of the people you see (Following, Followers, profiles).</string>
+    <string name="fv_title">Versions of your list</string>
+    <string name="fv_save_json">Save a copy of the list (.json)</string>
+    <string name="fv_restore_file">Restore from a file…</string>
+    <string name="fv_versions">Previous versions</string>
+    <string name="fv_save_device">Save this version on this device</string>
+    <string name="fv_intro">Some relays keep old copies of your follow list, and so do the versions you saved on this device. If an app emptied it or removed people, you get it back here.</string>
+    <string name="fv_none">No versions of your follow list found.</string>
+    <string name="fv_none_current">There is no follow list yet.</string>
+    <string name="fv_current">current</string>
+    <string name="fv_same">same people</string>
+    <string name="fv_on_device">this device</string>
+    <string name="fv_in">on %1$s</string>
+    <string name="fv_file">Version from the file</string>
+    <string name="fv_is_current">It is your current list.</string>
+    <string name="fv_vs_current">Compared with your current list:</string>
+    <string name="fv_see_all">See them all</string>
+    <string name="fv_restore_this">Restore this version</string>
+    <string name="fv_add_title">Add the missing ones</string>
+    <string name="fv_sign_note">Signs a new list (asks for your signature) and sends it to your relays. Your follow list is public. The current one goes to the trash first.</string>
+    <string name="fv_resend_note">The file is your latest list: it is sent again as it is (already signed), without asking for a signature.</string>
+    <string name="fv_readonly">Read-only account: you can see the versions, not restore them.</string>
+    <string name="fv_forget">Remove from this device</string>
+    <string name="fv_forgot">Removed from this device</string>
+    <string name="fv_saved_json">Copy saved</string>
+    <string name="fv_saved_device">Version saved on this device</string>
+    <string name="fv_restore_intro">Choose a .json with your follow list (the copy Tansu saves, or a signed kind 3 event of this account). You will see what changes before anything is sent.</string>
+    <string name="fv_bad_file">That file has no follow list signed by this account.</string>
+    <string name="fv_confirm_all">Your list will be this version: %1$s people added and %2$s removed.</string>
+    <string name="fv_confirm_resend">Your latest list is sent again to your relays as it is.</string>
+    <string name="fv_restore_go">Sign and restore</string>
+    <string name="fv_add_go">Sign and add</string>
+    <string name="fv_trash_title">Follow list (before restoring)</string>
+    <string name="fv_done">Follow list restored</string>
+    <string name="fv_done_add">Added to your follow list</string>
+    <string name="e_footer_license">MIT license</string>
+    <string name="e_footer_code">Code</string>
     <string name="ui_title">Update to %s</string>
     <string name="ui_whatsnew">What\'s new</string>
     <string name="ui_size">APK: %s</string>
@@ -668,7 +720,7 @@
     <string name="act_t_repost">Repost</string>
     <string name="act_t_repost_k">Repost (kind %s)</string>
     <string name="act_t_reaction">Reaction %s</string>
-    <string name="act_t_zap">⚡ %s sats</string>
+    <string name="act_t_zap">Zap · %s sats</string>
     <string name="act_t_dm">Encrypted message</string>
     <string name="act_t_profile">Profile: %s</string>
     <string name="act_t_follows">Following: %s</string>
@@ -758,6 +810,26 @@
     <plurals name="pp_with_n">
         <item quantity="one">%d event of yours goes to them</item>
         <item quantity="other">%d events of yours go to them</item>
+    </plurals>
+    <plurals name="fv_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <plurals name="fv_missing">
+        <item quantity="one">%d missing from the current one</item>
+        <item quantity="other">%d missing from the current one</item>
+    </plurals>
+    <plurals name="fv_extra">
+        <item quantity="one">%d more in the current one</item>
+        <item quantity="other">%d more in the current one</item>
+    </plurals>
+    <plurals name="fv_add_missing">
+        <item quantity="one">Add only the %d missing</item>
+        <item quantity="other">Add only the %d missing</item>
+    </plurals>
+    <plurals name="fv_confirm_add">
+        <item quantity="one">%d person is added; nobody is removed.</item>
+        <item quantity="other">%d people are added; nobody is removed.</item>
     </plurals>
     <plurals name="pp_exported">
         <item quantity="one">%d person exported</item>
