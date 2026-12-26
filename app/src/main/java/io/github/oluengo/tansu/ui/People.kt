@@ -506,7 +506,8 @@ internal fun ZapsInScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit) 
             val ref = z.note?.let { st.refs[it] ?: snap.activity?.events?.get(it) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).let { m -> z.from?.let { f -> m.clickable { go(Route.Person(f)) } } ?: m }.padding(vertical = 8.dp, horizontal = 6.dp).testTag("zrow"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (z.from != null) PAvatar(c, z.from) else Box(Modifier.size(40.dp).clip(CircleShape).background(Ts.colors.accentSoft), contentAlignment = Alignment.Center) { Text("?", color = MaterialTheme.colorScheme.primary) }
+                val from = z.from
+                if (from != null) PAvatar(c, from) else Box(Modifier.size(40.dp).clip(CircleShape).background(Ts.colors.accentSoft), contentAlignment = Alignment.Center) { Text("?", color = MaterialTheme.colorScheme.primary) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text((z.from?.let { personLabel(c, it) } ?: stringResource(R.string.zi_anon)) + " · " + "%,d sats".format(z.sats), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (ref != null) Quote(c, ref)
