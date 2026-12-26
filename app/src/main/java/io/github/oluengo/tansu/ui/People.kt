@@ -241,7 +241,7 @@ internal fun PeopleScreen(c: AppContainer, snap: Snapshot, k: String, f: String,
         }
         if (k == "followers" && fol != null && fol.at > 0) item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp).testTag("fol_saved"), verticalAlignment = Alignment.CenterVertically) {
-                Text((if (fol.loading) stringResource(R.string.pp_updating) else stringResource(R.string.pp_saved, ago(ctx, fol.at / 1000))) + if (fol.stale) " · " + stringResource(R.string.pp_saved_offline) else "",
+                Text((if (fol.loading) stringResource(R.string.pp_updating) else stringResource(R.string.pp_saved, ago(ctx, fol.at / 1000).replaceFirstChar { it.lowercase() })) + if (fol.stale) " · " + stringResource(R.string.pp_saved_offline) else "",
                     color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
                 TextButton(onClick = { c.explorer.loadFollowers(force = true) }, enabled = !fol.loading) { Text(stringResource(R.string.pp_refresh)) }
             }
