@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tansu · demo: personas, copias de la lista y perfiles</title><style>
+:root{--bg:#F7F7F4;--card:#fff;--ink:#1E2230;--muted:#6B7080;--line:#E7E6E1;--soft:#EDECE7;--accent:#3D4FA8;--accent-soft:#E9ECF8;--ok:#2E8B57;--ok-soft:#EEF6F0;--warn:#C77A12;--warn-soft:#FBF0DE;--danger:#B3372F;--danger-soft:#F8E5E3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{max-width:1200px;margin:0 auto;padding:20px 16px 4px}
+h1{font-size:18px;margin:0 0 4px}
+.lead{color:var(--muted);font-size:13.5px;margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;max-width:1200px;margin:12px auto 0;padding:0 16px}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px;display:none;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.wrap.on{display:flex}
+.phone{width:360px;background:var(--bg);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:620px}
+.body{flex:1}
+.top{display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.top b{flex:1;font-size:16px}
+.acc{display:flex;align-items:center;gap:6px;flex:1;font-weight:600}
+.av{width:26px;height:26px;border-radius:50%;background:#8A6FD1;color:#fff;display:grid;place-items:center;font-size:12px}
+.ib{width:30px;height:30px;display:grid;place-items:center;color:var(--muted);font-size:17px}
+.nav{display:flex;background:var(--card);border-top:1px solid var(--line)}
+.nav span{flex:1;text-align:center;padding:8px 0 10px;font-size:11.5px;color:var(--muted)}
+.nav span i{display:block;font-style:normal;font-size:18px}
+.nav span.on{color:var(--accent);font-weight:600}
+.sec{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 14px 6px}
+.row{display:flex;align-items:center;gap:11px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent);font-size:16px}
+.ico.n{background:var(--ok-soft);color:var(--ok)} .ico.w{background:var(--warn-soft);color:var(--warn)} .ico.g{background:var(--soft);color:var(--muted)}
+.row .t{flex:1;min-width:0}
+.row .t div:first-child{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnt{font-size:13px;color:var(--muted)}
+.dots{display:flex;gap:3px;margin-top:3px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:block}
+.dots i.x{background:var(--line)}
+.badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.badge.w{background:var(--warn-soft);color:var(--warn)} .badge.d{background:var(--danger-soft);color:var(--danger)} .badge.a{background:var(--accent-soft);color:var(--accent)}
+.chips{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line)}
+.chips span{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.chips span.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft)}
+.bar{display:flex;gap:8px;padding:10px 12px;background:var(--card);border-top:1px solid var(--line)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;font-size:13px;flex:1;text-align:center}
+.btn.p{background:var(--accent);color:#fff;border-color:var(--accent)} .btn.d{color:var(--danger)}
+.card{background:var(--card);margin:10px 12px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.seg{display:flex;margin:10px 12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg span{flex:1;text-align:center;padding:7px;font-size:13px;background:var(--card)}
+.seg span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.rl{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.rl:first-child{border-top:0}
+.rl b{font-weight:500;flex:1}
+.ok{color:var(--ok)} .no{color:var(--danger)}
+.a{color:var(--accent);font-size:12.5px}
+.ck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--muted);flex:none}
+.ck.on{background:var(--accent);border-color:var(--accent)}
+.sel{background:var(--accent-soft)}
+.note{font-size:14.5px;margin:6px 0}
+.cap{max-width:420px;color:var(--muted);font-size:13px}
+.cap b{color:var(--ink)}
+.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:5px}
+.meter i{display:block;height:100%;background:var(--accent)}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.map div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
+.map b{display:block;font-size:13px;margin-bottom:2px;color:var(--ink)}
+.txt{font-size:14px;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:2px 0}
+.who{font-size:12.5px;color:var(--muted)} .who b{color:var(--ink);font-weight:600}
+.quote{border-left:3px solid var(--line);padding:4px 0 4px 9px;margin:4px 0;font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ev{align-items:flex-start}
+.ev .t div:first-child{white-space:normal}
+.mini{display:flex;gap:10px;font-size:12px;color:var(--muted);margin-top:4px;flex-wrap:wrap;align-items:center}
+.link{display:flex;align-items:center;gap:8px;background:var(--accent-soft);border-radius:10px;padding:9px 10px;font-size:12.5px;color:var(--accent);margin-top:8px;word-break:break-all}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.mention{color:var(--accent);font-weight:500}
+.web{width:420px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.web .url{background:var(--soft);padding:8px 12px;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line)}
+.q{background:var(--warn-soft);border-radius:12px;padding:12px 14px;font-size:13.5px;max-width:760px}
+.q ol{margin:6px 0 0;padding-left:20px}.q li{margin:5px 0}
+
+.row.new{box-shadow:inset 3px 0 0 var(--accent)}
+.chips{display:flex;gap:6px;overflow:auto;padding:10px 12px;white-space:nowrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 10px;font-size:12.5px}
+.chip.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft);font-weight:600}
+.tg{font-size:11.5px;color:var(--muted)} .tg.ok{color:var(--ok)} .tg.w{color:var(--warn)}
+.note{margin:0 12px 8px;padding:8px 10px;background:var(--warn-soft);border-radius:10px;font-size:12.5px}
+.foot{padding:10px 14px;font-size:12px;color:var(--muted)}
+.card{background:var(--card);margin:12px;border-radius:14px;padding:16px;text-align:center;border:1px solid var(--line)}
+.av.big{width:64px;height:64px;font-size:26px;margin:0 auto 8px}.nm{font-weight:700;font-size:17px}.card p{margin:8px 0}
+.btns{display:flex;flex-direction:column;gap:8px;margin:0 12px}
+.bt{display:block;text-align:center;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.bt.pri{background:var(--accent);color:#fff;border-color:var(--accent)} .pad{padding:10px 14px} code{font-size:11.5px}
+.props{max-width:1200px;margin:0 auto;padding:4px 16px 30px}.props li{margin:6px 0}
+.cap{font-size:12.5px;color:var(--muted);margin:0 0 6px}
+
+.new{box-shadow:inset 3px 0 0 var(--accent)}
+.chips{display:flex;gap:6px;overflow:auto;padding:8px 12px;white-space:nowrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 10px;font-size:12.5px}
+.chip.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft);font-weight:600}
+.tg{font-size:11.5px;color:var(--muted)} .tg.ok,.ok{color:var(--ok)} .tg.w{color:var(--warn)} .red{color:#B3372F}
+.av.ph{color:#fff;font-weight:700;box-shadow:inset 0 0 0 2px #fff6}
+.stamp{margin:10px 12px 0;padding:7px 10px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:12.5px}
+.stamp b{color:var(--accent)}
+.note{margin:10px 12px;padding:8px 10px;background:var(--warn-soft);border-radius:10px;font-size:12.5px}
+.foot{padding:10px 14px;font-size:12px;color:var(--muted)}
+.card2,.diff{margin:10px 12px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.card2 .h,.diff .h{font-weight:600}
+.mini-btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.sb{font-size:12px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:var(--bg);white-space:nowrap}
+.sb.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.row.ver.cur{background:var(--accent-soft)}
+.banner{height:70px;background:linear-gradient(120deg,#C96B4B,#E8B48A);margin:0}
+.prof{padding:0 14px 8px;margin-top:-30px}
+.av.big{width:64px;height:64px;font-size:26px;border:3px solid var(--card)}
+.nm{font-weight:700;font-size:17px;margin-top:4px}.prof p{margin:6px 0}
+.icons{display:flex;gap:8px;margin:8px 0 2px}
+.ic{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:15px;background:var(--card)}
+.csv{max-width:1200px;margin:0 auto 10px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.csv code{display:block;font-size:12px;margin:6px 0;white-space:normal}
+.props{max-width:1200px;margin:0 auto;padding:4px 16px 30px}.props li{margin:6px 0}
+.cap{font-size:12.5px;color:var(--muted);margin:0 0 6px}
+.row.evd .t div{white-space:normal!important}
+.prof .av.big{margin:0}
+</style></head><body>
+<header><h1>Tansu · demo: «Te siguen» guardado, copia y versiones de tu lista, fotos y perfil completo</h1><p class="lead">Android y web igual. Lo nuevo va marcado con la raya azul. Las fotos salen en todas las personas.</p></header>
+<div class="wrap on">
+<div><p class="cap">1 · «Te siguen», guardado con su fecha</p><div class='phone'><div class='top'><span class='ib'>←</span><b>Te siguen · ≈ 380</b><span class='ib'>⌕</span></div><div class='body'>
+<div class='stamp new'>Guardado hace 2 h · <b>Actualizar</b></div>
+<div class='chips'><span class='chip on'>Todos</span><span class='chip'>Os seguís · 141</span><span class='chip'>No les sigues · 239</span><span class='chip'>Posible spam · 12</span></div>
+<div class='row'><div class='av ph' style='background:linear-gradient(135deg,#C96B4B,#fff3)'>A</div><span class='t'><div>ana <span class='m' style='display:inline'>(npub1x7k2…9qwe)</span></div><div class='m'>ana@nostr.com ✓ · <span class='tg ok'>os seguís</span></div></span><span class='ib'>↗</span></div><div class='row'><div class='av ph' style='background:linear-gradient(135deg,#4BC9A8,#fff3)'>L</div><span class='t'><div>Lucía <span class='m' style='display:inline'>(npub1x7k2…9qwe)</span></div><div class='m'>sin NIP-05 · <span class='tg w'>no le sigues</span></div></span><span class='ib'>↗</span></div><div class='row'><div class='av ph' style='background:linear-gradient(135deg,#4B8BC9,#fff3)'>J</div><span class='t'><div>Jordi <span class='m' style='display:inline'>(npub1x7k2…9qwe)</span></div><div class='m'>jordi@primal.net ✓ · <span class='tg ok'>os seguís</span></div></span><span class='ib'>↗</span></div><div class='row'><div class='av ph' style='background:linear-gradient(135deg,#B3372F,#fff3)'>S</div><span class='t'><div>sats4you <span class='m' style='display:inline'>(npub1x7k2…9qwe)</span></div><div class='m'>sin NIP-05 · <span class='tg w'>no le sigues</span></div></span><span class='ib'>↗</span></div>
+<div class='foot'>Se abre al momento con lo guardado; «Actualizar» lo vuelve a buscar en los relés.</div></div><div class='nav'><span><i>▣</i>Datos</span><span class='on'><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herramientas</span></div></div></div>
+<div><p class="cap">2 · «Sigues»: copia (.json), restaurar y versiones</p><div class='phone'><div class='top'><span class='ib'>←</span><b>Sigues · 214</b><span class='ib'>⌕</span></div><div class='body'>
+<div class='card2 new'><div class='h'>Tu lista de seguidos</div><div class='m'>Versión del 18-12-2026 · 214 personas · en 3 de tus relés</div>
+<div class='mini-btns'><span class='sb'>⇩ Guardar copia (.json)</span><span class='sb'>⇧ Restaurar…</span><span class='sb'>🕘 Versiones (4)</span></div></div>
+<div class='chips'><span class='chip on'>Todos</span><span class='chip'>Os seguís · 141</span><span class='chip'>No te siguen · 73</span><span class='chip'>Sin NIP-05</span></div>
+<div class='row'><div class='av ph' style='background:linear-gradient(135deg,#C96B4B,#fff3)'>A</div><span class='t'><div>ana <span class='m' style='display:inline'>(npub1x7k2…9qwe)</span></div><div class='m'>ana@nostr.com ✓ · <span class='tg ok'>os seguís</span></div></span><span class='ib'>↗</span></div><div class='row'><div class='av ph' style='background:linear-gradient(135deg,#6A9A4F,#fff3)'>F</div><span class='t'><div>fiatjaf <span class='m' style='display:inline'>(npub1x7k2…9qwe)</span></div><div class='m'>sin NIP-05 · <span class='tg '>no te sigue</span></div></span><span class='ib'>↗</span></div><div class='row'><div class='av ph' style='background:linear-gradient(135deg,#C9A24B,#fff3)'>M</div><span class='t'><div>Marta <span class='m' style='display:inline'>(npub1x7k2…9qwe)</span></div><div class='m'>marta@iris.to (sin comprobar) · <span class='tg '>no te sigue</span></div></span><span class='ib'>↗</span></div>
+<div class='foot'>Ordenados por nombre · ⇩ Exportar .csv (todo el perfil)</div></div><div class='nav'><span><i>▣</i>Datos</span><span class='on'><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herramientas</span></div></div></div>
+<div><p class="cap">3 · Versiones anteriores de tu lista</p><div class='phone'><div class='top'><span class='ib'>←</span><b>Versiones de tu lista</b><span class='ib'>⌕</span></div><div class='body'>
+<div class='note'>Algunos relés guardan copias antiguas de tu lista de seguidos. Si una app la vació o le quitó gente, aquí la recuperas.</div>
+<div class='row ver cur'><span class='t'><div>18-12-2026 · 214 personas <span class=tg>actual</span></div><div class='m'>— · en damus, nos.lol, primal</div></span></div>
+<div class='row ver'><span class='t'><div>02-12-2026 · 251 personas </div><div class='m'><span class=red>−37</span> respecto a la actual · en nos.lol</div></span><span class=sb>Ver</span></div>
+<div class='row ver'><span class='t'><div>20-11-2026 · 249 personas </div><div class='m'><span class=red>−35</span> <span class=ok>+0</span> · en relay.nostr.band</div></span><span class=sb>Ver</span></div>
+<div class='row ver'><span class='t'><div>03-10-2026 · 12 personas </div><div class='m'><span class=ok>+202</span> (vacía casi) · en damus</div></span><span class=sb>Ver</span></div>
+<div class='diff new'><div class='h'>02-12-2026 → actual</div><div class='m'>Faltan 37 en la actual: @carla, @nostrich, @radio_lx, … (ver las 37)</div>
+<div class='mini-btns'><span class='sb pri'>Restaurar esta versión</span><span class='sb'>Añadir solo las 37 que faltan</span></div>
+<div class='m'>Restaurar firma una lista nueva con esas personas (pide tu firma) y la envía a tus relés. Antes guarda una copia de la actual.</div></div>
+</div><div class='nav'><span><i>▣</i>Datos</span><span class='on'><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herramientas</span></div></div></div>
+<div><p class="cap">4 · Al tocar una persona: su perfil (botones pequeños arriba)</p><div class='phone'><div class='top'><span class='ib'>←</span><b>ana</b><span class='ib'>⌕</span></div><div class='body'>
+<div class='banner'></div><div class='prof'><div class='av big ph' style='background:linear-gradient(135deg,#C96B4B,#fff3)'>A</div>
+<div class='nm'>ana</div><div class='m'>ana@nostr.com ✓ · npub1x7k2…9qwe</div>
+<div class='icons'><span class='ic' title='Abrir en una app de Nostr'>↗</span><span class='ic' title='Ver en la web'>🌐</span><span class='ic' title='Copiar npub'>⧉</span><span class='ic' title='Compartir'>⤴</span></div>
+<p>Dev nostr, fotos y café. Barcelona ☕</p>
+<div class='m'>🔗 ana.example · ⚡ ana@getalby.com</div>
+<div class='m'><b>Os seguís</b> · sigue a 512 · perfil del 14-12-2026</div></div>
+<div class='sec'>Sus últimas notas</div>
+<div class='row evd'><span class='t'><div class='m'>hace 3 h · Primal</div><div>Los relés pequeños también cuentan: guarda tus notas en más de uno.</div></span></div>
+<div class='row evd'><span class='t'><div class='m'>ayer · Amethyst</div><div>Probando la nueva versión de Tansu, la lista de seguidos va fina.</div></span></div>
+<div class='sec'>Su actividad contigo</div><div class='row'><span class='t'><div>3 eventos tuyos van a ana</div><div class='m'>la última: hace 2 h</div></span><span class='ib'>›</span></div>
+</div><div class='nav'><span><i>▣</i>Datos</span><span class='on'><i>✎</i>Actividad</span><span><i>◎</i>Relés</span><span><i>⚒</i>Herramientas</span></div></div></div>
+</div>
+<div class='csv'><div class='h'>Exportar .csv · columnas</div><code>name, display_name, npub, pubkey_hex, nip05, nip05_ok, about, picture, banner, website, lud16, relation, profile_date</code>
+<div class='m'>Una fila por persona, con lo que tenga su perfil (vacío si no lo tiene). En JSON no hace falta: para un visor de Nostr ya está la copia firmada.</div></div>
+<div class="props"><h3>Propuestas (dime si alguna no te encaja)</h3><ol>
+<li><b>«Te siguen» guardado:</b> en el dispositivo, con «Guardado hace X · Actualizar». Se actualiza solo si tiene más de 1 día al entrar; si no, solo al tocar «Actualizar».</li>
+<li><b>Copia de la lista:</b> «Guardar copia (.json)» = el evento firmado tal cual. «Restaurar…» con un archivo: enseña qué cambia (+/−) antes de reenviarlo. Si el archivo es tu lista firmada y es la más reciente, se reenvía tal cual (sin firmar); si es más antigua, hay que firmar una nueva con ese contenido.</li>
+<li><b>Versiones:</b> se piden a tus relés y a los de Tansu (algunos guardan copias viejas). Por cada una: fecha, nº de personas, diferencia con la actual y en qué relés está. «Restaurar esta versión» o «Añadir solo las que faltan» (sin quitar a nadie). Siempre firma nueva, con aviso, y antes guarda una copia de la actual. Cuentas de solo lectura: ver, no restaurar.</li>
+<li><b>Fotos de todas las personas</b> (seguidos, te siguen, actividad, respuestas), guardadas en el dispositivo. De serie, sí; se pueden quitar en Ajustes › Vista («Fotos de las personas»). Privacidad añade: «Las webs de las fotos de las personas que ves». Solo https://, y si no carga, la inicial.</li>
+<li><b>Perfil al tocar una persona:</b> portada, foto, nombre, NIP-05, npub, descripción, web, dirección Lightning, si os seguís y a cuántos sigue, sus últimas notas (10, de sus relés y los de Tansu) y «Su actividad contigo». Los 4 botones pasan a iconos pequeños bajo el nombre (con su nombre al mantener pulsado).</li>
+<li><b>CSV con todo el perfil:</b> las columnas de arriba, en «Sigues» y «Te siguen». El JSON queda solo para la copia firmada.</li>
+</ol></div></body></html>
