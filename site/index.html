@@ -275,6 +275,11 @@ footer a { color: var(--muted); }
 </footer>
 
 <script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Projects we use or mention: the first mention in each text links to it (WEB-010).
+const LINKS = {"Amber": "https://github.com/greenart7c3/Amber", "Citrine": "https://github.com/greenart7c3/Citrine", "Tailscale": "https://tailscale.com", "Radio Browser": "https://www.radio-browser.info", "VLC": "https://www.videolan.org/vlc/", "Android Auto": "https://www.android.com/auto/", "NWC": "https://nwc.dev", "WebLN": "https://www.webln.guide", "Habla": "https://habla.news", "Yakihonne": "https://yakihonne.com", "Primal": "https://primal.net", "Damus": "https://damus.io", "Obtainium": "https://github.com/ImranR98/Obtainium", "Zapstore": "https://zapstore.dev", "Wavestr": "https://oluengo.github.io/wavestr/", "Usus": "https://oluengo.github.io/usus/", "Mado": "https://oluengo.github.io/mado/", "Mimamori": "https://oluengo.github.io/mimamori/"};
+const LINK_RE = new RegExp("(^|[^\\w/>])(" + Object.keys(LINKS).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![\\w<])", "g");
+const lk = s => { const seen = new Set(); return esc(s).replace(LINK_RE, (m, a, n) => seen.has(n) ? m : (seen.add(n), `${a}<a href="${LINKS[n]}">${n}</a>`)); };
 const I = {
 	nav_features: { en: "Features" },
 	nav_get: { en: "Get it" },
@@ -343,7 +348,7 @@ const I = {
 	g_web_p: { en: "Nothing to install. Sign in with Amber (Android), a NIP-07 extension, a bunker or an npub. You can install it as an app (PWA) if you like." },
 	g_web_beta: { en: "Web beta →" },
 	g_and_t: { en: "Android" },
-	g_and_p: { en: "<li><img class='opt-logo' src='img/zapstore.png' alt=''><b>Zapstore</b>: install Tansu from the Nostr app store. Updates arrive there.</li><li><img class='opt-logo' src='img/obtainium.png' alt=''><b>Obtainium</b>: add <code>github.com/oluengo/tansu</code> to get updates from GitHub.</li><li><b>Inside the app</b>: Settings › Updates can tell you about new versions (off by default) and update Tansu itself, only if the new APK is signed like yours.</li><li><svg class='opt-logo dl' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4v11M7 10l5 5 5-5M5 20h14'/></svg><b>APK</b>: download it below and open it. Allow installing from that source if Android asks.</li>" },
+	g_and_p: { en: "<li><img class='opt-logo' src='img/zapstore.png' alt=''><a href='https://zapstore.dev'><b>Zapstore</b></a>: install Tansu from the Nostr app store. Updates arrive there.</li><li><img class='opt-logo' src='img/obtainium.png' alt=''><a href='https://github.com/ImranR98/Obtainium'><b>Obtainium</b></a>: add <code>github.com/oluengo/tansu</code> to get updates from GitHub.</li><li><b>Inside the app</b>: Settings › Updates can tell you about new versions (off by default) and update Tansu itself, only if the new APK is signed like yours.</li><li><svg class='opt-logo dl' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4v11M7 10l5 5 5-5M5 20h14'/></svg><b>APK</b>: download it below and open it. Allow installing from that source if Android asks.</li>" },
 	get_apk: { en: "Download APK" },
 	g_and_beta: { en: "Tansu Beta (pre-release) →" },
 	h_title: { en: "How it works" },
@@ -359,7 +364,7 @@ const I = {
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 function apply(lang) {
 	document.documentElement.lang = lang;
-	document.querySelectorAll("[data-i]").forEach(el => { const v = I[el.dataset.i]?.[lang]; if (v == null) return; if ("html" in el.dataset) el.innerHTML = v; else el.textContent = v; });
+	document.querySelectorAll("[data-i]").forEach(el => { const v = I[el.dataset.i]?.[lang]; if (v == null) return; if ("html" in el.dataset) el.innerHTML = v; else if (el.closest("a, button, title, summary, option, h1, h2, h3, figcaption")) el.textContent = v; else el.innerHTML = lk(v); });
 }
 const t = store.get("theme"); if (t) document.documentElement.dataset.theme = t;
 document.getElementById("theme").onclick = () => {
