@@ -41,7 +41,7 @@
 
 ## Latest version
 
-**0.5.4** — Following and Followers with large lists no longer close the app. Before: **0.5.3**, update inside the Android app. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
+**0.5.5** — people: Followers saved on the device, copy, versions and restore of your follow list, photos of everyone, a full profile with the relays they use, .csv with the whole profile and monochrome icons. Before: **0.5.4**, Following and Followers with large lists no longer close the app. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
 
 ## Install
 

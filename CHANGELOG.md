@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.5]
+
 - Followers is kept on the device with its date («Saved 2 h ago · Refresh»): it is looked up again after a day or when you tap «Refresh».
 - Following › ⋮: save a copy of your follow list (.json, the signed event as it is), restore it from a file, previous versions (the ones your relays and Tansu's keep, and the ones you save on this device by hand, up to 20) with what changes and «Restore this version» or «Add only the missing ones» (new signature, the current one goes to the trash first; read-only accounts can only look), and export .csv with the whole profile (name, display_name, npub, pubkey_hex, nip05, nip05_ok, about, picture, banner, website, lud16, relation, profile_date).
 - Photos of all the people (only https://; if one does not load, the initial). They can be turned off in Settings › View.
