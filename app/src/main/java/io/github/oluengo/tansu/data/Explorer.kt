@@ -869,7 +869,7 @@ class Explorer(
         _state.update { it.copy(followVersions = it.followVersions + (pk to null)) }
         val relays = (st.snapshot?.relays.orEmpty() + RelayPool.DEFAULT + RelayPool.INDEXERS).distinct()
         scope.launch {
-            val m = try { cpu { vault.followVersions(relays, pk) } } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+            val m = try { withContext(Dispatchers.Default) { vault.followVersions(relays, pk) } } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
             _state.update { it.copy(followVersions = it.followVersions + (pk to m)) }
         }
     }

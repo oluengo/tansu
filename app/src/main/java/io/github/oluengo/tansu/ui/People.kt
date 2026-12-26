@@ -415,7 +415,7 @@ internal fun FVersionScreen(c: AppContainer, snap: Snapshot, id: String, back: (
     LaunchedEffect(d) { c.explorer.loadPeople((d.missing + d.extra).take(400)) }
     var all by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf<Boolean?>(null) } // true = añadir solo las que faltan
-    val names = { l: List<String> -> l.take(if (all) 400 else 6).joinToString(", ") { personName(c, it) } + if (!all && l.size > 6) ", …" else "" }
+    val names = { l: List<String> -> l.take(if (all) 400 else 6).joinToString(", ") { pNameOf(c, it) } + if (!all && l.size > 6) ", …" else "" }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("fversion"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text((if (file) stringResource(R.string.fv_file) + " (" + fmtDay(v.event.createdAt) + ")" else fmtDay(v.event.createdAt)) + " · " + pluralStringResource(R.plurals.fv_people, d.size, d.size), fontWeight = FontWeight.SemiBold)
