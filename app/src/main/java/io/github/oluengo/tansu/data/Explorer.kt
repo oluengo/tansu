@@ -82,6 +82,12 @@ class Explorer(
         val followers: Map<String, Followers> = emptyMap(),
         /** A cuántas personas sigue cada una (-1: no se encontró su lista). */
         val theirFollows: Map<String, Int> = emptyMap(),
+        /** Relés que usa cada persona (su NIP-65); null = buscándolos. */
+        val relaysOf: Map<String, List<io.github.oluengo.tansu.data.People.RelayUse>?> = emptyMap(),
+        /** Versiones de tu lista de seguidos que guarda cada relé, por cuenta (null = buscándolas). */
+        val followVersions: Map<String, Map<String, List<Event>>?> = emptyMap(),
+        /** Cambia al guardar o quitar una versión en el dispositivo (para volver a pintar). */
+        val fvTick: Int = 0,
         val refs: Map<String, Event> = emptyMap(),
         /** Notas buscadas que no estaban en ningún relé. */
         val refsMissing: Set<String> = emptySet(),
@@ -90,9 +96,18 @@ class Explorer(
     }
 
     /** [at]: cuándo se buscó (ms); si no se encontró nombre, se vuelve a buscar pasado un día. */
-    data class Person(val name: String?, val nip05: String?, val nip05ok: Boolean = false, val at: Long = 0, val about: String = "")
+    data class Person(
+        val name: String?, val nip05: String?, val nip05ok: Boolean = false, val at: Long = 0, val about: String = "",
+        /** Todo el perfil (foto, portada, web, Lightning…); false en lo guardado antes de la 0.5.5, que se vuelve a pedir. */
+        val full: Boolean = false, val uname: String? = null, val dname: String? = null, val picture: String? = null, val banner: String? = null,
+        val website: String? = null, val lud16: String? = null, val pdate: Long = 0,
+    ) {
+        fun profile() = io.github.oluengo.tansu.data.People.Profile(uname, dname, nip05, about, picture, banner, website, lud16, pdate)
+    }
     /** «Te siguen» de una cuenta (aproximado): quién tiene su npub en su lista de seguidos (kind 3). */
-    data class Followers(val loading: Boolean = false, val failed: Boolean = false, val list: Map<String, Long> = emptyMap(), val capped: Boolean = false)
+    data class Followers(val loading: Boolean = false, val failed: Boolean = false, val list: Map<String, Long> = emptyMap(), val capped: Boolean = false,
+        /** Cuándo se guardó (ms); [stale]: al actualizar no contestaron los relés y se queda lo guardado. */
+        val at: Long = 0, val stale: Boolean = false)
 
     enum class LeakPhase { INTRO, SIGN, WAIT, TIMEOUT, SAFE, LEAKED }
     data class LeakState(val pubkey: String, val phase: LeakPhase, val t0: Long = 0, val result: Leak.Result? = null, val at: Long = 0, val error: Throwable? = null)
@@ -654,6 +669,7 @@ class Explorer(
 
     /** Cuándo se pidió el perfil de cada persona (para no pedirlo en bucle). */
     private val peopleAsked = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val FV_MAX = 20
     private val refsAsked = java.util.Collections.synchronizedSet(HashSet<String>())
     private val peopleFile get() = activityDir?.let { java.io.File(it, "people.json") }
 
@@ -663,7 +679,9 @@ class Explorer(
         o.mapValues { (_, v) ->
             val p = v as kotlinx.serialization.json.JsonObject
             fun f(k: String) = (p[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
-            Person(f("name"), f("nip05"), (p["ok"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", (p["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull() ?: 0, f("about").orEmpty())
+            Person(f("name"), f("nip05"), (p["ok"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", (p["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull() ?: 0, f("about").orEmpty(),
+                full = (p["full"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", uname = f("uname"), dname = f("dname"), picture = f("picture"), banner = f("banner"),
+                website = f("website"), lud16 = f("lud16"), pdate = (p["pdate"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull() ?: 0)
         }
     }.getOrDefault(emptyMap())
 
@@ -673,7 +691,10 @@ class Explorer(
         peopleFile?.let { f ->
             f.parentFile?.mkdirs()
             f.writeText(kotlinx.serialization.json.buildJsonObject {
-                keep.forEach { (k, p) -> put(k, kotlinx.serialization.json.buildJsonObject { p.name?.let { put("name", kotlinx.serialization.json.JsonPrimitive(it)) }; p.nip05?.let { put("nip05", kotlinx.serialization.json.JsonPrimitive(it)) }; if (p.about.isNotEmpty()) put("about", kotlinx.serialization.json.JsonPrimitive(p.about)); put("ok", kotlinx.serialization.json.JsonPrimitive(p.nip05ok)); put("at", kotlinx.serialization.json.JsonPrimitive(p.at)) }) }
+                keep.forEach { (k, p) -> put(k, kotlinx.serialization.json.buildJsonObject { p.name?.let { put("name", kotlinx.serialization.json.JsonPrimitive(it)) }; p.nip05?.let { put("nip05", kotlinx.serialization.json.JsonPrimitive(it)) }; if (p.about.isNotEmpty()) put("about", kotlinx.serialization.json.JsonPrimitive(p.about)); put("ok", kotlinx.serialization.json.JsonPrimitive(p.nip05ok)); put("at", kotlinx.serialization.json.JsonPrimitive(p.at))
+                    if (p.full) put("full", kotlinx.serialization.json.JsonPrimitive(true))
+                    listOf("uname" to p.uname, "dname" to p.dname, "picture" to p.picture, "banner" to p.banner, "website" to p.website, "lud16" to p.lud16).forEach { (k, v) -> v?.let { put(k, kotlinx.serialization.json.JsonPrimitive(it)) } }
+                    if (p.pdate > 0) put("pdate", kotlinx.serialization.json.JsonPrimitive(p.pdate)) }) }
             }.toString())
         }
     }
@@ -701,7 +722,7 @@ class Explorer(
         // Solo claves válidas: una etiqueta «p» mal formada en la petición hace que el relé rechace la tanda entera
         val miss = pubkeys.map { it.trim().lowercase() }.distinct().filter { pk ->
             val p = _state.value.people[pk]
-            io.github.oluengo.tansu.nostr.Nip19.isHex64(pk) && (p == null || (p.name == null && now - p.at > 24 * 3600 * 1000L)) && now - (peopleAsked[pk] ?: 0) > 120_000 && peopleAsked.put(pk, now).let { true }
+            io.github.oluengo.tansu.nostr.Nip19.isHex64(pk) && (p == null || !p.full || (p.name == null && now - p.at > 24 * 3600 * 1000L)) && now - (peopleAsked[pk] ?: 0) > 120_000 && peopleAsked.put(pk, now).let { true }
         }
         if (miss.isEmpty()) return
         val relays = (RelayPool.INDEXERS + (_state.value.snapshot?.relays.orEmpty()) + RelayPool.DEFAULT).distinct()
@@ -712,10 +733,10 @@ class Explorer(
                 if (evs.isEmpty()) continue
                 val latest = cpu { latestValidByAuthor(evs.filter { it.kind == 0 }) }
                 val got = cpu { part.associateWith { pk ->
-                    val e = latest[pk]
-                    val o = e?.let { Spam.profileOf(it) }
-                    val nip05 = e?.let { ev -> runCatching { ((io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(ev.content) as kotlinx.serialization.json.JsonObject)["nip05"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.take(100) }.getOrNull() }
-                    Person(o?.first?.trim()?.take(60)?.takeIf { it.isNotEmpty() }, nip05, false, System.currentTimeMillis(), o?.second?.take(300).orEmpty())
+                    // Todo el perfil (para la ficha y el .csv); fotos y portada solo por https://
+                    val pr = latest[pk]?.let { io.github.oluengo.tansu.data.People.profile(it) }
+                    Person(pr?.shown, pr?.nip05, false, System.currentTimeMillis(), pr?.about.orEmpty(), full = true, uname = pr?.name, dname = pr?.displayName,
+                        picture = pr?.picture, banner = pr?.banner, website = pr?.website, lud16 = pr?.lud16, pdate = pr?.createdAt ?: 0)
                 } }
                 // Los nombres, en cuanto llegan; el NIP-05 se comprueba después, en paralelo
                 _state.update { it.copy(people = it.people + got) }
@@ -729,19 +750,39 @@ class Explorer(
 
     // «Sigues» y «Te siguen» (pedido por Oscar el 25-12-2026): solo para ver y abrir; Tansu no cambia la lista de seguidos.
     // «Te siguen» es aproximado: listas de seguidos (kind 3) con la npub de la cuenta, en sus relés y los de Tansu (hasta 2.000).
+    // «Te siguen» se guarda en el dispositivo con su fecha: al entrar se enseña lo guardado y solo se vuelve a buscar
+    // si tiene más de 1 día (o al tocar «Actualizar»).
+    private fun followersFile(pk: String) = activityDir?.let { java.io.File(it, "followers-$pk.json") }
+    private fun readFollowers(pk: String): Followers? = runCatching {
+        val o = io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(followersFile(pk)!!.readText()) as kotlinx.serialization.json.JsonObject
+        val l = (o["list"] as kotlinx.serialization.json.JsonObject).mapValues { (it.value as kotlinx.serialization.json.JsonPrimitive).content.toLong() }
+        Followers(list = l, capped = (o["capped"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", at = (o["at"] as kotlinx.serialization.json.JsonPrimitive).content.toLong())
+    }.getOrNull()
+    private fun saveFollowers(pk: String, f: Followers) = runCatching {
+        followersFile(pk)?.let { file ->
+            file.parentFile?.mkdirs()
+            file.writeText(kotlinx.serialization.json.buildJsonObject {
+                put("at", kotlinx.serialization.json.JsonPrimitive(f.at)); put("capped", kotlinx.serialization.json.JsonPrimitive(f.capped))
+                put("list", kotlinx.serialization.json.buildJsonObject { f.list.forEach { (k, v) -> put(k, kotlinx.serialization.json.JsonPrimitive(v)) } })
+            }.toString())
+        }
+    }
+
     fun loadFollowers(force: Boolean = false) {
         val st = _state.value
         val pk = st.pubkey ?: return
-        val cur = st.followers[pk]
-        if (cur != null && !force) return
+        val cur = st.followers[pk] ?: readFollowers(pk)?.also { f -> _state.update { it.copy(followers = it.followers + (pk to f)) } }
+        if (cur != null && (cur.loading || (!force && (cur.failed || System.currentTimeMillis() - cur.at < 24 * 3600 * 1000L)))) return
         val relays = (st.snapshot?.relays.orEmpty() + RelayPool.DEFAULT).distinct()
-        _state.update { it.copy(followers = it.followers + (pk to Followers(loading = true, list = cur?.list.orEmpty()))) }
+        _state.update { it.copy(followers = it.followers + (pk to (cur ?: Followers()).copy(loading = true, failed = false))) }
         scope.launch {
             val f = try {
                 val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(3), tags = mapOf("p" to listOf(pk)), limit = FOLLOWERS_MAX)), 8000)
                 val m = cpu { latestValidByAuthor(evs.filter { it.pubkey != pk && it.kind == 3 }).mapValues { it.value.createdAt } }
-                Followers(list = m, capped = evs.distinctBy { it.pubkey }.size >= FOLLOWERS_MAX)
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { Followers(failed = true) }
+                // Los relés no contestan: se queda lo guardado
+                if (m.isEmpty() && cur?.list?.isNotEmpty() == true) cur.copy(loading = false, stale = true)
+                else Followers(list = m, capped = evs.distinctBy { it.pubkey }.size >= FOLLOWERS_MAX, at = System.currentTimeMillis()).also { withContext(Dispatchers.IO) { saveFollowers(pk, it) } }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { cur?.takeIf { it.list.isNotEmpty() }?.copy(loading = false, stale = true) ?: Followers(failed = true) }
             _state.update { it.copy(followers = it.followers + (pk to f)) }
         }
     }
@@ -757,6 +798,108 @@ class Explorer(
             } catch (e: CancellationException) { throw e } catch (_: Exception) { -1 }
             _state.update { it.copy(theirFollows = it.theirFollows + (pk to n)) }
         }
+    }
+
+    /** Relés que usa [pk]: su lista NIP-65 (kind 10002), «lee», «escribe» o las dos. */
+    fun loadRelaysOf(pk: String) {
+        if (pk in _state.value.relaysOf) return
+        _state.update { it.copy(relaysOf = it.relaysOf + (pk to null)) }
+        val relays = (RelayPool.INDEXERS + _state.value.snapshot?.relays.orEmpty() + RelayPool.DEFAULT).distinct()
+        scope.launch {
+            val l = try {
+                val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(10002), authors = listOf(pk), limit = 3)), 6000)
+                cpu { latestValidByAuthor(evs.filter { it.kind == 10002 })[pk]?.let { io.github.oluengo.tansu.data.People.nip65(it) }.orEmpty() }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+            _state.update { it.copy(relaysOf = it.relaysOf + (pk to l)) }
+        }
+    }
+
+    // ---------- Copia y versiones de tu lista de seguidos (pedido por Oscar el 26-12-2026; sin ID) ----------
+    // Versiones: las que guardan los relés (de la cuenta, de Tansu e índices) y las que guardas tú en este dispositivo
+    // (solo a mano, hasta 20). Restaurar enseña antes qué cambia y firma una lista nueva (la actual va antes a la papelera).
+
+    /** La lista leída de un archivo («Restaurar desde un archivo…»), mientras se enseña qué cambia. */
+    var fvFile: Event? = null
+
+    /** Tu lista de seguidos actual (kind 3). */
+    fun myFollows(): Event? = _state.value.snapshot?.activity?.folders?.get("account")?.firstOrNull { it.kind == 3 }
+
+    private fun fverFile(pk: String) = activityDir?.let { java.io.File(it, "fver-$pk.jsonl") }
+    fun deviceVersions(pk: String = _state.value.pubkey.orEmpty()): List<Event> =
+        runCatching { Jsonl.read(fverFile(pk)!!.readText(), pk).events.filter { it.kind == 3 }.sortedByDescending { it.createdAt } }.getOrDefault(emptyList())
+
+    /** Guarda la lista actual en este dispositivo (solo a mano). */
+    fun saveDeviceVersion(): Boolean {
+        val pk = _state.value.pubkey ?: return false
+        val e = myFollows() ?: return false
+        val l = (listOf(e) + deviceVersions(pk).filter { it.id != e.id }).sortedByDescending { it.createdAt }.take(FV_MAX)
+        val ok = runCatching { fverFile(pk)!!.also { it.parentFile?.mkdirs() }.writeText(Jsonl.write(l)) }.isSuccess
+        _state.update { it.copy(fvTick = it.fvTick + 1) }
+        return ok
+    }
+    fun forgetDeviceVersion(id: String) {
+        val pk = _state.value.pubkey ?: return
+        runCatching { fverFile(pk)!!.writeText(Jsonl.write(deviceVersions(pk).filter { it.id != id })) }
+        _state.update { it.copy(fvTick = it.fvTick + 1) }
+    }
+
+    data class FollowVersion(val event: Event, val relays: Set<String>, val device: Boolean)
+
+    /** Todas las versiones conocidas, de la más nueva a la más vieja (la actual incluida). */
+    fun followVersions(): List<FollowVersion> {
+        val st = _state.value
+        val pk = st.pubkey ?: return emptyList()
+        val m = LinkedHashMap<String, FollowVersion>()
+        fun add(e: Event, relay: String?, device: Boolean) {
+            if (e.kind != 3 || e.pubkey != pk) return
+            val o = m[e.id] ?: FollowVersion(e, emptySet(), false)
+            m[e.id] = o.copy(relays = if (relay != null) o.relays + relay else o.relays, device = o.device || device)
+        }
+        val cur = myFollows()
+        cur?.let { e -> add(e, null, false); st.snapshot?.holders(e)?.forEach { add(e, it, false) } }
+        st.followVersions[pk].orEmpty().forEach { (u, l) -> l.forEach { add(it, u, false) } }
+        deviceVersions(pk).forEach { add(it, null, true) }
+        return m.values.sortedByDescending { it.event.createdAt }
+    }
+
+    fun loadFollowVersions(force: Boolean = false) {
+        val st = _state.value
+        val pk = st.pubkey ?: return
+        if (pk in st.followVersions && !force) return
+        _state.update { it.copy(followVersions = it.followVersions + (pk to null)) }
+        val relays = (st.snapshot?.relays.orEmpty() + RelayPool.DEFAULT + RelayPool.INDEXERS).distinct()
+        scope.launch {
+            val m = try { cpu { vault.followVersions(relays, pk) } } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+            _state.update { it.copy(followVersions = it.followVersions + (pk to m)) }
+        }
+    }
+
+    /**
+     * Restaurar tu lista de seguidos: si es tu lista más reciente (un archivo) se reenvía tal cual; si no, se firma una nueva
+     * (toda la versión, o solo añadir las que faltan). La actual va antes a la papelera ([trashLabel]).
+     */
+    suspend fun restoreFollows(v: Event, addOnly: Boolean, trashLabel: String): Result<Event> = attempt {
+        val a = account()
+        if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
+        val snap = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
+        val cur = myFollows()
+        val saved = if (!addOnly && io.github.oluengo.tansu.data.People.resendAsIs(v, cur)) {
+            if (pool.publish(snap.relays, v) == 0) throw VaultException(VaultException.Reason.OFFLINE); v
+        } else {
+            if (cur != null) trash.add(a.pubkey, trashLabel, listOf(cur))
+            vault.publishFollows(signer.crypto(a), snap.relays, io.github.oluengo.tansu.data.People.restoreTags(v, cur, addOnly),
+                if (addOnly) cur?.content.orEmpty() else v.content, io.github.oluengo.tansu.data.People.restoreAt(System.currentTimeMillis() / 1000, cur))
+        }
+        // La lista nueva pasa a ser la actual (sin volver a leer toda la actividad)
+        val s2 = _state.value.snapshot
+        val act = s2?.activity
+        if (s2 != null && act != null) {
+            val evs = act.events - (cur?.id ?: "") + (saved.id to saved)
+            var na = act.copy(events = evs)
+            snap.relays.forEach { r -> na = na.mark(r, listOf(saved), true) }
+            setSnapshot(s2.withActivity(na))
+        }
+        saved
     }
 
     /** Lo tuyo que va a [pk]: respuestas, reacciones, zaps y menciones (etiqueta p). */

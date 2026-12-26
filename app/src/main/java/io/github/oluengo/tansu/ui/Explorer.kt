@@ -45,6 +45,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -142,6 +145,7 @@ fun ExplorerScreen(
     var actF by rememberSaveable(route) { mutableStateOf("all") }
     var actQ by rememberSaveable(route) { mutableStateOf("") }
     var actSearch by rememberSaveable(route) { mutableStateOf(false) }
+    var peopleMenu by remember(route) { mutableStateOf(false) }
     // La actividad se lee al entrar en Actividad, Relés o Herramientas (no al abrir Tansu)
     LaunchedEffect(tab, st.snapshot != null, account.pubkey) { if (tab != Route.Home && st.snapshot != null) c.explorer.loadActivity() }
     LaunchedEffect(route) { if (route is Route.ActFolder) c.explorer.preselect?.let { sel.replace(it); c.explorer.preselect = null } }
@@ -165,6 +169,7 @@ fun ExplorerScreen(
                 else -> null
             },
             onSelect = if (selRoute && snap != null && (!root || route == Route.Home)) ({ sel.start(emptyList()) }) else null,
+            onMore = if (route is Route.People) ({ peopleMenu = true }) else null,
             onSearch = if (route is Route.ActFolder || route is Route.People) ({ actSearch = !actSearch; if (!actSearch) actQ = "" }) else if (root && route != Route.Tools && route != Route.Relays) ({ go(Route.Search("")) }) else null,
         )
         Box(Modifier.weight(1f)) {
@@ -184,7 +189,9 @@ fun ExplorerScreen(
                 Route.Activity -> ActivityScreen(c, snap, go)
                 is Route.ActFolder -> ActFolderScreen(c, snap, route.k, actF, { actF = it }, actQ, { actQ = it }, actSearch, risky, go, sel)
                 is Route.Ev -> EvScreen(c, account, route.id, back)
-                is Route.People -> PeopleScreen(c, snap, route.k, actF, { actF = it }, actQ, { actQ = it }, actSearch, go)
+                is Route.People -> PeopleScreen(c, snap, route.k, actF, { actF = it }, actQ, { actQ = it }, actSearch, go, peopleMenu, { peopleMenu = it })
+                Route.FVersions -> FVersionsScreen(c, snap, go)
+                is Route.FVersion -> FVersionScreen(c, snap, route.id, back)
                 is Route.Person -> PersonScreen(c, snap, route.pk, go)
                 is Route.PAct -> PActScreen(c, snap, route.pk, go)
                 Route.Tools -> ToolsScreen(c, snap, risky.size, go)
@@ -233,7 +240,7 @@ private fun TabBar(tab: Route, dot: Boolean, onTab: (Route) -> Unit) {
 private fun TopBar(
     route: Route, account: Account, profile: io.github.oluengo.tansu.data.Profile?, snap: Snapshot?,
     back: () -> Unit, onAccounts: () -> Unit, onSettings: () -> Unit, root: Boolean = route == Route.Home,
-    onSelect: (() -> Unit)? = null, onSearch: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null, onSearch: (() -> Unit)? = null, onMore: (() -> Unit)? = null,
     onLeak: () -> Unit = {}, onRemove: () -> Unit = {}, onPeople: () -> Unit = {}, titleOverride: String? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -260,6 +267,7 @@ private fun TopBar(
         }
         if (onSearch != null) IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, stringResource(if (route is Route.ActFolder) R.string.act_q else R.string.sa_title)) }
         if (onSelect != null) IconButton(onClick = onSelect) { Icon(Icons.Outlined.Checklist, stringResource(R.string.sel_start)) }
+        if (onMore != null) IconButton(onClick = onMore, modifier = Modifier.testTag("pp_more")) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.pp_menu_more)) }
         // ⋮: la cuenta (cambiar, ¿clave filtrada?, quitar) y Ajustes (TAN-007, como en la demo)
         if (root) Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.settings)) }
@@ -273,8 +281,8 @@ private fun TopBar(
                 }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(R.string.acc_switch)) }, onClick = { menu = false; onAccounts() })
-                DropdownMenuItem(text = { Text("👤 " + stringResource(R.string.pp_menu)) }, onClick = { menu = false; onPeople() })
-                if (account.canSign) DropdownMenuItem(text = { Text("🔑 " + stringResource(R.string.leak_menu)) }, onClick = { menu = false; onLeak() })
+                DropdownMenuItem(leadingIcon = { Icon(Icons.Outlined.Person, null, tint = Ts.colors.muted) }, text = { Text(stringResource(R.string.pp_menu)) }, onClick = { menu = false; onPeople() })
+                if (account.canSign) DropdownMenuItem(leadingIcon = { Icon(Icons.Outlined.Key, null, tint = Ts.colors.muted) }, text = { Text(stringResource(R.string.leak_menu)) }, onClick = { menu = false; onLeak() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.acc_remove), color = Ts.colors.danger) }, onClick = { menu = false; removing = true })
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, onClick = { menu = false; onSettings() })
@@ -307,6 +315,8 @@ private fun title(route: Route, snap: Snapshot?): String = when (route) {
     is Route.ActFolder -> actFolderLabel(route.k)
     is Route.People -> stringResource(if (route.k == "follows") R.string.pp_follows else R.string.pp_followers)
     is Route.PAct -> stringResource(R.string.pp_with_you)
+    Route.FVersions -> stringResource(R.string.fv_title)
+    is Route.FVersion -> stringResource(if (route.id == "file") R.string.fv_file else R.string.fv_title)
     is Route.Ev -> snap?.activity?.events?.get(route.id)?.let { actFolderLabel(io.github.oluengo.tansu.data.Activity.folderOf(it)) } ?: ""
     Route.Risk -> stringResource(R.string.risk_title)
     is Route.Search -> stringResource(R.string.sa_title)
@@ -661,7 +671,7 @@ private fun RiskScreen(c: AppContainer, snap: Snapshot, refreshing: Boolean, go:
                     if (v != null) EvRow(c, snap, v, sel) { go(Route.Ev(v.id)) }
                     else if (e != null) EntryRow(e, showApp = true, copies = copiesSummary(snap, e.events), sel = sel) { go(Route.Item(e.d)) }
                     else snap.lists.firstOrNull { x -> listKey(x.address) == it.key }?.let { l -> ListRow(l, sel) { go(Route.ListItem(l.address)) } }
-                    Text("⚠ $reasons", color = Ts.colors.lock, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 16.dp, end = 12.dp, bottom = 6.dp))
+                    io.github.oluengo.tansu.ui.common.IconText("⚠ $reasons", color = Ts.colors.lock, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 16.dp, end = 12.dp, bottom = 6.dp))
                 }
             }
         }

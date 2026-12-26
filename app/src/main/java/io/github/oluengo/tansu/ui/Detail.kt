@@ -145,7 +145,7 @@ internal fun bodyOf(c: AppContainer, e: Event): String = when (e.kind) {
     1, 1063, 20, 21, 22 -> plainText(c, e.content).trim()
     30023, 30024 -> listOfNotNull(e.tag("title"), e.tag("summary")).joinToString(" — ")
     9734 -> if (e.content.isNotEmpty()) stringResource(R.string.det_zap_comment, e.content) else ""
-    7 -> if (e.content.isEmpty() || e.content == "+") "♥" else e.content.take(40)
+    7 -> if (e.content.isEmpty() || e.content == "+") "♥\uFE0E" else e.content.take(40)
     else -> ""
 }
 
@@ -180,7 +180,7 @@ internal fun linkOf(snap: Snapshot, e: Event): String? =
 internal fun LinkBlock(link: String) {
     val ctx = LocalContext.current
     val clip = LocalClipboardManager.current
-    Text("🔗 " + link.removePrefix("https://").take(46) + "…", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+    io.github.oluengo.tansu.ui.common.IconText("🔗 " + link.removePrefix("https://").take(46) + "…", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Ts.colors.accentSoft).padding(10.dp))
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { clip.setText(AnnotatedString(link)); Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show() }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.det_copy_link), maxLines = 1) }

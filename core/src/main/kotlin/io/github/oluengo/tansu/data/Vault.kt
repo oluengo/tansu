@@ -278,6 +278,15 @@ class Vault(private val pool: RelayPool) {
     suspend fun report(crypto: AccountCrypto, relays: List<String>, pubkey: String, ids: List<String>): Event =
         publish(crypto, relays, EventSigning.unsigned(crypto.pubkey, 1984, listOf(listOf("p", pubkey, "spam")) + ids.map { listOf("e", it, "spam") }, ""))
 
+    /** Firma y envía una lista de seguidos nueva (kind 3, pública): al restaurar una versión o añadir las que faltan. */
+    suspend fun publishFollows(crypto: AccountCrypto, relays: List<String>, tags: List<List<String>>, content: String, createdAt: Long): Event =
+        publish(crypto, relays, EventSigning.unsigned(crypto.pubkey, 3, tags, content, createdAt))
+
+    /** Las versiones de la lista de seguidos de [pubkey] que guarda cada relé (la mayoría, solo la última). */
+    suspend fun followVersions(relays: List<String>, pubkey: String): Map<String, List<Event>> =
+        pool.queryEach(relays, listOf(Filter(kinds = listOf(3), authors = listOf(pubkey), limit = 50)), 8000)
+            .associate { r -> r.url to r.events.filter { it.pubkey == pubkey && it.kind == 3 && EventSigning.verify(it) } }
+
     /** Vuelve a subir eventos tal cual (ya firmados) a [relays]: relay → cuántos aceptó. */
     suspend fun upload(relays: List<String>, events: List<Event>, onStep: (Int, Int) -> Unit = { _, _ -> }): Map<String, Int> {
         val per = relays.associateWith { 0 }.toMutableMap()

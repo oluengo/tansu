@@ -20,6 +20,8 @@ const relays = ev(10002, [["r", A], ["r", B]], "", 200 * DAY);
 // Lista grande, para probar que «Sigues» y «Te siguen» aguantan (Oscar, 25-12-2026: se cerraba al cargar mucha información)
 const MANY = Array.from({ length: 1500 }, (_, i) => { const k = new Uint8Array(32); k[0] = 7; k[1] = i >> 8; k[2] = i & 255; k[31] = 1; return k; });
 const follows = ev(3, [["p", getPublicKey(F1)], ["p", "npub1malformada"], ["p", getPublicKey(F1).toUpperCase()], ...MANY.map(k => ["p", getPublicKey(k)])], "", 400 * DAY);
+// Una versión anterior de tu lista de seguidos (en el relé A), para «Versiones anteriores»
+const oldFollows = ev(3, [["p", getPublicKey(F1)], ["p", "cc".repeat(32)]], "", 500 * DAY);
 const crowd = [
   ...MANY.map((k, i) => ev(0, [], JSON.stringify({ name: "persona " + String(i).padStart(4, "0"), about: "Cuenta de prueba ".repeat(10) }), 50 * DAY, k)),
   ...MANY.slice(0, 900).map(k => ev(3, [["p", PK]], "", 40 * DAY, k)),
@@ -50,7 +52,8 @@ const appData = [
 // Respuestas a la primera nota: una de quien sigo y dos que parecen spam
 const n1 = notes[0], spam = "Gana sats gratis en https://spam.example";
 const others = [
-  ev(0, [], JSON.stringify({ name: "ana" }), 900 * DAY, F1),
+  ev(0, [], JSON.stringify({ name: "ana", about: "Dev nostr, fotos y café", picture: "https://127.0.0.1:1/ana.png", website: "ana.example", lud16: "ana@getalby.com" }), 900 * DAY, F1),
+  ev(10002, [["r", "wss://relay.damus.io"], ["r", "wss://nos.lol", "read"], ["r", A, "write"]], "", 100 * DAY, F1),
   ev(1, [["e", n1.id], ["p", PK]], "Me gusta mucho, más legible", 2 * DAY, F1),
   ev(1, [["e", n1.id], ["p", PK]], spam, 2 * DAY, B1),
   ev(1, [["e", n1.id], ["p", PK]], spam, 2 * DAY, B2),
@@ -65,7 +68,7 @@ const others = [
 const mine = [profile, relays, follows, ...notes, reply, article, draft, reaction, repost, deletion, zr, other, mute, ...appData];
 const onlyA = new Set([notes[3].id, article.id, appData[1].id]);
 writeFileSync(new URL("seed.json", import.meta.url), JSON.stringify({
-  7777: [...mine, receipt, wrap, ...others, ...crowd],
+  7777: [...mine, oldFollows, receipt, wrap, ...others, ...crowd],
   7778: [...mine.filter(e => !onlyA.has(e.id)), receipt, ...others.slice(0, 2), ...crowd],
 }));
 console.log("seed.json:", PK);

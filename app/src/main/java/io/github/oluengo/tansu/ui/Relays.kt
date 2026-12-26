@@ -120,7 +120,7 @@ internal fun relayWarnings(info: RelayInfo?, rejection: String?, events: List<Ev
 
 @Composable
 internal fun WarningLines(lines: List<String>) {
-    lines.forEach { Text("⚠ $it", color = Ts.colors.lock, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)) }
+    lines.forEach { io.github.oluengo.tansu.ui.common.IconText("⚠ $it", color = Ts.colors.lock, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)) }
 }
 
 /** Chips cortos de un relay: gratis/de pago, login, escritura, borrados, latencia. */
@@ -538,7 +538,7 @@ private fun CopyPicker(snap: Snapshot, relay: String, info: RelayInfo?, current:
                                     size(ctx, it.bytes),
                                 ).joinToString(" · ")
                                 Text(meta, style = MaterialTheme.typography.bodySmall, color = Ts.colors.muted)
-                                it.blocked?.let { b -> Text("⚠ $b", style = MaterialTheme.typography.bodySmall, color = Ts.colors.lock) }
+                                it.blocked?.let { b -> io.github.oluengo.tansu.ui.common.IconText("⚠ $b", style = MaterialTheme.typography.bodySmall, color = Ts.colors.lock) }
                             }
                             StateBadge(it.state)
                         }
@@ -651,7 +651,7 @@ private fun Reliability(s: RelaySignals, countingFollows: Boolean) {
 @Composable
 private fun Signal(icon: String, title: String, body: String, v: Double?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(icon, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp))
+        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { io.github.oluengo.tansu.ui.common.Glyph(icon, Ts.colors.muted, 16.dp) }
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
             Text(body, style = MaterialTheme.typography.bodySmall, color = Ts.colors.muted)

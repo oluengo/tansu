@@ -33,6 +33,8 @@ data class AppSettings(
     val updatesNotified: String? = null,
     /** El bloque propio de Tansu en Ajustes, abierto (de serie, plegado). */
     val settingsTopOpen: Boolean = false,
+    /** Fotos de las personas («Sigues», «Te siguen» y cada perfil). De serie, sí. */
+    val photos: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -48,6 +50,7 @@ class SettingsRepository(private val context: Context) {
         val updatesLast = longPreferencesKey("updates_last")
         val updatesNotified = stringPreferencesKey("updates_notified")
         val settingsTop = booleanPreferencesKey("settings_top_open")
+        val photos = booleanPreferencesKey("people_photos")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -61,6 +64,7 @@ class SettingsRepository(private val context: Context) {
             updatesLast = p[K.updatesLast] ?: 0,
             updatesNotified = p[K.updatesNotified],
             settingsTopOpen = p[K.settingsTop] ?: false,
+            photos = p[K.photos] ?: true,
         )
     }
 
@@ -77,6 +81,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setUpdates(on: Boolean) = context.dataStore.edit { it[K.updates] = on; it[K.updatesAsked] = true }
     suspend fun setSettingsTopOpen(on: Boolean) = context.dataStore.edit { it[K.settingsTop] = on }
+    suspend fun setPhotos(on: Boolean) = context.dataStore.edit { it[K.photos] = on }
     suspend fun setUpdatesAsked() = context.dataStore.edit { it[K.updatesAsked] = true }
     suspend fun setUpdatesLast(ms: Long) = context.dataStore.edit { it[K.updatesLast] = ms }
     suspend fun setUpdatesNotified(v: String) = context.dataStore.edit { it[K.updatesNotified] = v }

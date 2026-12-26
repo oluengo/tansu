@@ -126,7 +126,7 @@ internal fun evTitle(ctx: Context, e: Event): String {
         20, 21, 22 -> e.tag("title") ?: firstLine(c).ifEmpty { ctx.getString(R.string.act_t_media) }
         6 -> ctx.getString(R.string.act_t_repost)
         16 -> ctx.getString(R.string.act_t_repost_k, e.tag("k") ?: "?")
-        7 -> ctx.getString(R.string.act_t_reaction, if (c.isEmpty() || c == "+") "♥" else c.take(20))
+        7 -> ctx.getString(R.string.act_t_reaction, if (c.isEmpty() || c == "+") "♥\uFE0E" else c.take(20))
         9734 -> ctx.getString(R.string.act_t_zap, e.tag("amount")?.toLongOrNull()?.let { "%,d".format(it / 1000) } ?: "?")
         4, 1059 -> ctx.getString(R.string.act_t_dm)
         0 -> ctx.getString(R.string.act_t_profile, io.github.oluengo.tansu.data.Spam.profileOf(e)?.first ?: "—")
@@ -211,7 +211,7 @@ private fun ActIcon(k: String) {
         "dms" -> Ts.colors.accentSoft to MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.surfaceVariant to Ts.colors.muted
     }
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(bg), contentAlignment = Alignment.Center) { Text(ICON[k] ?: "?", color = fg, fontSize = 18.sp) }
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(bg), contentAlignment = Alignment.Center) { io.github.oluengo.tansu.ui.common.Glyph(ICON[k] ?: "?", fg) }
 }
 
 @Composable
@@ -251,7 +251,7 @@ internal fun ActivityScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { go(Route.People(k)) }.padding(10.dp).testTag("act_$k"),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { Text(if (k == "follows") "👥" else "👤", fontSize = 18.sp) }
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { io.github.oluengo.tansu.ui.common.Glyph(if (k == "follows") "👥" else "👤", Ts.colors.muted) }
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(if (k == "follows") R.string.pp_follows else R.string.pp_followers), fontWeight = FontWeight.SemiBold)
                                 Text(stringResource(if (k == "follows") R.string.pp_s_follows else R.string.pp_s_followers), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -333,7 +333,7 @@ internal fun EvRow(c: AppContainer, snap: Snapshot, e: Event, sel: Selection?, o
             else Text(body.ifEmpty { evTitle(ctx, e) }, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val nums = listOfNotNull(st.counts[e.id]?.let { (l, r, _, sats) -> "♥ $l · ⚡ ${"%,d".format(sats)} · ⟲ $r" }, replies?.size?.takeIf { it > 0 }?.let { "↳ $it" }).joinToString(" · ")
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(listOf(whenApp(e), nums).filter { it.isNotEmpty() }.joinToString(" · "), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                io.github.oluengo.tansu.ui.common.IconText(listOf(whenApp(e), nums).filter { it.isNotEmpty() }.joinToString(" · "), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Dots(snap, e)
             }
         } else Column(Modifier.weight(1f)) {
@@ -386,7 +386,7 @@ internal fun ActFolderScreen(
                             ch == "risk" -> "⚠ " + stringResource(R.string.act_c_risk)
                             else -> str(ctx, "act_c_$ch")
                         }
-                        FilterChip(selected = f == ch, onClick = { setF(ch) }, label = { Text(label) })
+                        FilterChip(selected = f == ch, onClick = { setF(ch) }, label = { io.github.oluengo.tansu.ui.common.IconText(label) })
                     }
                 }
                 if (k == "dms") Text(stringResource(R.string.act_dms_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
@@ -443,7 +443,7 @@ internal fun EvScreen(c: AppContainer, account: Account, id: String, back: () ->
                     Text(fullDate(e.createdAt) + " · " + actFolderLabel(Activity.folderOf(e)) + " · kind ${e.kind}" + if (cacheOnly) " · " + stringResource(R.string.act_b_cache) else "",
                         color = if (cacheOnly) Ts.colors.danger else Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
                     st.counts[e.id]?.let { (likes, reposts, _, sats) ->
-                        Text("♥ $likes · ⚡ ${"%,d".format(sats)} sats · ⟲ $reposts  (" + stringResource(R.string.act_counts_note) + ")", color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+                        io.github.oluengo.tansu.ui.common.IconText("♥ $likes · ⚡ ${"%,d".format(sats)} sats · ⟲ $reposts  (" + stringResource(R.string.act_counts_note) + ")", color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.size(8.dp))
                     SingleChoiceSegmentedButtonRow {
@@ -629,7 +629,7 @@ internal fun ToolsScreen(c: AppContainer, snap: Snapshot, riskCount: Int, go: (R
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (warn) Ts.colors.lockSoft else Color.Transparent).clickable(onClick = onClick).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(if (warn) Ts.colors.lockSoft else Ts.colors.accentSoft), contentAlignment = Alignment.Center) { Text(glyph, color = if (warn) Ts.colors.lock else MaterialTheme.colorScheme.primary, fontSize = 18.sp) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(if (warn) Ts.colors.lockSoft else Ts.colors.accentSoft), contentAlignment = Alignment.Center) { io.github.oluengo.tansu.ui.common.Glyph(glyph, if (warn) Ts.colors.lock else MaterialTheme.colorScheme.primary) }
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.SemiBold)
                 sub?.let { Text(it, color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -698,7 +698,7 @@ internal fun ToolsScreen(c: AppContainer, snap: Snapshot, riskCount: Int, go: (R
         AlertDialog(
             onDismissRequest = { result = null },
             title = { Text(stringResource(R.string.g_result)) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { lines.forEach { Text(it) } } },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { lines.forEach { io.github.oluengo.tansu.ui.common.IconText(it) } } },
             confirmButton = { TextButton(onClick = { result = null }) { Text(stringResource(R.string.g_done)) } },
         )
     }

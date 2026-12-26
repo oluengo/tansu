@@ -80,6 +80,9 @@ sealed interface Route {
     data class People(val k: String) : Route
     data class Person(val pk: String) : Route
     data class PAct(val pk: String) : Route
+    // Versiones de tu lista de seguidos (y la de un archivo: id = "file")
+    data object FVersions : Route
+    data class FVersion(val id: String) : Route
 }
 
 /** Las 4 pestañas de abajo: Datos · Actividad · Relés · Herramientas. */

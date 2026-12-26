@@ -76,7 +76,7 @@ private fun dateMs(ms: Long) = fullDate(ms / 1000)
 private fun BigMark(ok: Boolean) {
     val c = if (ok) Color(0xFF2E8A5A) else Ts.colors.danger
     Box(Modifier.padding(top = 18.dp, bottom = 6.dp).size(72.dp).clip(CircleShape).background(c.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-        Text(if (ok) "✓" else "⚠", color = c, fontSize = 36.sp)
+        if (ok) Text("✓", color = c, fontSize = 36.sp) else io.github.oluengo.tansu.ui.common.Glyph("⚠", c, 40.dp)
     }
 }
 
@@ -306,7 +306,7 @@ internal fun SusScreen(c: AppContainer, account: Account, go: (Route) -> Unit) {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { if (n.events.size == 1) go(Route.Ev(n.events.first().id)) else picked = n }.padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(Ts.colors.lockSoft), contentAlignment = Alignment.Center) { Text(susIcon(n.kind), color = Ts.colors.lock, fontSize = 18.sp) }
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(Ts.colors.lockSoft), contentAlignment = Alignment.Center) { io.github.oluengo.tansu.ui.common.Glyph(susIcon(n.kind), Ts.colors.lock) }
                     Column(Modifier.weight(1f)) {
                         Text(susTitle(n), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(susMeta(n), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

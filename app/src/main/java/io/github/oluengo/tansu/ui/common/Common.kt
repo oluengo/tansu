@@ -5,6 +5,20 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import io.github.oluengo.tansu.R
@@ -62,7 +77,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 /** Etiqueta pequeña redondeada. */
 @Composable
 fun Badge(text: String, color: Color = Ts.colors.muted, background: Color = MaterialTheme.colorScheme.surfaceVariant) {
-    Text(
+    IconText(
         text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 8.dp, vertical = 3.dp),
     )
@@ -141,4 +156,48 @@ fun InfoRow(label: String, value: String) {
         Text(label, color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.35f))
         Text(value, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.65f))
     }
+}
+
+// ---------- Iconos monocromos (Oscar, 26-12-2026: «o todos en color, o todos monocromáticos») ----------
+// Los símbolos que Android pinta como emoji de colores (⚡ ♥ ⚠ 🔒 🔗 …) se cambian por iconos de líneas del color del texto.
+private val GLYPHS: Map<String, androidx.compose.ui.graphics.vector.ImageVector> by lazy {
+    val o = androidx.compose.material.icons.Icons.Outlined
+    mapOf(
+        "⚡" to o.Bolt, "♥" to o.FavoriteBorder, "⚠" to o.WarningAmber, "✉" to o.MailOutline, "⌛" to o.HourglassEmpty, "🗑" to o.Delete,
+        "👥" to o.Group, "👤" to o.Person, "📡" to o.Wifi, "🗄" to o.Storage, "🔒" to o.Lock, "🔗" to o.Link, "🔑" to o.Key,
+    )
+}
+
+/** Un icono de la lista de arriba (o el símbolo tal cual si no es uno de ellos: ✎ ❡ ▤ ◉ ⌫… ya son monocromos). */
+@Composable
+fun Glyph(g: String, color: Color = Color.Unspecified, size: Dp = 20.dp) {
+    val v = GLYPHS[g]
+    if (v != null) androidx.compose.material3.Icon(v, null, Modifier.size(size), tint = if (color == Color.Unspecified) androidx.compose.material3.LocalContentColor.current else color)
+    else Text(g, color = color, fontSize = (size.value * 0.9f).sp)
+}
+
+/** Texto con esos símbolos cambiados por iconos en línea (mismo color y tamaño que el texto). */
+@Composable
+fun IconText(
+    text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, style: androidx.compose.ui.text.TextStyle = androidx.compose.material3.LocalTextStyle.current,
+    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight: FontWeight? = null,
+    fontFamily: androidx.compose.ui.text.font.FontFamily? = null, maxLines: Int = Int.MAX_VALUE,
+    overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+) {
+    val keys = GLYPHS.keys.filter { it in text }
+    if (keys.isEmpty()) { Text(text, modifier, color = color, style = style, fontSize = fontSize, fontWeight = fontWeight, fontFamily = fontFamily, maxLines = maxLines, overflow = overflow); return }
+    val ann = androidx.compose.ui.text.buildAnnotatedString {
+        var i = 0
+        while (i < text.length) {
+            val k = keys.firstOrNull { text.startsWith(it, i) }
+            if (k != null) { appendInlineContent(k, k); i += k.length } else { append(text[i]); i++ }
+        }
+    }
+    val tint = if (color != Color.Unspecified) color else style.color.takeIf { it != Color.Unspecified } ?: androidx.compose.material3.LocalContentColor.current
+    val inline = keys.associateWith { k ->
+        androidx.compose.foundation.text.InlineTextContent(androidx.compose.ui.text.Placeholder(1.1.em, 1.1.em, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter)) {
+            androidx.compose.material3.Icon(GLYPHS.getValue(k), null, Modifier.fillMaxSize(), tint = tint)
+        }
+    }
+    Text(ann, modifier, color = color, style = style, fontSize = fontSize, fontWeight = fontWeight, fontFamily = fontFamily, maxLines = maxLines, overflow = overflow, inlineContent = inline)
 }

@@ -210,8 +210,9 @@ fun SupportSection() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(Modifier.size(32.dp).background(d.color, CircleShape), contentAlignment = Alignment.Center) {
-                    Text(d.symbol, color = d.symbolColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                // Iconos monocromos: sin los colores de marca
+                Box(Modifier.size(32.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
+                    if (d.zap) io.github.oluengo.tansu.ui.common.Glyph("⚡", Ts.colors.muted, 18.dp) else Text(d.symbol, color = Ts.colors.muted, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(d.name, fontWeight = FontWeight.SemiBold)
@@ -225,7 +226,7 @@ fun SupportSection() {
                         .onFailure { Toast.makeText(ctx, R.string.support_no_wallet, Toast.LENGTH_LONG).show() }
                 },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-            ) { Text("⚡ " + stringResource(R.string.support_zap)) }
+            ) { io.github.oluengo.tansu.ui.common.IconText("⚡ " + stringResource(R.string.support_zap)) }
         }
     }
 }

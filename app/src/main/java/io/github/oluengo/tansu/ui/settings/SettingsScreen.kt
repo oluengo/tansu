@@ -5,6 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -313,6 +316,15 @@ private fun ViewSection(c: AppContainer) {
         }
         Text(stringResource(R.string.set_view_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
     }
+    Group {
+        Row(Modifier.fillMaxWidth().toggleable(value = s.photos, role = Role.Switch, onValueChange = { v -> scope.launch { c.settings.setPhotos(v) } }).testTag("set_photos"), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.set_photos), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_photos_sub), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = s.photos, onCheckedChange = null)
+        }
+    }
 }
 
 @Composable
@@ -404,11 +416,12 @@ private fun PrivacySection(c: AppContainer) {
     val s by c.settings.flow.collectAsStateWithLifecycle(initialValue = AppSettings())
     Group {
         Text(stringResource(R.string.priv_title), fontWeight = FontWeight.SemiBold)
-        listOf(
+        listOfNotNull(
             stringResource(R.string.priv_relays),
             stringResource(R.string.priv_leak),
             stringResource(if (s.updates) R.string.priv_github_on else R.string.priv_github_off),
             stringResource(R.string.priv_images),
+            if (s.photos) stringResource(R.string.priv_photos) else null,
             stringResource(R.string.priv_nip05),
             stringResource(R.string.priv_github_dl),
         ).forEach { l ->

@@ -265,7 +265,7 @@ internal fun GroupActionBar(c: AppContainer, account: Account, snap: Snapshot, s
                             if (o.failed > 0) stringResource(R.string.g_r_failed, o.failed) + (o.reason?.let { " («${it.take(80)}»)" } ?: "") else null,
                             if (o.ignored > 0) stringResource(R.string.g_r_ignored, o.ignored) else null,
                         )
-                        Text((if (bad) "⚠ " else "✓ ") + (listOf(main) + extra).joinToString(" · "), color = if (bad) Ts.colors.lock else Color.Unspecified, style = MaterialTheme.typography.bodyMedium)
+                        io.github.oluengo.tansu.ui.common.IconText((if (bad) "⚠ " else "✓ ") + (listOf(main) + extra).joinToString(" · "), color = if (bad) Ts.colors.lock else Color.Unspecified, style = MaterialTheme.typography.bodyMedium)
                     }
                     r.outcomes.firstOrNull()?.skipped?.takeIf { it > 0 }?.let {
                         Text(ctx.resources.getQuantityString(R.plurals.g_r_skipped, it, it), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -367,7 +367,7 @@ private fun GroupRelaysSheet(
                     if (delete && orphans > 0) add(ctx.resources.getQuantityString(R.plurals.g_w_orphan, orphans, orphans))
                 }
                 warnings.forEach { w ->
-                    Text(
+                    io.github.oluengo.tansu.ui.common.IconText(
                         "⚠ $w", style = MaterialTheme.typography.bodySmall, color = if (delete) Ts.colors.danger else Ts.colors.lock,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp))
                             .background((if (delete) Ts.colors.danger.copy(alpha = 0.1f) else Ts.colors.lockSoft)).padding(10.dp),
@@ -458,7 +458,7 @@ internal fun OneItemSheet(c: AppContainer, snap: Snapshot, picks: List<Explorer.
                             if (o.failed > 0) stringResource(R.string.g_r_failed, o.failed) + (o.reason?.let { " («${it.take(80)}»)" } ?: "") else null,
                             if (o.ignored > 0) stringResource(R.string.g_r_ignored, o.ignored) else null,
                         )
-                        Text((if (bad) "⚠ " else "✓ ") + (listOf(main) + extra).joinToString(" · "), color = if (bad) Ts.colors.lock else Color.Unspecified)
+                        io.github.oluengo.tansu.ui.common.IconText((if (bad) "⚠ " else "✓ ") + (listOf(main) + extra).joinToString(" · "), color = if (bad) Ts.colors.lock else Color.Unspecified)
                     }
                 }
             },
