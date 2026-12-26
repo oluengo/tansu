@@ -8,7 +8,7 @@
 
 <table><tr>
 <td width="25%"><img src="site/img/shots/01-home.jpg" alt="A folder per app"></td>
-<td width="25%"><img src="site/img/shots/02-relays-per-item.jpg" alt="Where each item lives"></td>
+<td width="25%"><img src="site/img/shots/02-activity.jpg" alt="Everything you signed"></td>
 <td width="25%"><img src="site/img/shots/03-visual.jpg" alt="Decrypted, in a visual view"></td>
 <td width="25%"><img src="site/img/shots/04-relay-list.jpg" alt="Relays you can trust"></td>
 </tr></table>

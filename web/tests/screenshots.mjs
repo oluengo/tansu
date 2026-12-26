@@ -32,6 +32,12 @@ const seed = [
   ev(10000, [["t", "spam"], ["p", "aa".repeat(32)]], enc(JSON.stringify([["word", "airdrop"], ["t", "giveaway"]]))),
   ev(10003, [["r", "https://nostr.com"]], enc(JSON.stringify([["e", "ee".repeat(32)], ["r", "https://github.com/nostr-protocol/nips"]]))),
 ];
+seed.push(
+  ev(1, [["t", "nostr"]], "Moved my Wavestr favourites to a backup-only account with Tansu. Took a minute.", T0 - 7200),
+  ev(1, [], "Which relays do you use for app data? Looking for ones that keep NIP-78 events.", T0 - 86400),
+  ev(1, [["t", "calisthenics"]], "Week 6 of the plan: first full pull-up. Logged in Usus, of course.", T0 - 3 * 86400),
+  ev(7, [["e", "ef".repeat(32)], ["p", "ab".repeat(32)]], "+", T0 - 5400),
+);
 const F1 = hexToBytes("11".repeat(32)), F2 = hexToBytes("22".repeat(32)), MON = hexToBytes("33".repeat(32));
 seed.push(
   ev(3, [["p", getPublicKey(F1)], ["p", getPublicKey(F2)]], ""),
@@ -75,14 +81,14 @@ try {
   await page.click('.row .n:text-is("Wavestr")'); await idle(page); await shot("02-folder");
   await page.click("text=favorites"); await idle(page); await shot("03-item-relays");
   await page.click("button:text('Decrypt')").catch(e => console.log("no decrypt btn")); await idle(page); await page.waitForTimeout(500); await shot("04-visual");
-  await page.goBack(); await page.goBack(); await idle(page);
-  await page.click("button:text('3 relays')").catch(e => console.log("no relays btn")); await page.waitForSelector(".rcard").catch(() => {}); await page.waitForTimeout(600); await shot("05-relays");
-  await page.goBack(); await idle(page);
-  await page.click('.row .n:text-is("Lists")').catch(e => console.log("no lists")); await idle(page); await shot("06-lists");
-  await page.goBack(); await idle(page);
-  await page.click("text=/items? at risk/").catch(e => console.log("no risk")); await idle(page); await shot("07-at-risk");
-  await page.goBack(); await idle(page);
+  const tab = async x => { await page.click(`.bnav button[data-x="${x}"]`); await idle(page); await page.waitForTimeout(700); };
+  await tab("activity"); await shot("05-activity");
+  await tab("relays"); await page.waitForTimeout(600); await shot("06-relays");
+  await tab("tools"); await shot("07-tools");
+  await page.click("text=/at risk/i").catch(e => console.log("no risk")); await idle(page); await shot("08-at-risk");
+  await tab("home");
   await page.click('.row .n:text-is("Wavestr")'); await idle(page);
   await page.click("text=settings"); await idle(page);
-  await page.click("text=Compare with the current one").catch(e => console.log("no compare")); await idle(page); await page.waitForTimeout(400); await shot("08-compare");
+  await page.click("text=/Relays/").catch(() => {}); await idle(page);
+  await page.click("text=Compare with the current one").catch(e => console.log("no compare")); await idle(page); await page.waitForTimeout(400); await shot("09-compare");
 } finally { await browser.close(); srv.kill(); }

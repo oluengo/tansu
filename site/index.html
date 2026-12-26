@@ -187,6 +187,10 @@ footer a { color: var(--muted); }
 			<div class="card"><div class="ic">🔍</div><h3 data-i="f10_t"></h3><p data-i="f10_p"></p></div>
 			<div class="card"><div class="ic">⇄</div><h3 data-i="f11_t"></h3><p data-i="f11_p"></p></div>
 			<div class="card"><div class="ic">🔒</div><h3 data-i="f12_t"></h3><p data-i="f12_p"></p></div>
+			<div class="card"><div class="ic">⚡</div><h3 data-i="f13_t"></h3><p data-i="f13_p"></p></div>
+			<div class="card"><div class="ic">👤</div><h3 data-i="f14_t"></h3><p data-i="f14_p"></p></div>
+			<div class="card"><div class="ic">🛡</div><h3 data-i="f15_t"></h3><p data-i="f15_p"></p></div>
+			<div class="card"><div class="ic">🏠</div><h3 data-i="f16_t"></h3><p data-i="f16_p"></p></div>
 		</div>
 	</section>
 
@@ -194,11 +198,11 @@ footer a { color: var(--muted); }
 		<h2 data-i="s_title"></h2>
 		<p class="lead" data-i="s_lead"></p>
 		<div class="shots">
-			<figure><img src="img/shots/01-home.webp" width="540" height="1170" loading="lazy" alt="Home: app folders, lists and an at-risk warning"><figcaption data-i="s1"></figcaption></figure>
-			<figure><img src="img/shots/02-relays-per-item.webp" width="540" height="1170" loading="lazy" alt="An item with its state on each relay"><figcaption data-i="s2"></figcaption></figure>
+			<figure><img src="img/shots/01-home.webp" width="540" height="1170" loading="lazy" alt="Data tab: a folder per app and the lists"><figcaption data-i="s1"></figcaption></figure>
+			<figure><img src="img/shots/02-activity.webp" width="540" height="1170" loading="lazy" alt="Activity tab: everything the account has signed, by type"><figcaption data-i="s2"></figcaption></figure>
 			<figure><img src="img/shots/03-visual.webp" width="540" height="1170" loading="lazy" alt="Decrypted favourites in the visual view"><figcaption data-i="s3"></figcaption></figure>
-			<figure><img src="img/shots/04-relay-list.webp" width="540" height="1170" loading="lazy" alt="Relay list with star ratings"><figcaption data-i="s4"></figcaption></figure>
-			<figure><img src="img/shots/05-at-risk.webp" width="540" height="1170" loading="lazy" alt="At risk: items stored on a single relay"><figcaption data-i="s5"></figcaption></figure>
+			<figure><img src="img/shots/04-relay-list.webp" width="540" height="1170" loading="lazy" alt="Relays tab: how much of your activity each relay keeps, with star ratings"><figcaption data-i="s4"></figcaption></figure>
+			<figure><img src="img/shots/05-tools.webp" width="540" height="1170" loading="lazy" alt="Tools tab: at risk, activity that may not be yours, backups and clean-up"><figcaption data-i="s5"></figcaption></figure>
 			<figure><img src="img/shots/06-compare.webp" width="540" height="1170" loading="lazy" alt="Comparing an older copy on a relay with the current one"><figcaption data-i="s6"></figcaption></figure>
 		</div>
 	</section>
@@ -312,26 +316,34 @@ const I = {
 	f11_p: { en: "When a relay holds an older copy, see what changed, field by field or line by line, before overwriting it." },
 	f12_t: { en: "Kiroku backups with a password" },
 	f12_p: { en: "Kiroku's password-protected backups are recognised and open with the password, read-only and only in memory." },
+	f13_t: { en: "Everything you signed" },
+	f13_p: { en: "Notes, replies, reactions, zaps, lists… by type and year, with replies, possible spam and a link to each event. Export it all or upload it again." },
+	f14_t: { en: "Following and followers" },
+	f14_p: { en: "Who follows whom, with profiles and their relays. Save a copy of your follow list, see its earlier versions and restore one." },
+	f15_t: { en: "Leaked key? Not you?" },
+	f15_p: { en: "Ask, by hand, whether your key appears in known leaks, and see activity signed with apps that are not yours." },
+	f16_t: { en: "Your own relay" },
+	f16_p: { en: "On Android, a relay at home or over Tailscale (ws://) works too, such as Citrine; only on private addresses." },
 	s_title: { en: "Take a look" },
 	s_lead: { en: "The web app with sample data; the Android app looks the same. In English, Spanish and Catalan." },
 	s1: { en: "A folder per app" },
-	s2: { en: "Where each item lives" },
+	s2: { en: "Everything you signed" },
 	s3: { en: "Decrypted, in a visual view" },
 	s4: { en: "Relays you can trust" },
-	s5: { en: "What's at risk" },
+	s5: { en: "Tools" },
 	s6: { en: "Compare versions" },
 	p_title: { en: "Private by design" },
 	p1: { en: "Nothing readable is ever published: everything Tansu writes is encrypted (NIP-44) for your own account." },
 	p2: { en: "It never sees your nsec. Amber, a browser extension or a bunker sign and encrypt for it." },
 	p3: { en: "Decrypted content only lives in memory while the app is open." },
-	p4: { en: "No servers of its own, no tracking: just your relays." },
+	p4: { en: "No servers of its own, no tracking: just your relays (and, only if you ask, the leaked-key check)." },
 	g_title: { en: "Get Tansu" },
 	g_lead: { en: "The same app on Android and in the browser. On Android, from Zapstore or GitHub, outside Google Play." },
 	g_web_t: { en: "Web" },
 	g_web_p: { en: "Nothing to install. Sign in with Amber (Android), a NIP-07 extension, a bunker or an npub. You can install it as an app (PWA) if you like." },
 	g_web_beta: { en: "Web beta →" },
 	g_and_t: { en: "Android" },
-	g_and_p: { en: "<li><img class='opt-logo' src='img/zapstore.png' alt=''><b>Zapstore</b>: install Tansu from the Nostr app store. Updates arrive there.</li><li><img class='opt-logo' src='img/obtainium.png' alt=''><b>Obtainium</b>: add <code>github.com/oluengo/tansu</code> to get updates from GitHub.</li><li><svg class='opt-logo dl' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4v11M7 10l5 5 5-5M5 20h14'/></svg><b>APK</b>: download it below and open it. Allow installing from that source if Android asks.</li>" },
+	g_and_p: { en: "<li><img class='opt-logo' src='img/zapstore.png' alt=''><b>Zapstore</b>: install Tansu from the Nostr app store. Updates arrive there.</li><li><img class='opt-logo' src='img/obtainium.png' alt=''><b>Obtainium</b>: add <code>github.com/oluengo/tansu</code> to get updates from GitHub.</li><li><b>Inside the app</b>: Settings › Updates can tell you about new versions (off by default) and update Tansu itself, only if the new APK is signed like yours.</li><li><svg class='opt-logo dl' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4v11M7 10l5 5 5-5M5 20h14'/></svg><b>APK</b>: download it below and open it. Allow installing from that source if Android asks.</li>" },
 	get_apk: { en: "Download APK" },
 	g_and_beta: { en: "Tansu Beta (pre-release) →" },
 	h_title: { en: "How it works" },

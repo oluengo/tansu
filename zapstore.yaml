@@ -53,9 +53,9 @@ supported_nips: ["09", "11", "19", "44", "46", "51", "55", "56", "65", "66", "78
 icon: https://raw.githubusercontent.com/oluengo/tansu/main/docs/brand/tansu-icon.png
 images:
   - https://raw.githubusercontent.com/oluengo/tansu/main/site/img/shots/01-home.jpg
-  - https://raw.githubusercontent.com/oluengo/tansu/main/site/img/shots/02-relays-per-item.jpg
+  - https://raw.githubusercontent.com/oluengo/tansu/main/site/img/shots/02-activity.jpg
   - https://raw.githubusercontent.com/oluengo/tansu/main/site/img/shots/03-visual.jpg
   - https://raw.githubusercontent.com/oluengo/tansu/main/site/img/shots/04-relay-list.jpg
-  - https://raw.githubusercontent.com/oluengo/tansu/main/site/img/shots/05-at-risk.jpg
+  - https://raw.githubusercontent.com/oluengo/tansu/main/site/img/shots/05-tools.jpg
   - https://raw.githubusercontent.com/oluengo/tansu/main/site/img/shots/06-compare.jpg
 release_notes: https://raw.githubusercontent.com/oluengo/tansu/main/CHANGELOG.md
