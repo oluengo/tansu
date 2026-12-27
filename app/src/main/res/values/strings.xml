@@ -598,6 +598,8 @@
     <string name="zi_month">last 30 days</string>
     <string name="zi_none">No zaps to you found on these relays.</string>
     <string name="zi_anon">Anonymous</string>
+    <string name="zi_unchecked">unverified</string>
+    <string name="zi_check_note">«Unverified»: the receipt is not signed by the Lightning server of this account\'s current address, or it could not be checked. It may be an old zap from another wallet, or a fake one.</string>
     <string name="zi_note">Zap receipts (kind 9735) with your npub, on your relays and Tansu\'s. Only to look at: they are not yours, so they are not exported or copied.</string>
     <string name="pp_saved">Saved %1$s</string>
     <string name="pp_saved_offline">the relays did not answer</string>
@@ -782,6 +784,7 @@
     <string name="spam_done_both">Muted and reported: %s.</string>
     <string name="rt_title">Your relays · how much of your activity they have</string>
     <string name="rt_note">The percentage is how much of what this account has signed (data, lists and activity) each relay has up to date.</string>
+    <string name="rt_used6">Your NIP-65 list has %d relays: Tansu uses the first 6, plus its own.</string>
     <string name="rt_note_loading">Reading your activity: for now the percentage only counts data and lists.</string>
     <string name="rt_not_account">not in the account</string>
     <string name="tl_risk">At risk · %s</string>

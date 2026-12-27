@@ -109,7 +109,6 @@ const AGROUPS = [
   ["sys", [["deletions", [5]], ["other", null]]],
 ];
 const AFOLDERS = Object.fromEntries(AGROUPS.flatMap(([, fs]) => fs));
-const AKNOWN = new Set(AGROUPS.flatMap(([, fs]) => fs.flatMap(([, k]) => k || [])));
 const AICON = { notes: "✎", articles: "❡", media: "▤", reposts: "⟲", reactions: ic("heart"), zaps: ic("zap"), dms: ic("mail"), account: "◉", deletions: "⌫", other: "?" };
 /** Reemplazables (0, 3, 10000–19999) y direccionables (30000–39999): se identifican por dirección, no por id. */
 const isRepl = k => k === 0 || k === 3 || (k >= 10000 && k < 20000) || (k >= 30000 && k < 40000);
@@ -155,7 +154,7 @@ const avatar = (a, cls = "") => {
   if (!a) return "";
   // TAN-011: la foto va en <img src> (nunca dentro de un estilo) y solo por https://; si no carga, la inicial
   const p = st.profiles[a.pubkey], name = nameOf(a), pic = /^https:\/\//i.test(p?.picture || "") ? p.picture : "";
-  return `<span class="av ${cls}" style="background-color:${avColor(a.pubkey)}">${esc(name[0]?.toUpperCase() || "?")}${pic ? `<img src="${esc(encodeURI(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
+  return `<span class="av ${cls}" style="background-color:${avColor(a.pubkey)}">${esc(name[0]?.toUpperCase() || "?")}${pic ? `<img src="${esc(encodeURI(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-rm>` : ""}</span>`;
 };
 const methodLabel = m => T({ amber: "method_amber", nip07: "method_nip07", bunker: "method_bunker", read: "method_readonly" }[m]);
 const canSign = a => !!a && a.method !== "read" && (a.method === "nip07" || !!(a.bp && a.sk));
@@ -187,7 +186,6 @@ let toastT = 0;
 function toast(msg, ms = 2600) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), ms); }
 const pretty = text => { try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; } };
 const isJson = text => { try { JSON.parse(text); return true; } catch { return false; } };
-async function sha(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
 
 // ---------- Contenido: cifrado, partes, gzip ----------
 function encoding(content) {
@@ -474,15 +472,6 @@ function pickBody() {
     <button class="btn p block" data-a="pkgo" ${ch.length ? "" : "disabled"}>${ch.length ? T("pk_go", ch.length, host(p.relay)) : T("pk_choose")}</button>`;
 }
 const FILTERS = [["all", "ri_f_all"], ["paid", "ri_f_paid"], ["auth", "ri_f_auth"], ["nodel", "ri_f_nodel"], ["down", "ri_f_down"], ["low", "rel_f_low"]];
-function relays(sn, r) {
-  const f = r.f || "all", all = [...new Set([...sn.relays, ...appRelays()])];
-  const shown = all.filter(u => { const i = st.info[u]; return f === "all" || (f === "paid" && paidOf(i)) || (f === "auth" && i?.auth === true) || (f === "nodel" && delOf(i) === false) || (f === "down" && sn.relays.includes(u) && !sn.reached.has(u)) || (f === "low" && (ratingOf(signalsOf(u))?.stars ?? 5) <= 2); });
-  let h = `<p class="small muted" style="padding:4px 10px">${T("ri_list_note")}</p><div class="chips filters">${FILTERS.map(([k, l]) => `<button class="${k === f ? "on" : ""}" data-a="rfilter" data-x="${k}">${T(l)}</button>`).join("")}</div>`;
-  if (!shown.length) h += `<p class="muted" style="padding:10px">${T("ri_empty_filter")}</p>`;
-  h += shown.map(u => { const i = st.info[u], s = statsOf(sn, u), rej = N.rejections[u];
-    return `<button class="group rcard" data-a="relayinfo" data-x="${esc(u)}"><div class="rhead"><span class="t"><b>${esc(i?.name || host(u))}</b>${i?.name && i.name !== host(u) ? `<div class="mono small muted">${esc(host(u))}</div>` : ""}</span>${starsHtml(ratingOf(signalsOf(u))?.stars)}</div>${summaryLine(signalsOf(u))}<div style="margin-top:6px">${relayChips(u, sn)}</div><div class="small muted">${esc(roleOf(sn, u))}</div>${s ? `<div class="small">${T("ri_stats", ...s)}</div>` : ""}${rej ? `<div class="warn small">${ic("warn")} ${esc(T("ri_w_reject", rej.slice(0, 120)))}</div>` : ""}</button>`; }).join("");
-  return h + `<div class="stack" style="padding:0 4px"><button class="btn block" data-a="addrelaydlg">+ ${T("ri_add_relay")}</button></div>`;
-}
 // ---------- Buscar en todas las cuentas y carpetas (TAN-004) ----------
 // Por nombre y, si se pide, dentro del contenido (descifrado con el firmante de cada cuenta). Solo en memoria:
 // st.scache (cuenta|clave → texto) se vacía al salir de esta pantalla; nunca se guarda un índice.
@@ -756,9 +745,12 @@ async function loadCounts(e) {
 // Nombres de las personas a las que respondes, reaccionas o haces zap (perfil, kind 0; NIP-05 solo si se comprueba),
 // la nota a la que va cada cosa (un trozo) y un enlace público a cada evento: oluengo.github.io/tansu/e/#nevent1…
 const SITE = "https://oluengo.github.io/tansu";
-const people = LS.get(P + "people", {}), peopleAsk = new Map(), refs = new Map(), refsAsk = new Set();
+const people = {}, peopleAsk = new Map(), refs = new Map(), refsAsk = new Set();
 const PEOPLE_MAX = 2000;
-const savePeople = () => { const k = Object.keys(people); if (k.length > PEOPLE_MAX) k.slice(0, k.length - PEOPLE_MAX).forEach(x => delete people[x]); try { LS.set(P + "people", people); } catch {} };
+let peopleT = 0;
+const savePeople = () => { const k = Object.keys(people); if (k.length > PEOPLE_MAX) k.slice(0, k.length - PEOPLE_MAX).forEach(x => delete people[x]); clearTimeout(peopleT); peopleT = setTimeout(() => kvSave("people", people), 300); };
+// después de cargar el script (DB se define más abajo)
+const peopleReady = Promise.resolve().then(() => kvLoad("people", {})).then(o => { for (const [k, v] of Object.entries(o || {})) if (!people[k]) people[k] = v; render(); });
 function personName(pk) {
   if (!pk) return "?";
   const a = st.accounts.find(x => x.pubkey === pk); if (a) return nameOf(a);
@@ -864,10 +856,10 @@ function eventLink(sn, e) {
 const FOL_MAX = 2000, fol = {}, theirFollows = {};
 // «Te siguen» se guarda en este navegador con su fecha: al entrar se enseña lo guardado y solo se vuelve a buscar
 // si tiene más de 1 día (o al tocar «Actualizar»).
-const FOL_DAY = 864e5;
+const FOL_DAY = 864e5, folRead = new Set();
 async function loadFollowers(pk, force) {
   if (!pk) return;
-  if (!fol[pk]) { const c = LS.get(P + "fol:" + pk, null); if (c?.list) fol[pk] = { done: true, list: new Map(c.list), capped: !!c.capped, at: c.at }; }
+  if (!fol[pk] && !folRead.has(pk)) { folRead.add(pk); const c = await kvLoad("fol:" + pk, null); if (c?.list && !fol[pk]) fol[pk] = { done: true, list: new Map(c.list), capped: !!c.capped, at: c.at }; }
   const F = fol[pk];
   if (F?.loading || (F?.done && !force && !F.failed && Date.now() - (F.at || 0) < FOL_DAY) || (F?.failed && !force)) return;
   fol[pk] = { loading: true, done: !!F?.done, list: F?.list || new Map(), at: F?.at, capped: F?.capped };
@@ -878,7 +870,7 @@ async function loadFollowers(pk, force) {
     const m = new Map(); for (const [a, l] of by) { const e = latestValid(l); if (e) m.set(a, e.created_at); }
     if (!m.size && F?.list?.size) throw new Error("empty"); // los relés no contestan: se queda lo guardado
     fol[pk] = { done: true, list: m, capped: by.size >= FOL_MAX, at: Date.now() };
-    LS.set(P + "fol:" + pk, { at: fol[pk].at, capped: fol[pk].capped, list: [...m] });
+    kvSave("fol:" + pk, { at: fol[pk].at, capped: fol[pk].capped, list: [...m] });
   } catch { fol[pk] = F?.list?.size ? { ...F, loading: false, done: true, stale: true } : { done: true, failed: true, list: new Map() }; }
   render();
 }
@@ -917,7 +909,7 @@ const pInitial = pk => esc(personName(pk).replace("@", "").slice(0, 1).toUpperCa
 const pAv = (pk, cls = "") => {
   const a = st.accounts.find(x => x.pubkey === pk); if (a) return avatar(a, cls);
   const pic = photosOn() ? people[pk]?.picture : null;
-  return `<span class="av ${cls}">${pInitial(pk)}${pic ? `<img src="${esc(encodeURI(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
+  return `<span class="av ${cls}">${pInitial(pk)}${pic ? `<img src="${esc(encodeURI(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-rm>` : ""}</span>`;
 };
 const personRow = (k, p) => `<div class="row prow"><button class="rowmain" data-a="go" data-x='${J({ v: "person", pk: p.pk })}'>${pAv(p.pk)}<span class="t"><div class="n">${personHtml(p.pk).replace(/ <span class="muted">· [^<]*✓<\/span>/, "")}</div><div class="m">${people[p.pk]?.nip05 ? esc(people[p.pk].nip05.replace(/^_@/, "")) + (personNip05(p.pk) ? " ✓" : " " + T("pp_nip_unchecked")) : T("pp_no_nip")} · ${relTag(k, p)}</div></span></button><a class="rowic" href="${esc(npubUri(p.pk))}" title="${T("pp_open_app")}" aria-label="${T("pp_open_app")}">${ic("open")}</a></div>`;
 function peopleView(sn, r) {
@@ -970,7 +962,7 @@ function personView(sn, r) {
   const mine = followsSet(), theirs = followersOf(), p = people[pk] || {}, n = theirFollows[pk], withMe = sn.act?.done ? actWith(sn, pk) : [], rl = relaysOf[pk];
   const rel = mine.has(pk) && theirs.has(pk) ? T("pp_mutual_long") : mine.has(pk) ? T("pp_you_follow") : theirs.has(pk) ? T("pp_follows_you") : "";
   const web = safeUrl(p.website), ib = (i, t, tag) => tag.replace("%", `class="pib" title="${t}" aria-label="${t}"`).replace("$", ic(i));
-  const banner = photosOn() && /^https:\/\//i.test(p.banner || "") ? `<img src="${esc(encodeURI(p.banner))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  const banner = photosOn() && /^https:\/\//i.test(p.banner || "") ? `<img src="${esc(encodeURI(p.banner))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-rm>` : "";
   let h = `<div class="pbanner">${banner}</div><div class="pprof">${pAv(pk, "xl")}
     <div class="pname">${esc(personName(pk))}</div>
     <div class="small muted">${p.nip05 ? esc(p.nip05.replace(/^_@/, "")) + (personNip05(pk) ? " ✓" : " " + T("pp_nip_unchecked")) + " · " : ""}<span class="mono">${esc(shortNpub(pk))}</span></div>
@@ -991,7 +983,10 @@ const fmtDay = sec => new Date(sec * 1000).toLocaleDateString(lang, { day: "2-di
 // Restaurar siempre enseña qué cambia; firma una lista nueva (la actual va antes a la papelera); solo lectura: ver, no restaurar.
 const FV_MAX = 20;
 const myFollows = () => (actOf()?.folders.account || []).find(e => e.kind === 3) || null;
-const devVersions = pk => LS.get(P + "fver:" + pk, []);
+// Versiones guardadas a mano en el dispositivo (IndexedDB, TAN-014); en memoria mientras la app está abierta
+const fverCache = {};
+const devVersions = pk => { if (!(pk in fverCache)) { fverCache[pk] = []; kvLoad("fver:" + pk, []).then(l => { fverCache[pk] = l || []; render(); }); } return fverCache[pk]; };
+const setDevVersions = (pk, l) => { fverCache[pk] = l; kvSave("fver:" + pk, l); };
 const fvState = {};
 function followVersions() {
   const pk = acc()?.pubkey, cur0 = myFollows(), m = new Map();
@@ -1070,7 +1065,7 @@ function bolt11Sats(inv) {
   const m = /^ln(?:bcrt|bc|tbs|tb)(\d+)([munp]?)1/i.exec(String(inv || "").trim()); if (!m) return null;
   const d = { m: 1e5, u: 100, n: 0.1, p: 1e-4 }[m[2].toLowerCase()] ?? 1e8; return Math.floor(+m[1] * d);
 }
-function parseZapsIn(receipts, pk) {
+function parseZapsIn(receipts, pk, server = null) {
   const seen = new Set(), out = [];
   for (const rc of receipts) {
     if (seen.has(rc.id) || rc.kind !== 9735 || !rc.tags.some(t => t[0] === "p" && t[1] === pk) || !N.verify(rc)) continue;
@@ -1080,16 +1075,34 @@ function parseZapsIn(receipts, pk) {
     const rp = (req?.tags || []).filter(t => t[0] === "p").map(t => t[1]);
     if (rp.length && !rp.includes(pk)) continue;
     const sats = bolt11Sats(tag(rc, "bolt11")) ?? Math.floor(+((req?.tags || []).find(t => t[0] === "amount")?.[1] || 0) / 1000);
-    out.push({ id: rc.id, at: rc.created_at, sats: sats || 0, from: req && N.verify(req) ? req.pubkey : null, msg: String(req?.content || "").trim().slice(0, 500), note: tag(rc, "e") || (req?.tags || []).find(t => t[0] === "e")?.[1] || null, rc });
+    out.push({ id: rc.id, at: rc.created_at, sats: sats || 0, from: req && N.verify(req) ? req.pubkey : null, msg: String(req?.content || "").trim().slice(0, 500), note: tag(rc, "e") || (req?.tags || []).find(t => t[0] === "e")?.[1] || null, rc, checked: !!server && rc.pubkey === server });
   }
   return out.sort((a, b) => b.at - a.at);
 }
 const zinTotals = l => { const since = Date.now() / 1000 - 30 * 86400; return [l.filter(z => z.at >= since).reduce((t, z) => t + z.sats, 0), l.reduce((t, z) => t + z.sats, 0)]; };
+const lnurlUrl = a => { const m = /^([a-z0-9._+-]+)@([a-z0-9.-]+\.[a-z]{2,})$/i.exec(String(a || "").trim()); return m ? `https://${m[2].toLowerCase()}/.well-known/lnurlp/${m[1]}` : null; };
+/** NIP-57: «nostrPubkey» del servidor LNURL (si «allowsNostr»); null si no se puede saber. */
+async function lnServerKey(lud16) {
+  const u = lnurlUrl(lud16); if (!u) return null;
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(u, { signal: ctl.signal, credentials: "omit", referrerPolicy: "no-referrer" }); if (!r.ok) return null;
+    const txt = await r.text(); if (txt.length > 65536) return null;
+    const o = JSON.parse(txt), k = String(o.nostrPubkey || "").toLowerCase();
+    return o.allowsNostr === true && /^[0-9a-f]{64}$/.test(k) ? k : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
 async function loadZapsIn(pk, force) {
   if (!pk || (zin[pk] && !force)) return;
   zin[pk] = { loading: true, list: zin[pk]?.list || [] };
   const sn = snap(), relays = [...new Set([...(sn?.relays || []), ...appRelays()])];
-  try { zin[pk] = { done: true, list: parseZapsIn(await N.query(relays, [{ kinds: [9735], "#p": [pk], limit: 2000 }], 8000), pk) }; }
+  try {
+    const evs = await N.query(relays, [{ kinds: [9735], "#p": [pk], limit: 2000 }, { kinds: [0], authors: [pk], limit: 3 }], 8000);
+    // TAN-017: la clave del servidor Lightning de la dirección (lud16) actual de la cuenta, para comprobar los recibos
+    const k0 = evs.filter(e => e.kind === 0 && e.pubkey === pk && N.verify(e)).sort((a, b) => b.created_at - a.created_at)[0];
+    let lud16 = null; try { lud16 = String(JSON.parse(k0?.content || "{}").lud16 || ""); } catch {}
+    zin[pk] = { done: true, list: parseZapsIn(evs.filter(e => e.kind === 9735), pk, await lnServerKey(lud16)) };
+  }
   catch { zin[pk] = { done: true, failed: true, list: [] }; }
   render();
 }
@@ -1107,13 +1120,14 @@ function zapsInView(sn, r) {
     const ref = z.note ? refs.get(z.note) || actEv(z.note) : null;
     const who = z.from ? personHtml(z.from) : `<b>${T("zi_anon")}</b>`;
     const quote = ref ? `<div class="quote small">${esc(plain(ref.content).slice(0, 160))}</div>` : "";
-    const body = `<span class="t"><div class="small">${who} · <b>${z.sats.toLocaleString(lang)} sats</b></div>${quote}${z.msg ? `<div class="evtxt">${esc(plain(z.msg))}</div>` : ""}<div class="m">${esc(ago(z.at))}</div></span>`;
+    const body = `<span class="t"><div class="small">${who} · <b>${z.sats.toLocaleString(lang)} sats</b></div>${quote}${z.msg ? `<div class="evtxt">${esc(plain(z.msg))}</div>` : ""}<div class="m">${esc(ago(z.at))}${z.checked ? "" : ` · <span class="zunchk">${T("zi_unchecked")}</span>`}</div></span>`;
     return z.from ? `<button class="row evd zrow" data-a="go" data-x='${J({ v: "person", pk: z.from })}'>${pAv(z.from)}${body}</button>` : `<div class="row evd zrow"><span class="av">?</span>${body}</div>`;
   }).join("");
   if (Z.list.length > LIM) h += `<button class="btn t" style="margin:8px" data-a="actmore">${T("act_more", Z.list.length - LIM)}</button>`;
-  return h + `<p class="small muted" style="padding:10px">${T("zi_note")}</p>`;
+  return h + `<p class="small muted" style="padding:10px 10px 0">${T("zi_check_note")}</p><p class="small muted" style="padding:10px">${T("zi_note")}</p>`;
 }
-const csvCell = v => /[",\n;]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+// TAN-017: lo que empieza por = + - @ o tabulador lleva «'» delante (que la hoja de cálculo no lo tome por fórmula)
+const csvCell = v0 => { const v = /^[=+\-@\t\r]/.test(v0) ? "'" + v0 : v0; return /[",\n;]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
 /** Cuándo y con qué app (va al pie de cada evento). */
 const whenApp = e => esc(ago(e.created_at)) + (clientOf(e) ? " · " + esc(clientOf(e)) : "");
 /** Línea «quién y a quién» de cada evento (sin la fecha: [tail] la añade si se pide). */
@@ -1336,6 +1350,8 @@ function relaysTab(sn, r) {
   const f = r.f || "all", all = [...new Set([...sn.relays, ...appRelays()])];
   const shown = all.filter(u => { const i = st.info[u]; return f === "all" || (f === "paid" && paidOf(i)) || (f === "auth" && i?.auth === true) || (f === "nodel" && delOf(i) === false) || (f === "down" && sn.relays.includes(u) && !sn.reached.has(u)) || (f === "low" && (ratingOf(signalsOf(u))?.stars ?? 5) <= 2); });
   let h = `<div class="sec">${T("rt_title")}</div><p class="small muted" style="padding:0 10px">${T(sn.act?.done ? "rt_note" : "rt_note_loading")}</p>`;
+  // TAN-017: solo se leen los 6 primeros de la lista NIP-65; se dice cuando hay más
+  if (sn.own?.size > 6) h += `<p class="small muted" id="used6" style="padding:0 10px">${T("rt_used6", sn.own.size)}</p>`;
   h += `<div class="chips filters scroll">${FILTERS.map(([k, l]) => `<button class="${k === f ? "on" : ""}" data-a="rfilter" data-x="${k}">${T(l)}</button>`).join("")}</div>`;
   if (!shown.length) h += `<p class="muted" style="padding:10px">${T("ri_empty_filter")}</p>`;
   h += shown.map(u => {
@@ -1469,11 +1485,6 @@ function baseOf(e) {
 }
 const susState = pk => LS.get(P + "sus." + pk, { ok: {}, base: {} });
 const susSave = (pk, s) => LS.set(P + "sus." + pk, s);
-function susRemember(pk, events) {
-  const s = susState(pk); let ch = false;
-  for (const k of [0, 3, 10002]) { if (s.base[k]) continue; const e = events.filter(x => x.kind === k && x.pubkey === pk).sort((a, b) => b.created_at - a.created_at)[0]; if (e) { s.base[k] = baseOf(e); ch = true; } }
-  if (ch) susSave(pk, s);
-}
 function susNotices(sn) {
   if (!sn.act?.done) return [];
   const pk = sn.pubkey, mine = [...sn.act.events.values()].filter(e => e.pubkey === pk), s = susState(pk), since = Math.floor(Date.now() / 1000) - SUS.RECENT, out = [];
@@ -1992,14 +2003,18 @@ function eventsOf(key) {
   return ev;
 }
 
+// TAN-017 (CSP sin código en línea): una foto que no carga se quita (antes con un «onerror» en el HTML)
+document.addEventListener("error", e => { if (e.target?.tagName === "IMG" && e.target.hasAttribute("data-rm")) e.target.remove(); }, true);
+
 // ---------- Papelera (IndexedDB; solo en este navegador) ----------
 const DB = {
   db: null,
   open() {
     return this.db ||= new Promise((ok, ko) => {
       // v2: «events» = copia de la actividad firmada de cada cuenta (tal cual; lo privado sigue cifrado), para «solo en caché»
-      const r = indexedDB.open(P + "db", 2);
-      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("trash")) d.createObjectStore("trash", { keyPath: "id" }); if (!d.objectStoreNames.contains("events")) d.createObjectStore("events", { keyPath: "id" }); };
+      // v3 (TAN-014): «kv» = personas, «Te siguen» y versiones de la lista, que antes iban en localStorage (lo comparte con Usus)
+      const r = indexedDB.open(P + "db", 3);
+      r.onupgradeneeded = () => { const d = r.result; for (const [n, k] of [["trash", "id"], ["events", "id"], ["kv", "k"]]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k }); };
       r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
     });
   },
@@ -2011,7 +2026,20 @@ const DB = {
   put(item) { return this.tx("readwrite", s => s.put(item)); },
   del(id) { return this.tx("readwrite", s => s.delete(id)); },
   clear() { return this.tx("readwrite", s => s.clear()); },
+  kvGet(k) { return this.tx("readonly", s => s.get(k), "kv").then(x => x?.v); },
+  kvSet(k, v) { return this.tx("readwrite", s => s.put({ k, v }), "kv"); },
+  kvDel(k) { return this.tx("readwrite", s => s.delete(k), "kv"); },
+  evDelPk(pk) { return this.evAll(pk).then(l => this.evDel(l.map(e => e.id))); },
 };
+/** Lo de localStorage que pasa a IndexedDB (TAN-014): se mueve una vez y se borra de localStorage. */
+async function kvLoad(k, d) {
+  try {
+    const old = LS.get(P + k, undefined);
+    if (old !== undefined) { await DB.kvSet(k, old); LS.del(P + k); return old; }
+    const v = await DB.kvGet(k); return v === undefined ? d : v;
+  } catch { return LS.get(P + k, d); }
+}
+const kvSave = (k, v) => DB.kvSet(k, v).catch(() => {});
 let trashCache = [];
 const loadTrash = async () => { try { trashCache = await DB.all(); } catch { trashCache = []; } };
 async function toTrash(pubkey, label, events, id) {
@@ -2335,6 +2363,13 @@ function addAccount(a) {
 function setActive(pk) {
   st.sel = null; if (pk === st.active) return; st.active = pk; saveAccounts(); st.route = [{ v: "home" }]; st.q = ""; render(); if (!st.snaps[pk]) refresh(); else refresh(); }
 function removeAccount(pk) {
+  // TAN-014: se borra lo suyo de este navegador (perfil, «Te siguen», versiones de su lista, avisos, estadísticas y su
+  // actividad guardada); la papelera se queda, como dice el texto
+  delete st.profiles[pk]; LS.set(P + "profiles", st.profiles);
+  ["leak." + pk, "sus." + pk, "fol:" + pk, "fver:" + pk].forEach(k => LS.del(P + k));
+  DB.kvDel("fol:" + pk).catch(() => {}); DB.kvDel("fver:" + pk).catch(() => {}); DB.evDelPk(pk).catch(() => {});
+  delete fol[pk]; delete fverCache[pk]; folRead.delete(pk);
+  const rs = Stats.get(); delete rs.had[pk]; for (const r in rs.lost) for (const a in rs.lost[r]) if (a.includes(":" + pk + ":")) delete rs.lost[r][a]; Stats.save();
   N.forget(pk); st.accounts = st.accounts.filter(a => a.pubkey !== pk);
   delete st.snaps[pk]; Object.keys(st.opened).forEach(k => k.startsWith(pk + "|") && delete st.opened[k]);
   if (st.active === pk) st.active = st.accounts[0]?.pubkey || null;
@@ -2343,12 +2378,11 @@ function removeAccount(pk) {
 /** Amber en la web: Tansu crea un enlace nostrconnect:// que abre Amber; Amber responde por relays (NIP-46). */
 let ncAbort = null;
 async function loginAmber() {
-  let uri = "";
   dialog(`<h3>${T("login_amber")}</h3><div class="busy"><div class="spin"></div><div>${T("nc_waiting")}</div></div>
     <div class="acts"><button class="btn" data-a="nccancel">${T("cancel")}</button><a id="nc-open" class="btn p" href="#">${T("nc_open")}</a></div>`);
   const ctl = ncAbort = new AbortController();
   try {
-    const r = await N.nostrConnect(u => { uri = u; const l = $("#nc-open"); if (l) l.href = u; try { location.href = u; } catch {} }, onAuth, ctl.signal);
+    const r = await N.nostrConnect(u => { const l = $("#nc-open"); if (l) l.href = u; try { location.href = u; } catch {} }, onAuth, ctl.signal);
     if (ctl.signal.aborted) return;
     addAccount({ pubkey: r.pubkey, method: "amber", bp: r.bp, sk: r.sk });
   } catch {
@@ -2848,9 +2882,9 @@ const ACT = {
   fdevice() {
     closeLayer(); const e = myFollows(), pk = acc().pubkey; if (!e) return toast(T("fv_none_current"));
     const l = devVersions(pk).filter(x => x.id !== e.id); l.unshift(e);
-    LS.set(P + "fver:" + pk, l.sort((a, b) => b.created_at - a.created_at).slice(0, FV_MAX)); toast(T("fv_saved_device")); render();
+    setDevVersions(pk, l.sort((a, b) => b.created_at - a.created_at).slice(0, FV_MAX)); toast(T("fv_saved_device")); render();
   },
-  fvforget(el) { const pk = acc().pubkey; LS.set(P + "fver:" + pk, devVersions(pk).filter(x => x.id !== el.dataset.x)); toast(T("fv_forgot")); back(); },
+  fvforget(el) { const pk = acc().pubkey; setDevVersions(pk, devVersions(pk).filter(x => x.id !== el.dataset.x)); toast(T("fv_forgot")); back(); },
   fvall() { cur().all = true; render(); },
   fvrestore(el) {
     const r = cur(), mode = el.dataset.x, cur0 = myFollows(), v = r.id === "file" ? st.fvFile : followVersions().find(x => x.ev.id === r.id)?.ev; if (!v) return;

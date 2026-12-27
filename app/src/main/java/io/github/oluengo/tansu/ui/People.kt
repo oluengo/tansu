@@ -512,10 +512,11 @@ internal fun ZapsInScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit) 
                     Text((z.from?.let { personLabel(c, it) } ?: stringResource(R.string.zi_anon)) + " · " + "%,d sats".format(z.sats), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (ref != null) Quote(c, ref)
                     if (z.message.isNotEmpty()) Text(plainText(c, z.message), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text(ago(ctx, z.at), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+                    Text(ago(ctx, z.at) + (if (z.checked) "" else " · " + stringResource(R.string.zi_unchecked)), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
+        item { Text(stringResource(R.string.zi_check_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 10.dp)) }
         item { Text(stringResource(R.string.zi_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp)) }
     }
 }

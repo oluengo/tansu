@@ -23,7 +23,20 @@ class PeopleTest {
         val row = People.csvRow(a, p, false, "mutual")
         assertTrue(row.startsWith("ana,Ana,npub1")); assertTrue(row.contains(",Dev nostr,https://x/a.png,,ana.example,ana@getalby.com,mutual,2025-12-17"))
         assertEquals("\"a,\"\"b\"\"\"", People.csvCell("a,\"b\""))
+        assertEquals("'=HYPERLINK(1)", People.csvCell("=HYPERLINK(1)")); assertEquals("'+1", People.csvCell("+1")); assertEquals("'@x", People.csvCell("@x"))
+        assertEquals("'-2", People.csvCell("-2")); assertEquals("\"'=a,b\"", People.csvCell("=a,b")); assertEquals("ana", People.csvCell("ana"))
         assertEquals(13, People.CSV_HEAD.split(",").size)
+    }
+
+    /** TAN-014: un perfil o lista NIP-65 sin firma válida no cuenta, aunque sea más reciente. */
+    @Test fun soloFirmados() {
+        val good = EventSigning.sign(0, emptyList(), """{"name":"buena"}""", me, 100)
+        val fake = good.copy(createdAt = 200, content = """{"name":"falsa"}""")
+        assertEquals("buena", Vault.latestSigned(listOf(fake, good))[pk]?.let { People.profile(it).name })
+        assertNull(Vault.latestSigned(listOf(fake))[pk])
+        val r1 = EventSigning.sign(10002, listOf(listOf("r", "wss://a.io")), "", me, 100)
+        val r2 = r1.copy(createdAt = 300, tags = listOf(listOf("r", "wss://malo.io")))
+        assertEquals(r1, Vault.latestSigned(listOf(r2, r1))[pk])
     }
 
     @Test fun relesQueUsa() {

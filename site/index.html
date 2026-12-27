@@ -236,7 +236,7 @@ footer a { color: var(--muted); }
 		</div>
 		<div class="card rel" data-repo="oluengo/tansu">
 			<div class="rel-top">
-				<div><div class="rel-k">Latest release</div><div class="rel-v"><a id="relTag" href="https://github.com/oluengo/tansu/releases/latest">See it on GitHub</a> <a id="relDate" href="https://github.com/oluengo/tansu/releases/latest"></a></div></div>
+				<div><div class="rel-k">Latest release</div><div class="rel-v"><a id="relTag" href="https://github.com/oluengo/tansu/releases/latest">See it on GitHub</a> <a id="relDate" href="https://github.com/oluengo/tansu/releases/latest" hidden></a></div></div>
 				<a class="btn " id="relApk" href="https://github.com/oluengo/tansu/releases/latest"><svg class="dlb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="relApkLabel">Download APK</span></a>
 			</div>
 			<dl class="rel-dl">
@@ -396,7 +396,7 @@ document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click"
 		.then(rel => {
 			const pick = re => (rel.assets || []).find(a => re.test(a.name));
 			if ($("relTag")) { $("relTag").textContent = rel.tag_name; $("relTag").href = rel.html_url; }
-			if ($("relDate") && rel.published_at) { $("relDate").href = rel.html_url; $("relDate").textContent = "· " + new Date(rel.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
+			if ($("relDate") && rel.published_at) { $("relDate").href = rel.html_url; $("relDate").textContent = "· " + new Date(rel.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); $("relDate").hidden = false; }
 			const apk = pick(/\.apk$/i);
 			if (apk && $("relApk")) {
 				$("relApk").href = apk.browser_download_url;

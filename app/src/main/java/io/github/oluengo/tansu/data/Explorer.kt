@@ -718,6 +718,19 @@ class Explorer(
         }
     }
 
+    /** NIP-57: «nostrPubkey» del servidor LNURL de una dirección Lightning (null si no se puede saber). */
+    private suspend fun lnServerKey(lud16: String?): String? = withContext(Dispatchers.IO) {
+        val url = io.github.oluengo.tansu.data.ZapsIn.lnurlUrl(lud16) ?: return@withContext null
+        val c = http ?: return@withContext null
+        runCatching {
+            c.newBuilder().callTimeout(6, java.util.concurrent.TimeUnit.SECONDS).build().newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r ->
+                val src = r.body?.source() ?: return@use null
+                if (!r.isSuccessful || src.request(64L * 1024 + 1)) return@use null
+                io.github.oluengo.tansu.data.ZapsIn.serverKey(src.buffer.readUtf8())
+            }
+        }.getOrNull()
+    }
+
     private suspend fun checkNip05(pk: String, nip05: String): Boolean = withContext(Dispatchers.IO) {
         val m = Regex("""^([^@\s]+)@([a-z0-9.-]+\.[a-z]{2,})$""", RegexOption.IGNORE_CASE).matchEntire(nip05) ?: return@withContext false
         val c = http ?: return@withContext false
@@ -831,8 +844,12 @@ class Explorer(
         val relays = (st.snapshot?.relays.orEmpty() + RelayPool.DEFAULT).distinct()
         scope.launch {
             try {
-                val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(9735), tags = mapOf("p" to listOf(pk)), limit = 2000)), 8000)
-                val l = cpu { io.github.oluengo.tansu.data.ZapsIn.parse(evs, pk) }
+                val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(9735), tags = mapOf("p" to listOf(pk)), limit = 2000),
+                    io.github.oluengo.tansu.nostr.Filter(kinds = listOf(0), authors = listOf(pk), limit = 3)), 8000)
+                // TAN-017: la clave del servidor Lightning de la dirección (lud16) actual de la cuenta, para comprobar los recibos
+                val lud16 = Vault.latestSigned(evs.filter { it.kind == 0 && it.pubkey == pk })[pk]?.let { People.profile(it).lud16 }
+                val server = lnServerKey(lud16)
+                val l = cpu { io.github.oluengo.tansu.data.ZapsIn.parse(evs.filter { it.kind == 9735 }, pk, server) }
                 _state.update { it.copy(zapsIn = it.zapsIn + (pk to l)) }
             } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 _state.update { it.copy(zapsIn = it.zapsIn + (pk to emptyList()), zapsInFailed = it.zapsInFailed + pk) }

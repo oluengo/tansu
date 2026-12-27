@@ -333,6 +333,8 @@ fun RelaysScreen(c: AppContainer, snap: Snapshot, refreshing: Boolean) {
             item {
                 Section(stringResource(R.string.rt_title))
                 Text(stringResource(if (snap.activity != null) R.string.rt_note else R.string.rt_note_loading), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
+                // TAN-017: solo se leen los 6 primeros de la lista NIP-65; se dice cuando hay más
+                if (snap.own.size > 6) Text(stringResource(R.string.rt_used6, snap.own.size), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
                 Text(stringResource(R.string.ri_list_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RelayFilter.entries.forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(stringResource(f.label)) }) }

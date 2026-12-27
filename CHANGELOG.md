@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Usus copies in parts: Tansu reads and writes the new format with a set id (USU-016); an interrupted save now says so, loose parts are no longer shown as a copy and can be deleted with «Delete leftovers», and copying over an existing copy sends it to the trash first (TAN-012).
+- Web: profile photos and banners can no longer inject styles (TAN-011).
+- Privacy: in the web, people's profiles, «Followers» and the follow-list versions you save are now kept in IndexedDB instead of localStorage (moved once, on their own). Removing an account also removes its profile, warnings, «Followers», saved versions, cached activity and relay statistics from this browser; the trash stays (TAN-014).
+- Android: profiles and NIP-65 relay lists without a valid signature are ignored (TAN-014).
+- Zaps received: each receipt is checked against the Lightning server of the account's current address (lud16, NIP-57 «nostrPubkey»); the others say «unverified» (TAN-017).
+- Relays: if your NIP-65 list has more than 6 relays, it says that Tansu uses the first 6 plus its own (TAN-017).
+- .csv export: a cell that starts with = + - @ or a tab gets a «'» in front, so spreadsheets do not run it as a formula (TAN-017).
+- Android: a relay NOTICE before the OK is no longer taken as a rejection (TAN-017).
+- Web and /tansu/e/: Content Security Policy with no inline code (TAN-017). Landing and /tansu/e/: small accessibility fixes (TAN-014).
+
 ## [0.5.6]
 
 - Zaps received: Activity › Interactions › «Zaps received», with who sent each one (or «Anonymous»), how many sats, their message, the note it went to and the totals (last 30 days and all). Read from the zap receipts (kind 9735) with your npub on your relays and Tansu's; only to look at (they are not yours, so they are not exported or copied).

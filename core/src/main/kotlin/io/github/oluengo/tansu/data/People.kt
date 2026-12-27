@@ -94,7 +94,11 @@ object People {
 
     const val CSV_HEAD = "name,display_name,npub,pubkey_hex,nip05,nip05_ok,about,picture,banner,website,lud16,relation,profile_date"
 
-    fun csvCell(v: String): String = if (Regex("[\",\n;]").containsMatchIn(v)) "\"" + v.replace("\"", "\"\"") + "\"" else v
+    /** Celda CSV. TAN-017: lo que empieza por = + - @ o tabulador lleva «'» delante, para que una hoja de cálculo no lo tome por fórmula. */
+    fun csvCell(v0: String): String {
+        val v = if (v0.isNotEmpty() && v0[0] in "=+-@\t\r") "'$v0" else v0
+        return if (Regex("[\",\n;]").containsMatchIn(v)) "\"" + v.replace("\"", "\"\"") + "\"" else v
+    }
 
     fun csvRow(pk: String, p: Profile?, nip05ok: Boolean, relation: String): String = listOf(
         p?.name.orEmpty(), p?.displayName.orEmpty(), Nip19.hexToNpub(pk), pk, p?.nip05?.removePrefix("_@").orEmpty(),

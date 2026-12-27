@@ -80,4 +80,36 @@ class WriteRelayTest {
             catch (e: VaultException) { assertEquals(VaultException.Reason.OFFLINE, e.reason) }
         } finally { runCatching { server.shutdown() } }
     }
+
+    /** TAN-017: un NOTICE antes del OK no es un rechazo; si no llega el OK, el motivo es el del NOTICE. */
+    private fun noticeRelay(thenOk: Boolean): MockWebServer {
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    val a = NostrJson.parseToJsonElement(text) as JsonArray
+                    if (a[0].toString() == "\"EVENT\"") {
+                        val e = Event.fromJson(a[1])!!
+                        webSocket.send("[\"NOTICE\",\"slow down\"]")
+                        if (thenOk) webSocket.send("[\"OK\",\"${e.id}\",true,\"\"]")
+                    }
+                }
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
+            })
+        }
+        server.start(java.net.InetAddress.getByName("127.0.0.1"), 0)
+        return server
+    }
+
+    @Test fun noticeNoEsRechazo() = runBlocking {
+        val e = crypto.sign(Event("", crypto.pubkey, 1, 1, emptyList(), "x"))
+        val ok = noticeRelay(true); val no = noticeRelay(false)
+        try {
+            val pool = RelayPool(OkHttpClient())
+            val r1 = pool.publishDetailed(listOf("ws://127.0.0.1:${ok.port}"), e, 3_000).single()
+            assertTrue("NOTICE y luego OK: aceptado", r1.ok)
+            val r2 = pool.publishDetailed(listOf("ws://127.0.0.1:${no.port}"), e, 1_500).single()
+            assertTrue(!r2.ok); assertEquals("slow down", r2.reason)
+        } finally { runCatching { ok.shutdown() }; runCatching { no.shutdown() } }
+    }
 }

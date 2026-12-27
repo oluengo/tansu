@@ -37,4 +37,19 @@ class ZapsInTest {
         // Firma del recibo que no vale: fuera
         assertEquals(emptyList<ZapsIn.Zap>(), ZapsIn.parse(listOf(a.copy(tags = a.tags + listOf(listOf("x", "y")))), me))
     }
+
+    /** TAN-017: solo cuenta como comprobado si lo firma el servidor de la dirección Lightning de la cuenta. */
+    @Test fun comprobados() {
+        val lnsPk = EventSigning.sign(1, emptyList(), "", lns, 1).pubkey
+        val good = zap(200, "lnbc210n1p", null)
+        val fake = EventSigning.sign(9735, good.tags, "", sk(0x55), 201)
+        val l = ZapsIn.parse(listOf(good, fake), me, server = lnsPk)
+        assertEquals(listOf(false, true), l.map { it.checked })
+        assertEquals(listOf(false), ZapsIn.parse(listOf(good), me).map { it.checked })
+        assertEquals("https://getalby.com/.well-known/lnurlp/ana", ZapsIn.lnurlUrl(" ana@GetAlby.com "))
+        assertNull(ZapsIn.lnurlUrl("no es"))
+        assertEquals(lnsPk, ZapsIn.serverKey("""{"allowsNostr":true,"nostrPubkey":"$lnsPk","callback":"x"}"""))
+        assertNull(ZapsIn.serverKey("""{"allowsNostr":false,"nostrPubkey":"$lnsPk"}"""))
+        assertNull(ZapsIn.serverKey("no json"))
+    }
 }

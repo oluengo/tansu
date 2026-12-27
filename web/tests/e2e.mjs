@@ -70,7 +70,7 @@ const ACTIVITY = [n1, n2, n3, n4, zinRc,
   ev(7, [["e", "ab".repeat(32)], ["p", "ee".repeat(32)]], "+", T0 - 100),
   ev(5, [["e", "dd".repeat(32)], ["k", "1"]], "", T0 - 200),
   ev(4, [["p", "ee".repeat(32)]], "c2VjcmV0?iv=aXY=", T0 - 300),
-  ev(0, [], JSON.stringify({ name: "Prueba" }), T0 - 400),
+  ev(0, [], JSON.stringify({ name: "Prueba", lud16: "prueba@ln.example" }), T0 - 400),
   ev(1018, [["e", "ab".repeat(32)]], "", T0 - 600),
   finalizeEvent({ kind: 9735, created_at: T0 - 490, tags: [["p", "ee".repeat(32)], ["P", PK], ["description", JSON.stringify(zr)]], content: "" }, LNS),
   finalizeEvent({ kind: 1, created_at: T0 - 1000, tags: [["e", n1.id], ["p", PK]], content: "Me gusta mucho, más legible" }, F1),
@@ -125,11 +125,17 @@ await new Promise(r => setTimeout(r, 800));
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
 let failed = 0;
 const idle = async pg => { await pg.waitForTimeout(150); await pg.waitForSelector("#busy", { state: "detached", timeout: 15000 }); };
+const cspHits = [];
 const ok = (cond, msg) => { console.log((cond ? "✓ " : "✗ ") + msg); if (!cond) failed++; };
 try {
   const ctx = await browser.newContext({ locale: "es-ES", viewport: { width: 400, height: 860 } });
   await ctx.addInitScript({ content: readFileSync(path.join(WEB, "tests/mock.js"), "utf8") + `;window.nostr = Mock.makeExt("${SK}"); window.__TANSU_LEAK_SERVICE = "${LEAKPK}"; window.__TANSU_HTTPS = true;` });
   await ctx.addInitScript({ content: `if (!localStorage.getItem("__seed")) localStorage.setItem("__seed", ${JSON.stringify(JSON.stringify(seed))});` });
+  // TAN-017: servidor LNURL de la dirección Lightning de la cuenta (firma los recibos con LNS)
+  await ctx.route("https://ln.example/.well-known/lnurlp/prueba", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ allowsNostr: true, nostrPubkey: getPublicKey(LNS), callback: "https://ln.example/cb" }) }));
+  // TAN-017: la CSP no puede bloquear nada de lo que usa la app (se apunta cada aviso)
+  ctx.on("page", p => p.on("console", m => m.text().startsWith("CSP ") && cspHits.push(m.text())));
+  await ctx.addInitScript({ content: `document.addEventListener("securitypolicyviolation", e => { (window.__csp ||= []).push(e.violatedDirective + " " + e.blockedURI); console.log("CSP " + e.violatedDirective + " " + e.blockedURI); });` });
   await ctx.route("**/nostr.js", async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()) + FAKE() }); });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", e => { errors.push(e.message); console.log("ERROR JS: " + e.message + " " + (e.stack || "").split("\n").slice(1, 3).join(" ")); });
@@ -205,6 +211,10 @@ try {
   ok((await card("nos.lol")).includes("1 seguidos") && (await card("Damus")).includes("2 seguidos"), "seguidos que usan cada relay (NIP-65)");
   ok((await card("Damus")).includes("perdió 1") && await starsOf("Damus") <= 3 && await starsOf("Damus") >= 1, "damus perdió un dato: como mucho 3 estrellas");
   ok(!(await card("nos.lol")).includes("perdió"), "lo que borraste tú de nos.lol no cuenta como pérdida");
+  ok(await page.locator("#used6").count() === 0, "TAN-017: con 6 relés o menos en tu lista no sale el aviso");
+  await page.evaluate(() => { const sn = st.snaps[st.active]; sn.own0 = sn.own; sn.own = new Set([...Array(9)].map((_, i) => "wss://r" + i + ".example")); render(); });
+  ok((await page.locator("#used6").textContent()).includes("Tu lista NIP-65 tiene 9 relés: Tansu usa los 6 primeros"), "TAN-017: «tiene 9 relés: Tansu usa los 6 primeros»");
+  await page.evaluate(() => { const sn = st.snaps[st.active]; sn.own = sn.own0; render(); });
   ok(await starsOf("nos.lol") >= 4, "nos.lol: 4 o 5 estrellas (" + await starsOf("nos.lol") + ")");
   ok((await card("primal")).includes("sin datos suficientes") || await starsOf("primal") <= 2, "primal (no responde): sin estrellas o pocas");
   await page.click(".rcard:has-text('Damus')");
@@ -474,6 +484,7 @@ try {
   await page.screenshot({ path: "/tmp/web-10-ficha.png", fullPage: true });
   const ep = await ctx.newPage();
   await ep.route("**/tansu/e/", r => r.fulfill({ contentType: "text/html", body: readFileSync(path.join(WEB, "../site/e/index.html"), "utf8") }));
+  await ep.route("**/tansu/e/e.js", r => r.fulfill({ contentType: "text/javascript", body: readFileSync(path.join(WEB, "../site/e/e.js"), "utf8") }));
   await ep.route("**/tansu/app/nostr.js", r => r.fulfill({ contentType: "text/javascript", body: readFileSync(path.join(WEB, "nostr.js"), "utf8") + FAKE() }));
   await ep.goto("http://127.0.0.1:8099/tansu/e/" + link.slice(link.indexOf("#")));
   await ep.waitForSelector("text=Probando el nuevo diseño", { timeout: 15000 });
@@ -505,6 +516,9 @@ try {
   await page.waitForFunction(() => document.querySelector(".zrow")?.textContent.includes("@ana"), null, { timeout: 8000 }).catch(() => {});
   const zt = await page.locator("#app").textContent();
   ok(zt.includes("21 sats") && zt.includes("¡Buen post!") && zt.includes("@ana") && zt.includes("últimos 30 días") && (await page.locator(".zrow").count()) === 1, "zaps recibidos: de quién, cuántos sats, su mensaje y el total");
+  ok(!zt.includes("sin comprobar") && zt.includes("«Sin comprobar»: el recibo no lo firma"), "TAN-017: el recibo firmado por el servidor de tu dirección Lightning sale comprobado");
+  await page.evaluate(() => { const Z = zin[st.accounts[0].pubkey]; Z.list.push({ ...Z.list[0], id: "f".repeat(64), checked: false, msg: "falso" }); render(); });
+  ok(await page.locator(".zrow:has-text('falso') .zunchk").count() === 1, "TAN-017: un recibo de otro servidor sale «sin comprobar»");
   await page.click("button[aria-label='Volver']");
 
   await page.click(".bnav button[data-x=activity]");
@@ -530,7 +544,7 @@ try {
   const fj = JSON.parse(readFileSync(await dlj.path(), "utf8"));
   ok(fj.kind === 3 && fj.sig && fj.created_at === 1_700_000_000, "copia de la lista (.json): el evento firmado tal cual");
   await page.click("button[data-a=pmenu]"); await page.click("button[data-a=fdevice]");
-  ok(JSON.parse(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.includes("fver:"))?.[1] || "[]")).length === 1, "guardar esta versión en el dispositivo (a mano)");
+  ok((await page.evaluate(() => DB.kvGet("fver:" + st.accounts[0].pubkey)))?.length === 1 && !(await page.evaluate(() => Object.keys(localStorage).some(k => k.includes("fver:")))), "guardar esta versión en el dispositivo (a mano; IndexedDB, no localStorage)");
   await page.click(".chips.filters button:has-text('Todos')");
   await page.click(".prow:has-text('@ana') .rowmain");
   await page.waitForSelector(".pprof");
@@ -540,6 +554,7 @@ try {
   {
     const plink = await page.locator(".picons a[title='Ver perfil en la web']").getAttribute("href"), pp = await ctx.newPage();
     await pp.route("**/tansu/e/", r => r.fulfill({ contentType: "text/html", body: readFileSync(path.join(WEB, "../site/e/index.html"), "utf8") }));
+    await pp.route("**/tansu/e/e.js", r => r.fulfill({ contentType: "text/javascript", body: readFileSync(path.join(WEB, "../site/e/e.js"), "utf8") }));
     await pp.route("**/tansu/app/nostr.js", r => r.fulfill({ contentType: "text/javascript", body: readFileSync(path.join(WEB, "nostr.js"), "utf8") + FAKE() }));
     await pp.goto("http://127.0.0.1:8099/tansu/e/" + plink.slice(plink.indexOf("#")));
     await pp.waitForSelector(".card.pc .pb", { timeout: 15000 });
@@ -580,7 +595,20 @@ try {
   await page.waitForFunction(() => document.querySelectorAll(".prow").length === 2, null, { timeout: 8000 });
   ok((await page.locator("#app").textContent()).includes("Aproximado") && (await page.locator(".prow", { hasText: "no le sigues" }).count()) === 1, "Te siguen: aviso de aproximado y «no le sigues»");
   ok((await page.locator(".savedline").textContent()).includes("Guardado") && (await page.locator(".savedline button[data-a=folreload]").count()) === 1, "Te siguen: «Guardado hace … · Actualizar»");
-  ok(JSON.parse(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.includes("fol:"))?.[1] || "{}")).list?.length === 2, "Te siguen: guardado en el dispositivo");
+  ok((await page.evaluate(() => DB.kvGet("fol:" + st.accounts[0].pubkey)))?.list?.length === 2 && !(await page.evaluate(() => Object.keys(localStorage).some(k => k.includes("fol:") || k.endsWith(".people")))), "Te siguen y personas: guardados en IndexedDB, no en localStorage (TAN-014)");
+  // TAN-014: al quitar una cuenta se borra lo suyo (perfil, «Te siguen», versiones, avisos, estadísticas y actividad guardada)
+  {
+    const X = "cd".repeat(32);
+    const before = await page.evaluate(async X => {
+      st.accounts.push({ pubkey: X, method: "read" }); st.profiles[X] = { name: "otra" }; LS.set(P + "leak." + X, { at: 1 }); LS.set(P + "sus." + X, { ok: {} });
+      await DB.kvSet("fol:" + X, { at: 1, list: [] }); await DB.kvSet("fver:" + X, [{ id: "x" }]); await DB.evPut(X, [{ id: "e" + X.slice(0, 10), kind: 1, pubkey: X, created_at: 1, tags: [], content: "" }]);
+      Stats.get().had[X] = { r: 1 }; Stats.save();
+      return (await DB.evAll(X)).length;
+    }, X);
+    await page.evaluate(X => removeAccount(X), X); await page.waitForTimeout(300);
+    const left = await page.evaluate(async X => [st.profiles[X], LS.get(P + "leak." + X, null), LS.get(P + "sus." + X, null), await DB.kvGet("fol:" + X), await DB.kvGet("fver:" + X), (await DB.evAll(X)).length, Stats.get().had[X]], X);
+    ok(before === 1 && left.every(v => v == null || v === 0) && await page.evaluate(() => st.accounts.length === 1), "TAN-014: quitar una cuenta borra su perfil, avisos, «Te siguen», versiones, actividad y estadísticas");
+  }
   await page.waitForFunction(() => [...document.querySelectorAll(".chips.filters button")].some(b => b.textContent.includes("Posible spam · 1")), null, { timeout: 8000 }).catch(() => {});
   ok((await page.locator(".chips.filters").textContent()).includes("Posible spam · 1"), "Te siguen: «Posible spam · 1» (sin perfil y no le sigues)");
   await page.screenshot({ path: "/tmp/web-13-tesiguen.png", fullPage: true });
@@ -763,11 +791,13 @@ try {
   const ctx2 = await browser.newContext({ locale: "es-ES", userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile" });
   await ctx2.route("**/nostr.js", async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()) + FAKE() }); });
   // Restos de la versión anterior y un resultado en la URL: se tienen que borrar al abrir
-  await ctx2.addInitScript({ content: `if (!sessionStorage.getItem("x")) { sessionStorage.setItem("x", 1); localStorage.setItem("tansu.amber.res", JSON.stringify({ k: "TEXTO DESCIFRADO" })); localStorage.setItem("tansu.op", "{}"); }` });
+  await ctx2.addInitScript({ content: `if (!sessionStorage.getItem("x")) { sessionStorage.setItem("x", 1); localStorage.setItem("tansu.amber.res", JSON.stringify({ k: "TEXTO DESCIFRADO" })); localStorage.setItem("tansu.op", "{}"); localStorage.setItem("tansu.people", JSON.stringify({ ["ab".repeat(32)]: { name: "vieja", uname: "vieja" } })); }` });
   const p2 = await ctx2.newPage();
   await p2.goto("http://127.0.0.1:8099/?amber=abc&result=TEXTO%20DESCIFRADO");
   await p2.waitForSelector(".welcome");
   ok(await p2.evaluate(() => !localStorage.getItem("tansu.amber.res") && !localStorage.getItem("tansu.op") && !location.search), "borra restos de Amber por enlace y limpia la URL");
+  await p2.waitForTimeout(300);
+  ok(await p2.evaluate(async () => !localStorage.getItem("tansu.people") && (await DB.kvGet("people"))?.["ab".repeat(32)]?.name === "vieja" && people["ab".repeat(32)]?.name === "vieja"), "TAN-014: las personas pasan de localStorage a IndexedDB (una vez)");
   ok(await p2.locator("text=Añadir con Amber").count() === 1, "botón de Amber en Android");
   await p2.click("[data-a=loginamber]");
   await p2.waitForSelector("text=Esperando a Amber");
@@ -775,6 +805,7 @@ try {
   ok(href.startsWith("nostrconnect://") && href.includes("secret=") && href.includes("nip44_decrypt") && href.includes("relay="), "abre Amber con nostrconnect:// (NIP-46): " + href.slice(0, 40));
   ok(await p2.evaluate(() => Object.keys(localStorage).every(k => !/amber|op$/.test(k))), "no guarda nada de Amber en el navegador");
   await p2.click("[data-a=nccancel]");
+  ok(cspHits.length === 0, "TAN-017: la CSP no bloquea nada (app, /tansu/e/) " + cspHits.join(" | "));
   ok(errors.length === 0, "sin errores de JavaScript " + errors.join(" | "));
 } finally {
   await browser.close(); srv.kill();

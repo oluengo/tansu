@@ -10,7 +10,21 @@ import io.github.oluengo.tansu.nostr.EventSigning
  */
 object ZapsIn {
     /** [from]: quien paga (null si la petición no trae una firma válida: zap anónimo o roto). [note]: a qué evento va. */
-    data class Zap(val id: String, val at: Long, val sats: Long, val from: String?, val message: String, val note: String?)
+    /** [checked] (TAN-017): el recibo lo firma el servidor Lightning de la dirección (lud16) actual de la cuenta. */
+    data class Zap(val id: String, val at: Long, val sats: Long, val from: String?, val message: String, val note: String?, val checked: Boolean = false)
+
+    /** Dirección LNURL-pay de una dirección Lightning (ana@getalby.com → https://getalby.com/.well-known/lnurlp/ana). */
+    fun lnurlUrl(lud16: String?): String? {
+        val m = Regex("""^([a-z0-9._+-]+)@([a-z0-9.-]+\.[a-z]{2,})$""", RegexOption.IGNORE_CASE).matchEntire(lud16?.trim().orEmpty()) ?: return null
+        return "https://${m.groupValues[2].lowercase()}/.well-known/lnurlp/${m.groupValues[1]}"
+    }
+
+    /** Clave con la que firma los recibos el servidor (NIP-57: «nostrPubkey» si «allowsNostr»). */
+    fun serverKey(json: String): String? = runCatching {
+        val o = io.github.oluengo.tansu.nostr.NostrJson.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
+        val allows = (o["allowsNostr"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
+        (o["nostrPubkey"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.lowercase()?.takeIf { allows && Regex("^[0-9a-f]{64}$").matches(it) }
+    }.getOrNull()
 
     /** Sats de una factura BOLT11 (lnbc2500u1… → 250.000); null si no lleva importe. */
     fun bolt11Sats(inv: String?): Long? {
@@ -20,13 +34,13 @@ object ZapsIn {
         return btc.movePointRight(8).toLong()
     }
 
-    fun parse(receipts: Collection<Event>, pubkey: String, verify: (Event) -> Boolean = EventSigning::verify): List<Zap> =
+    fun parse(receipts: Collection<Event>, pubkey: String, server: String? = null, verify: (Event) -> Boolean = EventSigning::verify): List<Zap> =
         receipts.distinctBy { it.id }.mapNotNull { rc ->
             if (rc.kind != 9735 || rc.tagValues("p").none { it == pubkey } || !verify(rc)) return@mapNotNull null
             val req = rc.tag("description")?.let { Event.fromJson(it) }?.takeIf { it.kind == 9734 }
             if (req != null && req.tagValues("p").isNotEmpty() && pubkey !in req.tagValues("p")) return@mapNotNull null
             val sats = bolt11Sats(rc.tag("bolt11")) ?: req?.tag("amount")?.toLongOrNull()?.div(1000) ?: 0
-            Zap(rc.id, rc.createdAt, sats, req?.takeIf { verify(it) }?.pubkey, req?.content?.trim()?.take(500).orEmpty(), rc.tag("e") ?: req?.tag("e"))
+            Zap(rc.id, rc.createdAt, sats, req?.takeIf { verify(it) }?.pubkey, req?.content?.trim()?.take(500).orEmpty(), rc.tag("e") ?: req?.tag("e"), checked = server != null && rc.pubkey == server)
         }.sortedByDescending { it.at }
 
     /** Sats desde [since] (segundos) y de siempre. */

@@ -598,6 +598,8 @@
     <string name="zi_month">darrers 30 dies</string>
     <string name="zi_none">No hi ha zaps per a tu en aquests relés.</string>
     <string name="zi_anon">Anònim</string>
+    <string name="zi_unchecked">sense comprovar</string>
+    <string name="zi_check_note">«Sense comprovar»: el rebut no el signa el servidor Lightning de l\'adreça actual d\'aquest compte, o no s\'ha pogut consultar. Pot ser un zap antic d\'una altra cartera, o un de fals.</string>
     <string name="zi_note">Rebuts de zap (kind 9735) amb la teva npub, als teus relés i als de Tansu. Només per veure: no són teus, així que no s\'exporten ni es copien.</string>
     <string name="pp_saved">Desat %1$s</string>
     <string name="pp_saved_offline">els relés no han respost</string>
@@ -782,6 +784,7 @@
     <string name="spam_done_both">Silenciades i denunciades: %s.</string>
     <string name="rt_title">Els teus relés · quanta activitat teva tenen</string>
     <string name="rt_note">El percentatge és quant del que ha signat aquest compte (dades, llistes i activitat) té al dia cada relé.</string>
+    <string name="rt_used6">La teva llista NIP-65 té %d relés: Tansu fa servir els 6 primers, més els seus.</string>
     <string name="rt_note_loading">Llegint la teva activitat: de moment el percentatge només compta dades i llistes.</string>
     <string name="rt_not_account">no és al compte</string>
     <string name="tl_risk">En risc · %s</string>

@@ -124,13 +124,14 @@ class Vault(private val pool: RelayPool) {
 
     private fun now() = System.currentTimeMillis() / 1000
 
+
     /** Relays donde vive la cuenta: su lista NIP-65 (todas) más los de Tansu. */
     suspend fun relaysFor(pubkey: String): List<String> = (nip65(pubkey).take(6) + RelayPool.DEFAULT).distinct()
 
     /** Relays que la cuenta publica en su lista NIP-65. */
     suspend fun nip65(pubkey: String): List<String> {
         val ev = pool.query(RelayPool.INDEXERS + RelayPool.DEFAULT, listOf(Filter(kinds = listOf(Kinds.RELAY_LIST), authors = listOf(pubkey), limit = 1)))
-            .filter { it.pubkey == pubkey }.maxByOrNull { it.createdAt }
+            .let { latestSigned(it)[pubkey] } // TAN-014: solo firmadas
         return ev?.tagsNamed("r")?.mapNotNull { t -> t.getOrNull(1)?.let(RelayPool::normalize) }.orEmpty().distinct()
     }
 
@@ -165,9 +166,9 @@ class Vault(private val pool: RelayPool) {
         if (pubkeys.isEmpty()) return emptyMap()
         return pool.query(RelayPool.INDEXERS + RelayPool.DEFAULT, listOf(Filter(kinds = listOf(Kinds.METADATA), authors = pubkeys)))
             .filter { it.pubkey in pubkeys }
-            .groupBy { it.pubkey }
-            .mapValues { (_, list) ->
-                val o = runCatching { NostrJson.parseToJsonElement(list.maxBy { it.createdAt }.content) as JsonObject }.getOrNull()
+            .let(::latestSigned) // TAN-014: el más reciente bien firmado (uno falso no tapa el bueno)
+            .mapValues { (_, ev) ->
+                val o = runCatching { NostrJson.parseToJsonElement(ev.content) as JsonObject }.getOrNull()
                 fun s(k: String) = runCatching { (o?.get(k) as? JsonPrimitive)?.content }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
                 Profile(s("display_name") ?: s("name"), s("picture")?.takeIf { it.startsWith("https://") })
             }
@@ -530,6 +531,9 @@ class Vault(private val pool: RelayPool) {
     }
 
     companion object {
+        /** Por autor, su evento más reciente con firma válida (TAN-014: perfiles y NIP-65 sin firmar no cuentan). */
+        fun latestSigned(events: List<Event>): Map<String, Event> = events.groupBy { it.pubkey }
+            .mapNotNull { (pk, l) -> l.sortedByDescending { it.createdAt }.firstOrNull { EventSigning.verify(it) }?.let { pk to it } }.toMap()
         /** Texto legible de un índice de copia por partes, para mostrarlo. */
         fun manifestInfo(m: JsonObject): Map<String, String> =
             m.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.content?.let { k to it } }.toMap()

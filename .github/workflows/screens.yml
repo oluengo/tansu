@@ -45,7 +45,7 @@ jobs:
         run: ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
 
       - name: Emulador y capturas
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0 (TAN-017: fijado por commit)
         with:
           api-level: 29
           arch: x86_64

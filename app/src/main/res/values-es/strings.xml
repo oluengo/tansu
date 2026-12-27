@@ -598,6 +598,8 @@
     <string name="zi_month">últimos 30 días</string>
     <string name="zi_none">No hay zaps para ti en estos relés.</string>
     <string name="zi_anon">Anónimo</string>
+    <string name="zi_unchecked">sin comprobar</string>
+    <string name="zi_check_note">«Sin comprobar»: el recibo no lo firma el servidor Lightning de la dirección actual de esta cuenta, o no se ha podido consultar. Puede ser un zap antiguo de otra cartera, o uno falso.</string>
     <string name="zi_note">Recibos de zap (kind 9735) con tu npub, en tus relés y los de Tansu. Solo para ver: no son tuyos, así que no se exportan ni se copian.</string>
     <string name="pp_saved">Guardado %1$s</string>
     <string name="pp_saved_offline">los relés no contestaron</string>
@@ -782,6 +784,7 @@
     <string name="spam_done_both">Silenciadas y denunciadas: %s.</string>
     <string name="rt_title">Tus relés · cuánto tienen de tu actividad</string>
     <string name="rt_note">El porcentaje es cuánto de lo que ha firmado esta cuenta (datos, listas y actividad) tiene al día cada relé.</string>
+    <string name="rt_used6">Tu lista NIP-65 tiene %d relés: Tansu usa los 6 primeros, más los suyos.</string>
     <string name="rt_note_loading">Leyendo tu actividad: de momento el porcentaje solo cuenta datos y listas.</string>
     <string name="rt_not_account">no está en la cuenta</string>
     <string name="tl_risk">En riesgo · %s</string>

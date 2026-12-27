@@ -154,6 +154,7 @@ class RelayPool(private val http: OkHttpClient) {
 
     private suspend fun publishOne(url: String, event: Event, timeoutMs: Long): PublishResult = if (!allowed(url)) PublishResult(url, false, "ws://") else withContext(Dispatchers.IO) {
         val ok = CompletableDeferred<Pair<Boolean, String?>>()
+        val notice = java.util.concurrent.atomic.AtomicReference<String?>(null)
         val msg = buildJsonArray { add("EVENT"); add(event.toJson()) }.toString()
         val ws = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { webSocket.send(msg) }
@@ -164,8 +165,9 @@ class RelayPool(private val http: OkHttpClient) {
                     val accepted = (arr.getOrNull(2) as? JsonPrimitive)?.contentOrNull == "true"
                     ok.complete(accepted to (arr.getOrNull(3) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() })
                 } else if (type == "CLOSED" || type == "NOTICE") {
-                    // Algunos relays avisan así (p. ej. auth-required) antes del OK
-                    (arr.lastOrNull() as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let { ok.complete(false to it) }
+                    // Algunos relays avisan así (p. ej. auth-required) antes del OK. TAN-017: se guarda el motivo, pero
+                    // se sigue esperando el OK (un NOTICE cualquiera no es un rechazo)
+                    (arr.lastOrNull() as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let { notice.set(it) }
                 }
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -173,7 +175,7 @@ class RelayPool(private val http: OkHttpClient) {
             }
         })
         try {
-            val (accepted, reason) = withTimeoutOrNull(timeoutMs) { ok.await() } ?: (false to "sin respuesta")
+            val (accepted, reason) = withTimeoutOrNull(timeoutMs) { ok.await() } ?: (false to (notice.get() ?: "sin respuesta"))
             PublishResult(url, accepted, reason)
         } finally { runCatching { ws.close(1000, null) } }
     }
