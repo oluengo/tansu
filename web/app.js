@@ -1102,11 +1102,12 @@ const zoutTotals = sn => { const since = Date.now() / 1000 - 30 * 86400, l = sn?
 /** Pedido por Oscar (27-12-2026, sin ID): arriba de «Zaps enviados» y «Zaps recibidos», los dos totales; el de la pantalla, en negrita. */
 function zapTotals(sn, main) {
   const pk = acc().pubkey; loadZapsIn(pk);
-  const Z = zin[pk], R = Z?.done && !Z.failed ? [...zinTotals(Z.list), Z.list.length] : null, S = sn?.act?.done ? zoutTotals(sn) : null;
+  const Z = zin[pk], R = Z?.done && !Z.failed ? zinTotals(Z.list) : null, S = sn?.act?.done ? zoutTotals(sn) : null;
+  // Una tabla pequeña: filas Enviados / Recibidos (la de esta pantalla, primero y en negrita), columnas 30 días / total
   const n = (v, i) => v ? v[i].toLocaleString(lang) : "…";
-  const col = i => { const a = main === "recv" ? [R, "zt_recv"] : [S, "zt_sent"], b = main === "recv" ? [S, "zt_sent"] : [R, "zt_recv"];
-    return `<div><b>${T(a[1], n(a[0], i))}</b><div class="muted">${T(b[1], n(b[0], i))}</div><div class="small muted">sats · ${i ? TP("zi_count", (a[0] || [0, 0, 0])[2]) : T("zi_month")}</div></div>`; };
-  return `<div class="group zitot" id="zt-${main}">${col(0)}${col(1)}</div>`;
+  const rows = main === "sent" ? [["zt_sent", S], ["zt_recv", R]] : [["zt_recv", R], ["zt_sent", S]];
+  return `<table class="zttab" id="zt-${main}"><thead><tr><th></th><th>${T("zt_month")}</th><th>${T("zt_all")}</th></tr></thead><tbody>${rows.map(([k, v], i) =>
+    `<tr class="${i ? "muted" : "main"}"><th scope="row">${T(k)}</th><td>${n(v, 0)} sats</td><td>${n(v, 1)} sats</td></tr>`).join("")}</tbody></table>`;
 }
 const zinTotals = l => { const since = Date.now() / 1000 - 30 * 86400; return [l.filter(z => z.at >= since).reduce((t, z) => t + z.sats, 0), l.reduce((t, z) => t + z.sats, 0)]; };
 const lnurlUrl = a => { const m = /^([a-z0-9._+-]+)@([a-z0-9.-]+\.[a-z]{2,})$/i.exec(String(a || "").trim()); return m ? `https://${m[2].toLowerCase()}/.well-known/lnurlp/${m[1]}` : null; };

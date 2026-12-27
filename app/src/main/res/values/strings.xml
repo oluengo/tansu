@@ -601,8 +601,10 @@
     <string name="zi_s">what others send you</string>
     <string name="zi_sub">%1$s sats in all</string>
     <string name="zi_month">last 30 days</string>
-    <string name="zt_recv">%s received</string>
-    <string name="zt_sent">%s sent</string>
+    <string name="zt_recv">Received</string>
+    <string name="zt_sent">Sent</string>
+    <string name="zt_all">All time</string>
+    <string name="zt_month">Last 30 days</string>
     <string name="zi_none">No zaps to you found on these relays.</string>
     <string name="zi_anon">Anonymous</string>
     <string name="zi_unchecked">unverified</string>

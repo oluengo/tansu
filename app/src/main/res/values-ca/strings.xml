@@ -601,8 +601,10 @@
     <string name="zi_s">el que t\'envien</string>
     <string name="zi_sub">%1$s sats en total</string>
     <string name="zi_month">darrers 30 dies</string>
-    <string name="zt_recv">%s rebuts</string>
-    <string name="zt_sent">%s enviats</string>
+    <string name="zt_recv">Rebuts</string>
+    <string name="zt_sent">Enviats</string>
+    <string name="zt_all">Total</string>
+    <string name="zt_month">Darrers 30 dies</string>
     <string name="zi_none">No hi ha zaps per a tu en aquests relés.</string>
     <string name="zi_anon">Anònim</string>
     <string name="zi_unchecked">sense comprovar</string>
