@@ -41,7 +41,7 @@
 
 ## Latest version
 
-**0.5.6** — Zaps received, in Activity › Interactions: who, how many sats, their message and the note, with the totals. Before: **0.5.5**, people: Followers saved on the device, copy, versions and restore of your follow list, photos of everyone, a full profile with the relays they use, .csv with the whole profile and monochrome icons. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
+**0.5.7** — Audit fixes: Usus copies in parts in the new format (with leftovers and a clear warning if a save is cut halfway), safer photos, CSV and relay replies, checked zaps, a Content Security Policy, «back» and unsaved changes in the web, more privacy when removing an account, and the beta channel retired. Before: **0.5.6**, zaps received. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
 
 ## Install
 
