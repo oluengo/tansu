@@ -601,6 +601,8 @@
     <string name="zi_s">lo que te mandan</string>
     <string name="zi_sub">%1$s sats en total</string>
     <string name="zi_month">últimos 30 días</string>
+    <string name="zt_recv">%s recibidos</string>
+    <string name="zt_sent">%s enviados</string>
     <string name="zi_none">No hay zaps para ti en estos relés.</string>
     <string name="zi_anon">Anónimo</string>
     <string name="zi_unchecked">sin comprobar</string>

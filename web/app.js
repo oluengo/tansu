@@ -1096,6 +1096,18 @@ function parseZapsIn(receipts, pk, server = null) {
   }
   return out.sort((a, b) => b.at - a.at);
 }
+/** Sats de los zaps enviados (lo pedido en cada 9734 de tu actividad): últimos 30 días y siempre. */
+const zoutTotals = sn => { const since = Date.now() / 1000 - 30 * 86400, l = sn?.act?.folders?.zaps || [], s = e => Math.floor(Number(e.tags.find(t => t[0] === "amount")?.[1] || 0) / 1000) || 0;
+  return [l.filter(e => e.created_at >= since).reduce((t, e) => t + s(e), 0), l.reduce((t, e) => t + s(e), 0), l.length]; };
+/** Pedido por Oscar (27-12-2026, sin ID): arriba de «Zaps enviados» y «Zaps recibidos», los dos totales; el de la pantalla, en negrita. */
+function zapTotals(sn, main) {
+  const pk = acc().pubkey; loadZapsIn(pk);
+  const Z = zin[pk], R = Z?.done && !Z.failed ? [...zinTotals(Z.list), Z.list.length] : null, S = sn?.act?.done ? zoutTotals(sn) : null;
+  const n = (v, i) => v ? v[i].toLocaleString(lang) : "…";
+  const col = i => { const a = main === "recv" ? [R, "zt_recv"] : [S, "zt_sent"], b = main === "recv" ? [S, "zt_sent"] : [R, "zt_recv"];
+    return `<div><b>${T(a[1], n(a[0], i))}</b><div class="muted">${T(b[1], n(b[0], i))}</div><div class="small muted">sats · ${i ? TP("zi_count", (a[0] || [0, 0, 0])[2]) : T("zi_month")}</div></div>`; };
+  return `<div class="group zitot" id="zt-${main}">${col(0)}${col(1)}</div>`;
+}
 const zinTotals = l => { const since = Date.now() / 1000 - 30 * 86400; return [l.filter(z => z.at >= since).reduce((t, z) => t + z.sats, 0), l.reduce((t, z) => t + z.sats, 0)]; };
 const lnurlUrl = a => { const m = /^([a-z0-9._+-]+)@([a-z0-9.-]+\.[a-z]{2,})$/i.exec(String(a || "").trim()); return m ? `https://${m[2].toLowerCase()}/.well-known/lnurlp/${m[1]}` : null; };
 /** NIP-57: «nostrPubkey» del servidor LNURL (si «allowsNostr»); null si no se puede saber. */
@@ -1130,7 +1142,7 @@ function zapsInView(sn, r) {
   if (Z.failed) return `<p class="muted" style="padding:10px">${T("load_failed")} <button class="btn t" data-a="zinreload">${T("retry")}</button></p>`;
   const [month, all] = zinTotals(Z.list);
   setTimeout(() => { loadPeople(Z.list.slice(0, 600).map(z => z.from).filter(Boolean)); loadRefs(Z.list.slice(0, 300).filter(z => z.note).map(z => ({ kind: 9735, tags: [["e", z.note]] }))); }, 0);
-  let h = `<div class="group zitot"><div><b>${month.toLocaleString(lang)}</b> sats<div class="small muted">${T("zi_month")}</div></div><div><b>${all.toLocaleString(lang)}</b> sats<div class="small muted">${TP("zi_count", Z.list.length)}</div></div></div>`;
+  let h = zapTotals(sn, "recv");
   if (!Z.list.length) return h + `<p class="muted" style="padding:10px">${T("zi_none")}</p>`;
   const LIM = r.lim || 300;
   h += Z.list.slice(0, LIM).map(z => {
@@ -1270,6 +1282,7 @@ function actFolder(sn, r) {
   let h = r.searching ? `<label class="search">${ic("search")}<input id="aq" data-in="aq" placeholder="${T(r.k === "dms" ? "act_q_dms" : "act_q")}" value="${esc(r.q || "")}" autocomplete="off" ${r.k === "dms" ? "disabled" : ""}></label>` : "";
   h += `<div class="chips filters scroll">${chips.map(c => `<button class="${c === f ? "on" : ""}" data-a="actf" data-x="${c}">${/^\d{4}$/.test(c) ? c : c === "risk" ? ic("warn") + " " + T("act_c_risk") : T("act_c_" + c)}</button>`).join("")}</div>`;
   if (r.k === "dms") h += `<p class="small muted" style="padding:4px 10px">${T("act_dms_note")}</p>`;
+  if (r.k === "zaps") h += zapTotals(sn, "sent");
   if (r.k === "other") h += `<p class="small muted" style="padding:4px 10px">${T("act_other_note")}</p>`;
   const l = actList(sn, r), LIM = r.lim || 200;
   if (l.length) setTimeout(() => { const v = l.slice(0, LIM); loadRefs(v); loadPeople(v.map(pTo).filter(Boolean)); }, 0);
