@@ -1,13 +1,14 @@
+/* TAN-016: grises, ámbar «cifrado» y verde con contraste de 4,5 o más sobre sus fondos */
 /* Tansu web: los mismos colores que la app Android (neutros cálidos, madera para carpetas, ámbar para «cifrado»). */
 :root{
-  --bg:#F7F7F4; --card:#fff; --ink:#1E2230; --muted:#6B7080; --line:#E7E6E1; --soft:#EDECE7;
-  --accent:#3D4FA8; --accent-soft:#E9ECF8; --on-accent:#fff;
-  --folder:#B07A4A; --folder-soft:#F5ECDF; --lock:#B5651D; --lock-soft:#FFF4E6; --danger:#C0392B; --danger-soft:#FDECEA;
+  --bg:#F7F7F4; --card:#fff; --ink:#1E2230; --muted:#5F6473; --line:#E7E6E1; --soft:#EDECE7;
+  --accent:#3D4FA8; --accent-soft:#E9ECF8; --on-accent:#fff; --ok:#236B45;
+  --folder:#B07A4A; --folder-soft:#F5ECDF; --lock:#9A4F0F; --lock-soft:#FFF4E6; --danger:#C0392B; --danger-soft:#FDECEA;
   --r:16px; color-scheme:light;
 }
 :root[data-theme=dark]{
   --bg:#121318; --card:#1A1C22; --ink:#E8E9EE; --muted:#9A9EAC; --line:#2A2D36; --soft:#23262E;
-  --folder:#D9A273; --folder-soft:#33281D; --lock:#F0A65A; --lock-soft:#33261A; --danger:#FF7A6B; --danger-soft:#3A1F1C; color-scheme:dark;
+  --folder:#D9A273; --folder-soft:#33281D; --lock:#F0A65A; --lock-soft:#33261A; --danger:#FF7A6B; --danger-soft:#3A1F1C; --ok:#6FD39C; color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -108,8 +109,8 @@ textarea.in{min-height:60vh;resize:vertical;font:12.5px/1.5 ui-monospace,Menlo,C
 .jkv dd{margin:0;padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;font-size:14px}
 .jkv>div:first-child dt,.jkv>div:first-child dd{border-top:0}
 .jchip{display:inline-block;font-size:12.5px;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin:2px 4px 2px 0}
-.jchip.yes{color:#2E8A5A;background:rgba(46,138,90,.14)} .jchip.no{color:var(--danger);background:var(--danger-soft)}
-.ok{color:#2E8A5A}
+.jchip.yes{color:var(--ok);background:rgba(46,138,90,.14)} .jchip.no{color:var(--danger);background:var(--danger-soft)}
+.ok{color:var(--ok)}
 .jsec{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--card)}
 .jsec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:9px 12px;font-weight:600}
 .jsec>summary::-webkit-details-marker{display:none}
@@ -130,7 +131,7 @@ textarea.in{min-height:60vh;resize:vertical;font:12.5px/1.5 ui-monospace,Menlo,C
 .jmore{display:block;width:100%;padding:9px;color:var(--accent);font-weight:600;font-size:13px;border-top:1px solid var(--line)}
 .jol{margin:4px 0;padding-left:22px}
 
-.badge.ok-b{background:rgba(46,138,90,.14);color:#2E8A5A}
+.badge.ok-b{background:rgba(46,138,90,.14);color:var(--ok)}
 .btn.t.danger{color:var(--danger)}
 .stack{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px}
 /* Fichas de relays */
@@ -188,8 +189,8 @@ div.row .chev{padding:10px 14px;font-size:20px}
 .btn.dfill{background:var(--danger);border-color:var(--danger);color:#fff}
 /* Comparar versiones */
 .dfield{background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:12.5px}.dfield .dh{display:flex;gap:8px;justify-content:space-between;font-weight:600}
-.dk{font-size:11px}.dk.added{color:#2E8A5A}.dk.removed{color:var(--danger)}.dk.changed{color:var(--lock)}
-.dminus{color:var(--danger)}.dplus{color:#2E8A5A}.diff{white-space:pre}
+.dk{font-size:11px}.dk.added{color:var(--ok)}.dk.removed{color:var(--danger)}.dk.changed{color:var(--lock)}
+.dminus{color:var(--danger)}.dplus{color:var(--ok)}.diff{white-space:pre}
 /* Datos en riesgo */
 .riskbar{display:flex;align-items:center;gap:8px;width:calc(100% - 12px);margin:10px 6px;padding:12px;border-radius:12px;background:var(--lock-soft);color:var(--lock);text-align:left;font-size:14px}.riskbar b{flex:1}
 .riskwhy{color:var(--lock);padding:0 14px 8px 58px}
@@ -227,7 +228,7 @@ label.chk{display:flex;gap:8px;align-items:center;padding:6px 0}
 .row.rcard{display:flex;align-items:center}.row.rcard .stars{flex:none}
 /* TAN-007: ¿clave filtrada? y actividad que quizá no es tuya */
 .big{font-size:44px;line-height:1;margin:18px auto 6px;width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center}
-.big.ok{background:color-mix(in srgb,#2E8A5A 14%,transparent);color:#2E8A5A}.big.bad{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+.big.ok{background:color-mix(in srgb,#2E8A5A 14%,transparent);color:var(--ok)}.big.bad{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
 ol.todo,ul.leakl{margin:6px 0 0;padding-left:20px}ol.todo li,ul.leakl li{margin:4px 0}
 .warnbox{border:1px solid color-mix(in srgb,var(--danger) 35%,transparent)}
 pre.code{margin:0;padding:12px;font-size:12px;white-space:pre-wrap;word-break:break-all;max-height:60vh;overflow:auto;background:var(--bg2,rgba(127,127,127,.08));border-radius:10px}
@@ -245,6 +246,8 @@ pre.code{margin:0;padding:12px;font-size:12px;white-space:pre-wrap;word-break:br
 .evlink{background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;word-break:break-all}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin-top:6px;align-items:center}.kv>span:nth-child(odd){color:var(--muted)}
 .av.l{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:600;flex:none}
+/* TAN-016: la inicial de una cuenta (fondo de color) siempre en blanco */
+.av.acct{color:#fff}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .quote .qwho{display:block;font-weight:600;color:var(--ink,inherit);font-size:12px}
 .row.evd .mini{margin-top:5px}
@@ -286,3 +289,12 @@ span.av:not([style]):has(img){background:var(--soft)}
 .pbanner{position:relative;overflow:hidden}.pbanner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .leftovers .acts{margin-top:6px}
 .zunchk{color:var(--lock)}
+.toolsv .row .m{white-space:normal;overflow:visible}
+.svi.sm{width:.9em;height:.9em;vertical-align:-.1em}.icon-btn .svi{width:22px;height:22px}
+/* TAN-016: escritorio, dos columnas (lista | ficha) */
+body.wide .wrap{max-width:1240px}
+.split{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:20px;align-items:start}
+.split .pane{min-width:0}
+.split .plist{position:sticky;top:0;max-height:calc(100vh - 80px);overflow:auto;padding-right:8px;border-right:1px solid var(--line)}
+.split .pdetail{min-height:60vh}
+.plist .row.cur{background:var(--accent-soft)}

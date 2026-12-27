@@ -88,6 +88,23 @@ const ICONS = {
   pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   relay: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  // TAN-016: los que antes eran caracteres (✎ ❡ ▤ ⟲ ⌫ ⇩ ⇧ ⌕ ⟳ ← ⋮ ＋ ✕ ☰ ◉ ◎ ◐ ℹ ▾), del mismo estilo que el resto
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  article: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>',
+  repost: '<path d="m17 3 3 3-3 3"/><path d="M4 12V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3"/><path d="M20 12v3a3 3 0 0 1-3 3H4"/>',
+  erase: '<path d="M8 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H8l-6-7z"/><path d="m11 9 6 6M17 9l-6 6"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.4L4 8"/><path d="M4 3v5h5M4 13a8 8 0 0 0 14.6 4.4L20 16"/><path d="M20 21v-5h-5"/>',
+  back: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+  more: '<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+  chevdown: '<path d="m6 9 6 6 6-6"/>',
+  question: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
 const ic = (n, cls = "") => `<svg class="svi ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
 const BUILTIN = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net"];
@@ -109,7 +126,7 @@ const AGROUPS = [
   ["sys", [["deletions", [5]], ["other", null]]],
 ];
 const AFOLDERS = Object.fromEntries(AGROUPS.flatMap(([, fs]) => fs));
-const AICON = { notes: "✎", articles: "❡", media: "▤", reposts: "⟲", reactions: ic("heart"), zaps: ic("zap"), dms: ic("mail"), account: "◉", deletions: "⌫", other: "?" };
+const AICON = { notes: ic("edit"), articles: ic("article"), media: ic("image"), reposts: ic("repost"), reactions: ic("heart"), zaps: ic("zap"), dms: ic("mail"), account: ic("user"), deletions: ic("erase"), other: ic("question") };
 /** Reemplazables (0, 3, 10000–19999) y direccionables (30000–39999): se identifican por dirección, no por id. */
 const isRepl = k => k === 0 || k === 3 || (k >= 10000 && k < 20000) || (k >= 30000 && k < 40000);
 const folderOf = e => { for (const [k, ks] of Object.entries(AFOLDERS)) if (ks && ks.includes(e.kind)) return k; return "other"; };
@@ -154,7 +171,7 @@ const avatar = (a, cls = "") => {
   if (!a) return "";
   // TAN-011: la foto va en <img src> (nunca dentro de un estilo) y solo por https://; si no carga, la inicial
   const p = st.profiles[a.pubkey], name = nameOf(a), pic = /^https:\/\//i.test(p?.picture || "") ? p.picture : "";
-  return `<span class="av ${cls}" style="background-color:${avColor(a.pubkey)}">${esc(name[0]?.toUpperCase() || "?")}${pic ? `<img src="${esc(encodeURI(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-rm>` : ""}</span>`;
+  return `<span class="av acct ${cls}" style="background-color:${avColor(a.pubkey)}">${esc(name[0]?.toUpperCase() || "?")}${pic ? `<img src="${esc(encodeURI(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-rm>` : ""}</span>`;
 };
 const methodLabel = m => T({ amber: "method_amber", nip07: "method_nip07", bunker: "method_bunker", read: "method_readonly" }[m]);
 const canSign = a => !!a && a.method !== "read" && (a.method === "nip07" || !!(a.bp && a.sk));
@@ -427,7 +444,7 @@ function pickItems(sn, r) {
   return [...sn.entries.map(e => mk("e:" + e.d, e.d, appName(e.app), e.events, e.parts.length)),
     ...sn.lists.map(l => mk("l:" + address(l), listTitle(l), T("drawer_lists"), [l], 0))];
 }
-const stLabel = s => s === "current" ? `<span class="badge ok-b">✓ ${T("relay_current")}</span>` : s === "missing" ? `<span class="badge plain">✕ ${T("relay_missing")}</span>`
+const stLabel = s => s === "current" ? `<span class="badge ok-b">✓ ${T("relay_current")}</span>` : s === "missing" ? `<span class="badge plain">${ic("x", "sm")} ${T("relay_missing")}</span>`
   : s === "older" ? `<span class="badge lock">${esc(T("relay_older", "").split(" (")[0])}</span>` : s === "partial" ? `<span class="badge lock">${T("relay_partial")}</span>` : "";
 function pickOpen(relay, cur) {
   const sn = snap(), known = sn.reached.has(relay), all = pickItems(sn, relay), c = all.find(x => x.key === cur);
@@ -437,7 +454,7 @@ function pickOpen(relay, cur) {
 function pickRender() {
   const p = st.pk, sn = snap(); if (!p || !sn) return;
   const known = sn.reached.has(p.relay), all = pickItems(sn, p.relay), okMiss = all.filter(x => x.needs && !x.blocked);
-  sheet(`<div class="pk"><div class="pk-head"><div style="display:flex;align-items:center;gap:6px"><button class="icon-btn" data-a="pickback" aria-label="${T("back")}">←</button><h3 style="margin:0">${esc(T("pk_title", host(p.relay)))}</h3></div>
+  sheet(`<div class="pk"><div class="pk-head"><div style="display:flex;align-items:center;gap:6px"><button class="icon-btn" data-a="pickback" aria-label="${T("back")}">${ic("back")}</button><h3 style="margin:0">${esc(T("pk_title", host(p.relay)))}</h3></div>
     ${known ? `<div class="seg"><button class="${p.miss ? "on" : ""}" data-a="pkmode" data-x="1">${T("pk_mode_miss", all.filter(x => x.needs).length)}</button><button class="${p.miss ? "" : "on"}" data-a="pkmode" data-x="">${T("pk_mode_all", all.length)}</button></div>` : ""}
     <input id="pk-q" class="in" placeholder="${T("pk_search")}" value="${esc(p.q)}" autocapitalize="off">
     <div class="pk-links">${known && okMiss.length ? `<button class="btn t small" data-a="pkallmiss">${T("pk_select_missing", okMiss.length)}</button>` : "<span></span>"}<span id="pk-clear"></span></div></div>
@@ -1184,7 +1201,9 @@ function evMeta(e) {
   return p.join(" · ");
 }
 function dotsOf(sn, e) {
-  return `<span class="dots">${sn.relays.map(r => { const s = !sn.reached.has(r) ? "u" : copiesOf({ ...sn, relays: [r] }, [e])[0].state === "missing" ? "x" : ""; return `<i class="${s}" title="${esc(host(r))}"></i>`; }).join("")}</span>`;
+  // TAN-016: solo los puntos (ya no «2/2» al lado); el número va en el nombre accesible
+  const h = holdersOf(sn, e).length, tot = sn.relays.filter(r => sn.reached.has(r)).length;
+  return `<span class="dots" role="img" aria-label="${esc(T("dots_label", h, tot))}" title="${esc(T("dots_label", h, tot))}">${sn.relays.map(r => { const s = !sn.reached.has(r) ? "u" : copiesOf({ ...sn, relays: [r] }, [e])[0].state === "missing" ? "x" : ""; return `<i class="${s}" title="${esc(host(r))}"></i>`; }).join("")}</span>`;
 }
 function evBadge(sn, e) {
   const act = sn.act;
@@ -1193,14 +1212,14 @@ function evBadge(sn, e) {
   if (sp) return `<span class="badge lock">${T("act_b_spam", sp)}</span>`;
   const h = holdersOf(sn, e).length, tot = sn.relays.filter(r => sn.reached.has(r)).length;
   if (h === 1 && tot > 1) return `<span class="badge lock">${T("act_b_one")}</span>`;
-  return `<span class="small muted">${h}/${tot}</span>`;
+  return "";
 }
 // TAN-010: quién y a quién, cuándo y con qué app; un trozo de la nota a la que va; hasta 3 líneas de texto
 const RICH = new Set([1, 6, 7, 16, 9734, 4, 1059, 20, 21, 22, 1063, 30023, 30024]);
 const evRow = (sn, e) => { const k = "v:" + e.id;
   if (!RICH.has(e.kind)) return `<button ${selAttrs(k, { v: "ev", id: e.id })}>${selOn() ? cbx(st.sel.has(k) ? "on" : "") : ""}<span class="t"><div class="n">${esc(evTitle(e).slice(0, 140))}</div><div class="m">${esc(evMeta(e))}</div>${dotsOf(sn, e)}</span>${evBadge(sn, e)}</button>`;
   const ref = refEvent(e), body = bodyOf(e), c = sn.act.counts[e.id], R = repliesOf(e.id);
-  const nums = [c && !c.loading ? `${ic("heart")} ${c.likes || 0} · ${ic("zap")} ${(c.sats || 0).toLocaleString(lang)} · ⟲ ${c.reposts || 0}` : "", R?.length ? "↳ " + R.length : ""].filter(Boolean).join(" · ");
+  const nums = [c && !c.loading ? `${ic("heart")} ${c.likes || 0} · ${ic("zap")} ${(c.sats || 0).toLocaleString(lang)} · ${ic("repost")} ${c.reposts || 0}` : "", R?.length ? "↳ " + R.length : ""].filter(Boolean).join(" · ");
   // Bien estructurado: 1) quién y a quién · 2) la nota a la que va · 3) el mensaje · 4) cuándo, app, recuentos y relés
   const quote = ref && e.kind !== 1059 ? `<div class="quote"><span class="qwho">${esc(personLabel(ref.pubkey))}</span>${esc(plain(ref.content).slice(0, 280))}</div>`
     : refOf(e) && e.kind !== 1059 ? `<div class="quote muted">${T(refMissing(e) ? "det_ref_none" : "det_ref_loading")}</div>` : "";
@@ -1233,7 +1252,7 @@ function activity(sn) {
     }
   }
   if (sn.act.cacheOnly.size) h += `<p class="small muted" style="padding:8px 10px">${TP("act_cache_note", sn.act.cacheOnly.size)}</p>`;
-  return h + `<p class="small muted" style="padding:14px 10px">${T("act_cache_where")} · <button class="btn t small" data-a="actreload">↻ ${T("retry")}</button></p>`;
+  return h + `<p class="small muted" style="padding:14px 10px">${T("act_cache_where")} · <button class="btn t small" data-a="actreload">${ic("refresh")} ${T("refresh_now")}</button></p>`;
 }
 const ACT_FILTERS = k => k === "notes" ? ["all", "posts", "replies", "withreplies"] : ["all"];
 function actList(sn, r) {
@@ -1291,7 +1310,7 @@ function evItem(sn, r) {
   if (author) h += `<div class="row" style="padding:0">${st.accounts.find(x => x.pubkey === author) ? avatar(st.accounts.find(x => x.pubkey === author), "l") : `<span class="av l">${esc(personName(author).replace("@", "").slice(0, 1).toUpperCase())}</span>`}<span class="t"><div class="n">${esc(personName(author))}</div><div class="m">${personNip05(author) ? esc(personNip05(author)) + " ✓ · " : ""}${shortNpub(author)}</div></span></div>`;
   if (ref) h += `<div class="small muted" style="margin-top:8px">${whoLine(e)}</div><div class="quote">${esc(personLabel(ref.pubkey))}: ${esc(plain(ref.content).slice(0, 400))}</div>`;
   if (e.kind === 1 || e.kind === 1063 || e.kind === 20 || e.kind === 21 || e.kind === 22) h += `<p class="note" style="white-space:pre-wrap">${richText(e.content)}</p>`;
-  if (c && !c.loading && hasRep) h += `<div class="small muted">${ic("heart")} ${c.likes || 0} · ${ic("zap")} ${(c.sats || 0).toLocaleString(lang)} sats · ⟲ ${c.reposts || 0}${R ? " · ↳ " + TP("act_replies", R.length) : ""} <span class="muted">(${T("act_counts_note")})</span></div>`;
+  if (c && !c.loading && hasRep) h += `<div class="small muted">${ic("heart")} ${c.likes || 0} · ${ic("zap")} ${(c.sats || 0).toLocaleString(lang)} sats · ${ic("repost")} ${c.reposts || 0}${R ? " · ↳ " + TP("act_replies", R.length) : ""} <span class="muted">(${T("act_counts_note")})</span></div>`;
   if (link) h += `<div class="evlink">${ic("link")} <span class="mono">${esc(link.replace("https://", "").slice(0, 44))}…</span></div><div class="acts"><button class="btn" data-a="copytext" data-x="${esc(link)}">${T("det_copy_link")}</button><button class="btn" data-a="evshare" data-x="${esc(link)}">${T("det_share")}</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${T("det_open")}</a></div>`;
   else if (e.kind === 4 || e.kind === 1059) h += `<p class="small muted">${T("det_no_link_dm")}</p>`;
   h += `</div>`;
@@ -1360,15 +1379,17 @@ function relaysTab(sn, r) {
     return `<button class="row rrow rcard" data-a="relayinfo" data-x="${esc(u)}"><span class="t"><div class="n">${esc(i?.name && i.name !== host(u) ? `${i.name} · ${host(u)}` : host(u))}</div>${pc != null ? `<div class="meter"><i style="width:${pc}%"></i></div>` : ""}<div class="m">${esc(bits.join(" · "))}</div>${summaryLine(signalsOf(u))}${rej ? `<div class="warn small">${ic("warn")} ${esc(T("ri_w_reject", rej.slice(0, 100)))}</div>` : ""}</span>${starsHtml(g?.stars)}<span class="chev">›</span></button>`;
   }).join("");
   const mine = appRelays();
-  h += `<div class="stack" style="padding:0 4px"><button class="btn block" data-a="addrelaydlg">＋ ${T("ri_add_relay")}</button></div>`;
-  h += `<div class="sec">${T("relays_app")}</div><div class="group"><p class="small muted">${T("relays_app_sub")}</p>${mine.map(u => `<div class="tagrow"><div class="v mono">${esc(u)}</div>${mine.length > 1 ? `<button class="icon-btn" data-a="rmrelay" data-x="${esc(u)}" aria-label="${esc(T("relay_remove", u))}">✕</button>` : ""}</div>`).join("")}
+  h += `<div class="stack" style="padding:0 4px"><button class="btn block" data-a="addrelaydlg"><span>${ic("plus")} ${T("ri_add_relay")}</span></button></div>`;
+  h += `<div class="sec">${T("relays_app")}</div><div class="group"><p class="small muted">${T("relays_app_sub")}</p>${mine.map(u => `<div class="tagrow"><div class="v mono">${esc(u)}</div>${mine.length > 1 ? `<button class="icon-btn" data-a="rmrelay" data-x="${esc(u)}" aria-label="${esc(T("relay_remove", u))}">${ic("x")}</button>` : ""}</div>`).join("")}
     <div style="display:flex;gap:8px;margin-top:8px"><input id="relay-in" class="in mono" placeholder="wss://relay.example.com" autocapitalize="off"><button class="btn" data-a="addrelay">${T("add")}</button></div><div id="relay-err" class="err"></div>
     ${st.settings.relays ? `<button class="btn t" data-a="resetrelays">${T("relays_restore")}</button>` : ""}</div>`;
   return h + `<p class="small muted" style="padding:6px 10px">${T("ri_list_note")}</p>`;
 }
 
 // ---------- Herramientas ----------
-function tools(sn) {
+// TAN-016: en Herramientas los subtítulos se ven enteros (pueden ocupar dos líneas)
+function tools(sn) { return `<div class="toolsv">${toolsBody(sn)}</div>`; }
+function toolsBody(sn) {
   const n = riskOf(sn).length, row = (act, ico, cls, t, m, x = "") => `<button class="row" data-a="${act}" ${x ? `data-x='${x}'` : ""}><span class="ico ${cls}">${ico}</span><span class="t"><div class="n">${t}</div>${m ? `<div class="m">${m}</div>` : ""}</span><span class="chev">›</span></button>`;
   let h = !sn.act?.done ? `<p class="small muted" style="padding:4px 10px">${sn.act?.loading ? T("act_loading") : ""}</p>` : "";
   h += `<button class="row${n ? " warnrow" : ""}" data-a="go" data-x='{"v":"risk"}'><span class="ico w">${ic("warn")}</span><span class="t"><div class="n">${T("tl_risk", n)}</div><div class="m">${T("tl_risk_sub")}</div></span><span class="chev">›</span></button>`;
@@ -1376,9 +1397,9 @@ function tools(sn) {
   if (sn.act?.done && !st.myApps[sn.pubkey]) setTimeout(() => loadMyApps(sn), 0);
   const ns = susNotices(sn), na = ns.filter(x => x.kind === "app").length, ask = sn.act?.done && st.myApps[sn.pubkey]?.state === "done" && !st.myApps[sn.pubkey].apps && canSign(acc()) && appsOf([...sn.act.events.values()].filter(e => e.pubkey === sn.pubkey)).length > 0;
   const sub = ns.length ? [na ? TP("sus_sub_apps", na) : "", ns.length - na ? TP("sus_sub_changes", ns.length - na) : ""].filter(Boolean).join(" · ") : ask ? T("myapps_ask") : T("sus_sub_none");
-  h += `<button class="row${ns.length || ask ? " warnrow" : ""}" data-a="go" data-x='{"v":"sus"}'><span class="ico w">?</span><span class="t"><div class="n">${T("tl_sus", ns.length)}</div><div class="m">${esc(sub)}</div></span><span class="chev">›</span></button>`;
-  h += `<div class="sec">${T("tl_copy")}</div>` + row("exportall", "⇩", "", T("tl_export"), T("tl_export_sub")) + (canSign(acc()) ? row("importdlg", "⇧", "", T("tl_import"), T("tl_import_sub")) : "");
-  h += `<div class="sec">${T("tl_clean")}</div>` + (canSign(acc()) ? row("agedlg", ic("hourglass"), "g", T("tl_age"), T("tl_age_sub")) + row("resendask", "⌫", "g", T("tl_resend"), T("tl_resend_sub")) : "")
+  h += `<button class="row${ns.length || ask ? " warnrow" : ""}" data-a="go" data-x='{"v":"sus"}'><span class="ico w">${ic("question")}</span><span class="t"><div class="n">${T("tl_sus", ns.length)}</div><div class="m">${esc(sub)}</div></span><span class="chev">›</span></button>`;
+  h += `<div class="sec">${T("tl_copy")}</div>` + row("exportall", ic("download"), "", T("tl_export"), T("tl_export_sub")) + (canSign(acc()) ? row("importdlg", ic("upload"), "", T("tl_import"), T("tl_import_sub")) : "");
+  h += `<div class="sec">${T("tl_clean")}</div>` + (canSign(acc()) ? row("agedlg", ic("hourglass"), "g", T("tl_age"), T("tl_age_sub")) + row("resendask", ic("erase"), "g", T("tl_resend"), T("tl_resend_sub")) : "")
     + row("go", ic("trash"), "g", T("trash"), TP("trash_count", trashCache.length), '{"v":"trash"}');
   if (!canSign(acc())) h += `<p class="small muted" style="padding:8px 10px">${T("act_readonly")}</p>`;
   return h;
@@ -1387,7 +1408,7 @@ function trashView() {
   let h = `<p class="small muted">${T("trash_note")} ${T("web_storage_note")}</p>`;
   if (!trashCache.length) return h + `<p class="muted">${T("trash_empty")}</p>`;
   const ok = t => canSign(st.accounts.find(a => a.pubkey === t.pubkey)) && t.events.every(e => !(e.kind === APP_DATA || LIST_KINDS[e.kind]) || encoding(e.content) !== "plain");
-  h += `<div class="group" style="padding:4px 12px">${trashCache.map((t, i) => { const o = st.accounts.find(a => a.pubkey === t.pubkey); return `${i ? '<hr class="divider">' : ""}<div class="row"><span class="t"><div class="n mono">${esc(t.d)}</div><div class="m">${esc((o ? nameOf(o) : shortNpub(t.pubkey)) + " · " + ago(Math.floor(t.at / 1000)))}</div></span><button class="btn t" data-a="restoreask" data-x="${esc(t.id)}" ${ok(t) ? "" : "disabled"}>${T("restore")}</button><button class="icon-btn" data-a="rmtrash" data-x="${esc(t.id)}" aria-label="${T("remove")}">✕</button></div>`; }).join("")}</div>`;
+  h += `<div class="group" style="padding:4px 12px">${trashCache.map((t, i) => { const o = st.accounts.find(a => a.pubkey === t.pubkey); return `${i ? '<hr class="divider">' : ""}<div class="row"><span class="t"><div class="n mono">${esc(t.d)}</div><div class="m">${esc((o ? nameOf(o) : shortNpub(t.pubkey)) + " · " + ago(Math.floor(t.at / 1000)))}</div></span><button class="btn t" data-a="restoreask" data-x="${esc(t.id)}" ${ok(t) ? "" : "disabled"}>${T("restore")}</button><button class="icon-btn" data-a="rmtrash" data-x="${esc(t.id)}" aria-label="${T("remove")}">${ic("x")}</button></div>`; }).join("")}</div>`;
   return h + `<button class="btn" data-a="cleartrash">${T("trash_clear")}</button>`;
 }
 // ---------- ¿Clave filtrada? (TAN-007) ----------
@@ -1531,7 +1552,7 @@ async function saveMyApps(apps) {
   st.myApps[a.pubkey] = { state: "done", apps: new Set(list) };
   delete st.opened[okey(a.pubkey, SUS.D)];
 }
-const SUS_ICON = { app: "?", profile: "◉", follows: "☰", relays: "◎", deletions: "⌫", zaps: ic("zap") };
+const SUS_ICON = { app: ic("question"), profile: ic("user"), follows: ic("list"), relays: ic("relay"), deletions: ic("erase"), zaps: ic("zap") };
 function susTitle(n) {
   if (n.kind === "app") return T("sus_app", n.app);
   if (n.kind === "profile") return T("sus_profile");
@@ -1553,7 +1574,7 @@ function susView(sn) {
   if (!sn.act?.done || !my || my.state === "loading") { if (sn.act?.done && !my) loadMyApps(sn); return `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("act_loading")}</p></div>`; }
   const apps = appsOf([...sn.act.events.values()].filter(e => e.pubkey === pk));
   let h = `<p class="small muted">${T("sus_intro")}</p>`;
-  if (!my.apps && apps.length) h += canSign(acc()) ? `<button class="row warnrow" data-a="myappsopen"><span class="ico w">?</span><span class="t"><div class="n">${T("myapps_ask")}</div><div class="m">${TP("myapps_ask_sub", apps.length)}</div></span><span class="chev">›</span></button>`
+  if (!my.apps && apps.length) h += canSign(acc()) ? `<button class="row warnrow" data-a="myappsopen"><span class="ico w">${ic("question")}</span><span class="t"><div class="n">${T("myapps_ask")}</div><div class="m">${TP("myapps_ask_sub", apps.length)}</div></span><span class="chev">›</span></button>`
     : `<p class="small muted">${T(my.locked ? "myapps_readonly" : "myapps_none")}</p>`;
   const ns = susNotices(sn);
   if (!ns.length) h += `<p class="muted" style="padding:8px 10px">${T("sus_none")}</p>`;
@@ -1615,7 +1636,7 @@ function groupBar(sn) {
   const hasEntries = [...st.sel].some(k => k.startsWith("e:"));
   const b = (act, icon, label, on, cls = "") => `<button data-a="${act}" class="${cls}" ${on ? "" : "disabled"}><span class="i">${icon}</span>${label}</button>`;
   if (cur().v === "act" || [...st.sel].some(k => k.startsWith("v:")))
-    return `<div class="gbar">${b("gcopy", "⇪", T("g_copy"), n && canSign(a))}${b("gdel", "⇣", T("g_delete"), n && canSign(a), "d")}${b("gexport", "⇩", T("export"), n)}${b("gmore", "⋯", T("g_more"), true)}</div>`;
+    return `<div class="gbar">${b("gcopy", "⇪", T("g_copy"), n && canSign(a))}${b("gdel", "⇣", T("g_delete"), n && canSign(a), "d")}${b("gexport", ic("download"), T("export"), n)}${b("gmore", "⋯", T("g_more"), true)}</div>`;
   return `<div class="gbar">${b("gcopy", "⇪", T("g_copy"), n)}${b("gdel", "⇣", T("g_delete"), n && canSign(a), "d")}${b("gacc", ic("user"), T("g_account"), hasEntries && others)}${b("gmore", "⋯", T("g_more"), true)}</div>`;
 }
 const grpRelays = () => [...new Set([...snap().relays, ...appRelays(), ...st.grp.extra])];
@@ -1672,7 +1693,7 @@ function relaysGroup(sn, events, key) {
   const lab = x => x.state === "current" ? `<span class="badge ok-b">✓ ${T("relay_current")}</span>`
     : x.state === "older" ? `<span class="badge lock">${T("relay_older", ago(x.at))}</span>`
     : x.state === "partial" ? `<span class="badge lock">${T("relay_partial")}</span>`
-    : x.state === "missing" ? `<span class="badge plain">✕ ${T("relay_missing")}</span>`
+    : x.state === "missing" ? `<span class="badge plain">${ic("x", "sm")} ${T("relay_missing")}</span>`
     : `<span class="badge">${T(wsBlocked(x.relay) ? "ri_ws_short" : "relay_unknown")}</span>`;
   const signer = canSign(acc());
   const acts = x => x.state === "unknown" ? "" : (x.state === "older" && signer ? `<button class="btn t small" data-a="cmpopen" data-x='${J({ key, relay: x.relay })}'>${T("cmp_action")}</button>` : "") + (needsSync(x) ? `<button class="btn t small" data-a="relaycopy" data-x='${J({ key, relay: x.relay })}'>${T("relay_copy_here")}</button>` : "")
@@ -2525,14 +2546,24 @@ function render() {
   applyTheme();
   const app = $("#app");
   if (!st.accounts.length) { app.innerHTML = welcome(); renderBusy(); return; }
-  const r = cur();
-  let h = topBar(r);
-  const sn = snap();
-  if (r.v === "settings") h += settings(r.sec);
-  else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
-  else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
-  else if (r.v === "trash") h += trashView();
-  else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, people: peopleView, person: personView, pact: pactView, fversions: fversionsView, fversion: fversionView, zapsin: zapsInView, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[r.v] || home)(sn, r);
+  const r = cur(), sn = snap();
+  // TAN-016: en escritorio (ventana ancha), dos columnas: a la izquierda la pantalla de la que vienes (la lista) y a la
+  // derecha la que has abierto (la ficha). Se dibuja cada una como si fuera la actual.
+  const split = splitOn();
+  const pane = rr => { let h = topBar(rr);
+    if (rr.v === "settings") h += settings(rr.sec);
+    else if (!sn && st.failed) h += `<div class="center"><p class="muted">${T("load_failed")}</p><button class="btn" data-a="refresh">${T("retry")}</button></div>`;
+    else if (!sn) h += `<div class="center"><div class="spin" style="margin:30px auto 12px"></div><p class="muted">${T("loading")}</p></div>`;
+    else if (rr.v === "trash") h += trashView();
+    else h += ({ home, folder, lists, item, edit, list, relays: relaysTab, risk, search: searchView, activity, act: actFolder, ev: evItem, people: peopleView, person: personView, pact: pactView, fversions: fversionsView, fversion: fversionView, zapsin: zapsInView, tools, leak: leakView, sus: susView, myapps: myAppsView, notmine: notMineView }[rr.v] || home)(sn, rr);
+    return h; };
+  let h;
+  if (split) {
+    const all = st.route; let left;
+    try { st.route = all.slice(0, -1); left = pane(cur()); } finally { st.route = all; }
+    h = `<div class="split"><section class="pane plist" aria-label="${esc(title(all[all.length - 2]) || T("tab_" + (all[0].v === "home" ? "data" : all[0].v)))}">${left}</section><section class="pane pdetail">${pane(r)}</section></div>`;
+  } else h = pane(r);
+  document.body.classList.toggle("wide", split);
   // La actividad se lee al entrar en Actividad, Relés o Herramientas (o en lo que cuelga de ellas)
   if (sn && !sn.act && ["activity", "relays", "tools"].includes(st.route[0].v)) setTimeout(() => loadActivity(sn.pubkey), 0);
   // Lo descifrado para buscar se olvida al salir de la búsqueda (TAN-004)
@@ -2541,9 +2572,15 @@ function render() {
   else if (sn) h += navBar(sn);
   const focus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
   app.innerHTML = h;
+  // TAN-016: en dos columnas, la fila abierta a la derecha queda marcada a la izquierda
+  if (split) { const want = JSON.stringify(r); app.querySelectorAll(".plist [data-a=go]").forEach(b => { try { if (JSON.stringify(JSON.parse(b.dataset.x)) === want) { b.classList.add("cur"); b.setAttribute("aria-current", "true"); } } catch {} }); }
   if (focus) { const el = document.getElementById(focus); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} } }
   renderBusy();
 }
+const SPLIT_MIN = 1000;
+const splitOn = () => innerWidth >= SPLIT_MIN && st.route.length >= 2 && !selOn() && !!snap();
+addEventListener("resize", () => { const w = innerWidth >= SPLIT_MIN; if (w !== splitW) { splitW = w; render(); } });
+let splitW = innerWidth >= SPLIT_MIN;
 function renderBusy() {
   let b = document.getElementById("busy");
   if (!st.busy) { b?.remove(); return; }
@@ -2554,7 +2591,8 @@ const SEL_VIEWS = ["home", "folder", "lists", "risk", "act"];
 // Abajo, siempre: Datos · Actividad · Relés · Herramientas (punto si hay algo en riesgo)
 const TABS = [["home", ic("folder"), "tab_data"], ["activity", ic("pulse"), "tab_activity"], ["relays", ic("relay"), "tab_relays"], ["tools", ic("wrench"), "tab_tools"]];
 function navBar(sn) {
-  const at = st.route[0].v, dot = riskOf(sn).length > 0 || susNotices(sn).length > 0;
+  // TAN-016: en Ajustes no se marca ninguna pestaña
+  const at = st.route.some(x => x.v === "settings") ? "" : st.route[0].v, dot = riskOf(sn).length > 0 || susNotices(sn).length > 0;
   return `<nav class="bnav">${TABS.map(([v, i, l]) => `<button class="${at === v ? "on" : ""}" data-a="tab" data-x="${v}"><i>${i}${v === "tools" && dot ? '<b class="dot" aria-label="⚠"></b>' : ""}</i>${T(l)}</button>`).join("")}</nav>`;
 }
 function folderKeys(r) {
@@ -2566,19 +2604,19 @@ function folderKeys(r) {
 function topBar(r) {
   if (selOn() && SEL_VIEWS.includes(r.v)) {
     const keys = folderKeys(r), all = keys?.length && keys.every(k => st.sel.has(k));
-    return `<div class="top selbar">${r.v !== "home" ? `<button class="icon-btn" data-a="back" aria-label="${T("back")}">←</button>` : ""}<button class="icon-btn" data-a="selexit" aria-label="${T("sel_exit")}">✕</button><h1>${TP("sel_count", st.sel.size)}</h1>${keys?.length ? `<button class="btn t" data-a="togkeys" data-x='${J(keys)}'>${T(all ? "sel_none" : "sel_all")}</button>` : ""}</div>`;
+    return `<div class="top selbar">${r.v !== "home" ? `<button class="icon-btn" data-a="back" aria-label="${T("back")}">${ic("back")}</button>` : ""}<button class="icon-btn" data-a="selexit" aria-label="${T("sel_exit")}">${ic("x")}</button><h1>${TP("sel_count", st.sel.size)}</h1>${keys?.length ? `<button class="btn t" data-a="togkeys" data-x='${J(keys)}'>${T(all ? "sel_none" : "sel_all")}</button>` : ""}</div>`;
   }
   const a = acc(), root = st.route.length === 1;
   // Arriba, siempre: la cuenta (tocar para cambiar), buscar en todo y ⋮ (ajustes). Dentro: volver y el título.
   if (root) {
-    const extra = r.v === "relays" ? `<button class="icon-btn" data-a="addrelaydlg" aria-label="${T("ri_add_relay")}">＋</button>` : r.v === "tools" ? "" : `<button class="icon-btn" data-a="go" data-x='{"v":"search"}' aria-label="${T("sa_title")}">⌕</button>`;
+    const extra = r.v === "relays" ? `<button class="icon-btn" data-a="addrelaydlg" aria-label="${T("ri_add_relay")}">${ic("plus")}</button>` : r.v === "tools" ? "" : `<button class="icon-btn" data-a="go" data-x='{"v":"search"}' aria-label="${T("sa_title")}">${ic("search")}</button>`;
     const selb = SEL_VIEWS.includes(r.v) && snap() && r.v === "home" ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">${ic("checks")}</button>` : "";
-    return `<div class="top"><button class="chip acc" data-a="accounts">${avatar(a)}<span>${esc(nameOf(a))}</span> ▾</button><span class="sp"></span>${selb}${extra}<button class="icon-btn" data-a="moremenu" aria-label="${T("settings")}">⋮</button></div>`;
+    return `<div class="top"><button class="chip acc" data-a="accounts">${avatar(a)}<span>${esc(nameOf(a))}</span>${ic("chevdown", "sm")}</button><span class="sp"></span>${selb}${extra}<button class="icon-btn" data-a="moremenu" aria-label="${T("settings")}">${ic("more")}</button></div>`;
   }
-  const findb = r.v === "act" || r.v === "people" ? `<button class="icon-btn" data-a="actsearch" aria-label="${T("act_q")}">⌕</button>` : "";
+  const findb = r.v === "act" || r.v === "people" ? `<button class="icon-btn" data-a="actsearch" aria-label="${T("act_q")}">${ic("search")}</button>` : "";
   const selb = SEL_VIEWS.includes(r.v) && snap() ? `<button class="icon-btn" data-a="selstart" aria-label="${T("sel_start")}" title="${T("sel_start")}">${ic("checks")}</button>` : "";
-  const menub = r.v === "people" ? `<button class="icon-btn" data-a="pmenu" aria-label="${T("pp_menu_more")}">⋮</button>` : "";
-  return `<div class="top"><button class="icon-btn" data-a="back" aria-label="${T("back")}">←</button><h1>${esc(title(r))}</h1>${findb}${selb}${menub}</div>`;
+  const menub = r.v === "people" ? `<button class="icon-btn" data-a="pmenu" aria-label="${T("pp_menu_more")}">${ic("more")}</button>` : "";
+  return `<div class="top"><button class="icon-btn" data-a="back" aria-label="${T("back")}">${ic("back")}</button><h1>${esc(title(r))}</h1>${findb}${selb}${menub}</div>`;
 }
 function title(r) {
   const sn = snap();
@@ -2627,7 +2665,7 @@ const selAttrs = (k, go) => selOn() ? `data-a="togkeys" data-x='${J([k])}' class
 const entryRow = (e, full) =>
   `<button ${selAttrs("e:" + e.d, { v: "item", d: e.d })}>${selOn() ? cbx(st.sel.has("e:" + e.d) ? "on" : "") : ""}<span class="ico">${e.enc === "nip44" || e.enc === "nip04" ? ic("lock") : ic("file")}</span><span class="t"><div class="n">${esc(full ? e.d : e.name)}</div><div class="m">${esc(ago(e.updated) + " · " + size(e.bytes) + (e.parts.length ? " · " + TP("parts", e.parts.length) : ""))}</div></span>${snap() ? relaysBadge(snap(), e.events) : ""}${encBadge(e.enc)}</button>`;
 const listRow = e =>
-  `<button ${selAttrs("l:" + address(e), { v: "list", addr: address(e) })}>${selOn() ? cbx(st.sel.has("l:" + address(e)) ? "on" : "") : ""}<span class="ico">☰</span><span class="t"><div class="n">${esc(listTitle(e))}</div><div class="m">${esc(`kind ${e.kind} · ${TP("public_items", publicItems(e).length)} · ${ago(e.created_at)}`)}</div></span>${e.content ? encBadge(encoding(e.content)) : ""}</button>`;
+  `<button ${selAttrs("l:" + address(e), { v: "list", addr: address(e) })}>${selOn() ? cbx(st.sel.has("l:" + address(e)) ? "on" : "") : ""}<span class="ico">${ic("list")}</span><span class="t"><div class="n">${esc(listTitle(e))}</div><div class="m">${esc(`kind ${e.kind} · ${TP("public_items", publicItems(e).length)} · ${ago(e.created_at)}`)}</div></span>${e.content ? encBadge(encoding(e.content)) : ""}</button>`;
 
 function home(sn) {
   let h = st.loading ? `<div class="small muted" style="padding:4px 10px">${T("loading")}</div>` : "";
@@ -2636,9 +2674,9 @@ function home(sn) {
   h += `<div class="sec">${T("drawer_apps")}</div>`;
   if (!sn.entries.length) h += `<p class="muted" style="padding:0 10px">${T("apps_empty")}</p>`;
   for (const [app, l] of Object.entries(groups)) h += folderRow(appName(app), TP("items", l.length) + " · " + ago(Math.max(...l.map(x => x.updated))), { v: "folder", app }, ic("folder"), l.map(x => "e:" + x.d));
-  h += `<div class="sec">${T("drawer_lists")}</div>` + folderRow(T("folder_lists"), TP("items", sn.lists.length), { v: "lists" }, "☰", sn.lists.map(x => "l:" + address(x)));
+  h += `<div class="sec">${T("drawer_lists")}</div>` + folderRow(T("folder_lists"), TP("items", sn.lists.length), { v: "lists" }, ic("list"), sn.lists.map(x => "l:" + address(x)));
   if (selOn()) h += `<p class="small muted" style="padding:8px 10px">${T("sel_hint_home")}</p>`;
-  h += `<p class="small muted" style="padding:14px 10px">${T("privacy_short")} · <button class="btn t small" data-a="refresh">↻ ${T("retry")}</button></p>`;
+  h += `<p class="small muted" style="padding:14px 10px">${T("privacy_short")} · <button class="btn t small" data-a="refresh">${ic("refresh")} ${T("refresh_now")}</button></p>`;
   return h;
 }
 const folder = (sn, r) => { const l = sn.entries.filter(e => e.app === r.app); return l.length ? l.map(e => entryRow(e)).join("") : `<p class="muted">${T("folder_empty")}</p>`; };
@@ -2724,7 +2762,7 @@ function list(sn, r) {
     h += `<div class="group"><div style="display:flex;align-items:center"><b style="flex:1">${isPriv ? ic("lock") + " " + T("list_private") : T("list_public", rows.length)}</b>${isPriv ? `<button class="btn t" data-a="itemdlg" data-x="-1">+ ${T("add")}</button>` : ""}</div>`;
     h += rows.length ? rows.map(([it, i]) => tagRow(it.tag,
       (isPriv ? `<button class="btn t" data-a="itemdlg" data-x="${i}">${T("edit")}</button>` : `<button class="btn t" data-a="mkpriv" data-x="${i}">${T("make_private")}</button>`)
-      + `<button class="icon-btn" data-a="rmitem" data-x="${i}" aria-label="${T("remove")}">✕</button>`)).join("") : `<div class="small muted">${T("none")}</div>`;
+      + `<button class="icon-btn" data-a="rmitem" data-x="${i}" aria-label="${T("remove")}">${ic("x")}</button>`)).join("") : `<div class="small muted">${T("none")}</div>`;
     h += `</div>`;
   }
   h += `<div class="acts" style="justify-content:flex-end"><button class="btn" data-a="listcancel">${T("cancel")}</button><button class="btn p" data-a="listsaveask">${T("save")}</button></div>`;
@@ -2735,7 +2773,7 @@ function list(sn, r) {
 // Ajustes (TAN-008): un índice por bloques, en el mismo orden que Usus, Wavestr y Mimamori; cada bloque abre su pantalla.
 const SET_BLOCKS = [[null, ["accounts", "view"]], ["set_general", ["language", "theme"]], ["set_nostr", ["signer", "relays"]], [null, ["updates"]], [null, ["privacy"]], ["settings_about", ["version", "code", "support"]]];
 const SET_NAME = { accounts: "accounts", view: "set_view", language: "settings_language", theme: "settings_theme", signer: "set_signer", relays: "tab_relays", updates: "set_updates", privacy: "set_privacy", version: "set_version", code: "set_code", support: "set_support" };
-const SET_ICON = { accounts: ic("users"), view: ic("palette"), language: ic("globe"), theme: "◐", signer: ic("key"), relays: "◎", updates: "⟳", privacy: ic("shield"), version: "ℹ", code: "&lt;/&gt;", support: ic("zap") };
+const SET_ICON = { accounts: ic("users"), view: ic("palette"), language: ic("globe"), theme: ic("contrast"), signer: ic("key"), relays: ic("relay"), updates: ic("refresh"), privacy: ic("shield"), version: ic("info"), code: ic("code"), support: ic("zap") };
 function settings(sec) {
   if (!sec) {
     const a = acc(), sn = snap();
@@ -2773,13 +2811,13 @@ function settings(sec) {
       <div class="sec">${T("about_updates")} · ${T("android_app")}</div>
       <div class="group" style="padding:4px 8px">
         <a class="row" href="https://zapstore.dev/apps/io.github.oluengo.tansu" target="_blank" rel="noopener"><span class="ico">${ic("zap")}</span><span class="t"><div class="n">Zapstore</div><div class="m">${T("about_zapstore_sub")}</div></span>↗</a>
-        <a class="row" href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noopener" data-copylink="${REPO}"><span class="ico">⟳</span><span class="t"><div class="n">Obtainium</div><div class="m">${T("about_obtainium_sub")}</div></span>↗</a>
+        <a class="row" href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noopener" data-copylink="${REPO}"><span class="ico">${ic("refresh")}</span><span class="t"><div class="n">Obtainium</div><div class="m">${T("about_obtainium_sub")}</div></span>↗</a>
         <a class="row" href="${REPO}/releases" target="_blank" rel="noopener"><span class="ico">${ic("download")}</span><span class="t"><div class="n">${T("about_releases")}</div><div class="m">${T("about_releases_sub")}</div></span>↗</a>
       </div>${st.install ? `<div class="group"><button class="btn p block" data-a="install">${T("install_app")}</button><p class="small muted">${T("install_note")}</p></div>` : ""}`;
   if (sec === "privacy") return `<div class="group"><b>${T("priv_title")}</b><ul class="small leakl"><li>${T("priv_relays")}</li><li>${T("priv_leak")}</li><li>${T("priv_images")}</li>${photosOn() ? `<li>${T("priv_photos")}</li>` : ""}<li>${T("priv_nip05")}</li></ul></div><p class="small muted">${T("priv_never")} ${T("web_storage_note")}</p>`;
   if (sec === "relays") {
     const mine = appRelays(), sn = snap();
-    return `${sn ? `<div class="stack"><button class="btn block" data-a="go" data-x='{"v":"relays"}'>${T("ri_see_all")}</button></div>` : ""}<div class="group"><b>${T("relays_app")}</b><p class="small muted">${T("relays_app_sub")}</p>${mine.map(u => `<div class="tagrow"><div class="v mono">${esc(u)}</div>${mine.length > 1 ? `<button class="icon-btn" data-a="rmrelay" data-x="${esc(u)}" aria-label="${esc(T("relay_remove", u))}">✕</button>` : ""}</div>`).join("")}
+    return `${sn ? `<div class="stack"><button class="btn block" data-a="go" data-x='{"v":"relays"}'>${T("ri_see_all")}</button></div>` : ""}<div class="group"><b>${T("relays_app")}</b><p class="small muted">${T("relays_app_sub")}</p>${mine.map(u => `<div class="tagrow"><div class="v mono">${esc(u)}</div>${mine.length > 1 ? `<button class="icon-btn" data-a="rmrelay" data-x="${esc(u)}" aria-label="${esc(T("relay_remove", u))}">${ic("x")}</button>` : ""}</div>`).join("")}
       <div style="display:flex;gap:8px;margin-top:8px"><input id="relay-in" class="in mono" placeholder="wss://relay.example.com" autocapitalize="off"><button class="btn" data-a="addrelay">${T("add")}</button></div><div id="relay-err" class="err"></div>
       ${st.settings.relays ? `<button class="btn t" data-a="resetrelays">${T("relays_restore")}</button>` : ""}</div>
       ${sn ? `<div class="group"><b>${T("relays_account")}</b><p class="small muted">${T("relays_account_sub")}</p>${sn.relays.map(u => `<div class="mono small">${esc(u)}</div>`).join("")}</div>` : ""}`;
@@ -2787,7 +2825,7 @@ function settings(sec) {
   if (sec === "trash") {
     let h = `<p class="small muted">${T("trash_note")} ${T("web_storage_note")}</p>`;
     if (!trashCache.length) return h + `<p class="muted">${T("trash_empty")}</p>`;
-    h += `<div class="group" style="padding:4px 12px">${trashCache.map((t, i) => { const o = st.accounts.find(a => a.pubkey === t.pubkey); return `${i ? '<hr class="divider">' : ""}<div class="row"><span class="t"><div class="n mono">${esc(t.d)}</div><div class="m">${esc((o ? nameOf(o) : shortNpub(t.pubkey)) + " · " + ago(Math.floor(t.at / 1000)))}</div></span><button class="btn t" data-a="restoreask" data-x="${esc(t.id)}" ${canSign(o) && t.events.every(e => encoding(e.content) !== "plain") ? "" : "disabled"}>${T("restore")}</button><button class="icon-btn" data-a="rmtrash" data-x="${esc(t.id)}" aria-label="${T("remove")}">✕</button></div>`; }).join("")}</div>`;
+    h += `<div class="group" style="padding:4px 12px">${trashCache.map((t, i) => { const o = st.accounts.find(a => a.pubkey === t.pubkey); return `${i ? '<hr class="divider">' : ""}<div class="row"><span class="t"><div class="n mono">${esc(t.d)}</div><div class="m">${esc((o ? nameOf(o) : shortNpub(t.pubkey)) + " · " + ago(Math.floor(t.at / 1000)))}</div></span><button class="btn t" data-a="restoreask" data-x="${esc(t.id)}" ${canSign(o) && t.events.every(e => encoding(e.content) !== "plain") ? "" : "disabled"}>${T("restore")}</button><button class="icon-btn" data-a="rmtrash" data-x="${esc(t.id)}" aria-label="${T("remove")}">${ic("x")}</button></div>`; }).join("")}</div>`;
     return h + `<button class="btn" data-a="cleartrash">${T("trash_clear")}</button>`;
   }
   if (sec === "version") return `<div class="center">${LOGO.replace('class="logo"', 'class="logo" style="width:72px;height:72px;border-radius:18px"')}<h2 style="margin:10px 0 2px">Tansu</h2><div class="muted">${T("version", VERSION)}</div><p class="small muted">${T("about_ai")}</p></div>
@@ -2888,7 +2926,7 @@ const ACT = {
       <button class="row" data-a="accounts"><span class="ico">${ic("users")}</span><span class="t"><div class="n">${T("acc_switch")}</div></span></button>
       <button class="row" data-a="peoplego"><span class="ico">${ic("user")}</span><span class="t"><div class="n">${T("pp_menu")}</div></span><span class="chev">›</span></button>
       ${canSign(a) ? `<button class="row" data-a="leakopen"><span class="ico">${ic("key")}</span><span class="t"><div class="n">${T("leak_menu")}</div></span></button>` : ""}
-      <button class="row" data-a="removeask" data-x="${a.pubkey}"><span class="ico">✕</span><span class="t"><div class="n danger">${T("acc_remove")}</div></span></button>
+      <button class="row" data-a="removeask" data-x="${a.pubkey}"><span class="ico">${ic("x")}</span><span class="t"><div class="n danger">${T("acc_remove")}</div></span></button>
       <hr class="divider"><button class="row" data-a="settingsgo"><span class="ico">${ic("gear")}</span><span class="t"><div class="n">${T("settings")}</div></span><span class="chev">›</span></button>`);
   },
   settingsgo() { closeLayer(); go({ v: "settings" }); },
@@ -3247,6 +3285,17 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest("[data-a]"); if (!el) return;
   const f = ACT[el.dataset.a]; if (!f) return;
   if (el.dataset.a !== "shade" && el.dataset.a !== "setactive") ev.preventDefault();
+  // TAN-016: en dos columnas, lo de la izquierda manda sobre la derecha: abrir algo la cambia (no apila otra);
+  // cualquier otra cosa (filtros, volver…) cierra antes la de la derecha
+  if (el.closest(".plist") && splitOn()) {
+    const leave = then => dirty() ? askDiscard(then) : then();
+    if (el.dataset.a === "go") return leave(() => { st.route[st.route.length - 1] = JSON.parse(el.dataset.x); st.draft = null; st.edit = null; hist(() => history.replaceState({ n: st.route.length }, "")); render(); $(".pdetail")?.scrollTo?.(0, 0); });
+    return leave(() => {
+      st.route.pop(); st.draft = null; st.edit = null; layerBack = true; history.back();
+      if (el.dataset.a === "back") layerQ.push(() => back()); else f(el, ev);
+      render();
+    });
+  }
   f(el, ev);
 });
 document.addEventListener("input", ev => {

@@ -4,6 +4,8 @@
     <string name="unsaved_title">Discard your changes?</string>
     <string name="unsaved_body">What you changed is not saved yet.</string>
     <string name="unsaved_discard">Discard</string>
+    <string name="refresh_now">Refresh</string>
+    <string name="dots_label">On %1$d of %2$d relays</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="add">Add</string>
