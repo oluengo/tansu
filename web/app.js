@@ -153,8 +153,9 @@ const nameOf = a => a.label || st.profiles[a.pubkey]?.name || shortNpub(a.pubkey
 const avColor = pk => { let h = 0; for (const c of pk) h = (h * 31 + c.charCodeAt(0)) | 0; return AV_COLORS[Math.abs(h) % AV_COLORS.length]; };
 const avatar = (a, cls = "") => {
   if (!a) return "";
-  const p = st.profiles[a.pubkey], name = nameOf(a), pic = p?.picture ? `;background-image:url('${esc(encodeURI(p.picture))}')` : "";
-  return `<span class="av ${cls}" style="background-color:${avColor(a.pubkey)}${pic}">${pic ? "" : esc(name[0]?.toUpperCase() || "?")}</span>`;
+  // TAN-011: la foto va en <img src> (nunca dentro de un estilo) y solo por https://; si no carga, la inicial
+  const p = st.profiles[a.pubkey], name = nameOf(a), pic = /^https:\/\//i.test(p?.picture || "") ? p.picture : "";
+  return `<span class="av ${cls}" style="background-color:${avColor(a.pubkey)}">${esc(name[0]?.toUpperCase() || "?")}${pic ? `<img src="${esc(encodeURI(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
 };
 const methodLabel = m => T({ amber: "method_amber", nip07: "method_nip07", bunker: "method_bunker", read: "method_readonly" }[m]);
 const canSign = a => !!a && a.method !== "read" && (a.method === "nip07" || !!(a.bp && a.sk));
@@ -956,8 +957,8 @@ function personView(sn, r) {
   const mine = followsSet(), theirs = followersOf(), p = people[pk] || {}, n = theirFollows[pk], withMe = sn.act?.done ? actWith(sn, pk) : [], rl = relaysOf[pk];
   const rel = mine.has(pk) && theirs.has(pk) ? T("pp_mutual_long") : mine.has(pk) ? T("pp_you_follow") : theirs.has(pk) ? T("pp_follows_you") : "";
   const web = safeUrl(p.website), ib = (i, t, tag) => tag.replace("%", `class="pib" title="${t}" aria-label="${t}"`).replace("$", ic(i));
-  const banner = photosOn() && p.banner ? ` style="background-image:url('${esc(encodeURI(p.banner))}')"` : "";
-  let h = `<div class="pbanner"${banner}></div><div class="pprof">${pAv(pk, "xl")}
+  const banner = photosOn() && /^https:\/\//i.test(p.banner || "") ? `<img src="${esc(encodeURI(p.banner))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  let h = `<div class="pbanner">${banner}</div><div class="pprof">${pAv(pk, "xl")}
     <div class="pname">${esc(personName(pk))}</div>
     <div class="small muted">${p.nip05 ? esc(p.nip05.replace(/^_@/, "")) + (personNip05(pk) ? " ✓" : " " + T("pp_nip_unchecked")) + " · " : ""}<span class="mono">${esc(shortNpub(pk))}</span></div>
     <div class="picons">${ib("open", T("pp_open_app"), `<a % href="${esc(npubUri(pk))}">$</a>`)}${ib("globe", T("pp_open_web"), `<a % href="${esc(profileLink(pk))}" target="_blank" rel="noopener">$</a>`)}${ib("copy", T("pp_copy_npub"), `<button % data-a="copytext" data-x="${npub(pk)}">$</button>`)}${ib("share", T("pp_share"), `<button % data-a="evshare" data-x="${esc(profileLink(pk))}">$</button>`)}</div>

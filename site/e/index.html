@@ -24,7 +24,7 @@ h2{margin:12px 0 4px;font-size:20px}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;margin:30px auto}@keyframes s{to{transform:rotate(360deg)}}
 .quote{border-left:3px solid var(--line);padding-left:10px;color:var(--muted);margin:10px 0}
 /* Perfil en tarjeta (Oscar, 26-12-2026) e iconos monocromos */
-.card.pc{padding:0;overflow:hidden}.ban{height:130px;background:linear-gradient(120deg,var(--accent-soft),var(--line));background-size:cover;background-position:center}
+.card.pc{padding:0;overflow:hidden}.ban{position:relative;overflow:hidden}.ban img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ban{height:130px;background:linear-gradient(120deg,var(--accent-soft),var(--line));background-size:cover;background-position:center}
 .pb{padding:0 20px 18px;margin-top:-36px}.pb .av{width:72px;height:72px;font-size:28px;border:3px solid var(--card);box-sizing:content-box}
 .wtop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
 .pb .n{font-size:20px;font-weight:700;margin-top:6px}
@@ -97,7 +97,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
     const npub = N.npub(e.pubkey), str = v => typeof v === "string" ? v.trim() : "";
     if (e.kind === 0) {
       // Perfil en tarjeta: portada, foto, nombre, NIP-05, npub, descripción, web, Lightning y los relés que usa (NIP-65)
-      const ban = /^https:\/\//.test(str(prof.banner)) ? ` style="background-image:url('${esc(encodeURI(str(prof.banner)))}')"` : "";
+      // TAN-011: la portada en <img src>, nunca dentro de un estilo
+      const ban = /^https:\/\//i.test(str(prof.banner)) ? `<img src="${esc(encodeURI(str(prof.banner)))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
       const w0 = str(prof.website), web = /^https?:\/\//i.test(w0) ? w0 : /^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(w0) ? "https://" + w0 : "";
       let rl = [];
       try {
@@ -106,7 +107,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
         rl = [...m2.values()].slice(0, 30);
       } catch {}
       $("#out").className = "card pc";
-      out(`<div class="ban"${ban}></div><div class="pb"><div class="wtop">${avh()}${icons("nostr:" + npub, npub, S.copy + " npub")}</div>
+      out(`<div class="ban">${ban}</div><div class="pb"><div class="wtop">${avh()}${icons("nostr:" + npub, npub, S.copy + " npub")}</div>
         <div class="n">${esc(name)}</div><div class="m">${nip05 ? esc(nip05) + " ✓ · " : ""}<span style="font-family:ui-monospace,monospace">${esc(npub.slice(0, 12))}…${esc(npub.slice(-4))}</span></div>
         ${str(prof.about) ? `<div class="body" style="font-size:15px">${esc(str(prof.about))}</div>` : ""}
         ${web ? `<div class="kv">${ic("link")} <a href="${esc(web)}" target="_blank" rel="noopener nofollow">${esc(web.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></div>` : ""}

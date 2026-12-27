@@ -444,6 +444,14 @@ try {
   ok(await page.locator("#app .row").count() === 1 && (await page.locator("#app .row").textContent()).includes("Lisboa"), "búsqueda en el texto");
   await page.click("button[data-a=actsearch]");
   await page.screenshot({ path: "/tmp/web-notas.png", fullPage: true });
+  // TAN-011: una foto de perfil o portada con «');…» no puede meter estilos
+  {
+    const EVIL = "https://x/a.png');position:fixed;inset:0;z-index:99;background:red;x:url('";
+    await page.evaluate(e => { const pk = st.accounts[0].pubkey; st.profiles[pk] = { ...(st.profiles[pk] || {}), picture: e }; render(); }, EVIL);
+    const bad = await page.evaluate(() => { const d = document.createElement("div"); d.id = "t011"; d.innerHTML = avatar(st.accounts[0]); document.body.append(d); const x = d.firstElementChild, r = getComputedStyle(x).position === "fixed" || x.style.position === "fixed"; d.remove(); return r; });
+    ok(!bad, "TAN-011: la foto de la cuenta no mete estilos");
+    await page.evaluate(() => { const pk = st.accounts[0].pubkey; if (st.profiles[pk]) st.profiles[pk].picture = null; render(); });
+  }
   // Zaps recibidos (Oscar, 26-12-2026)
   await page.click(".bnav button[data-x=activity]");
   await page.click(".row:has-text('Zaps recibidos')");
@@ -492,6 +500,12 @@ try {
     const pt = await pp.locator("#out").textContent();
     ok(pt.includes("ana") && pt.includes("Dev nostr") && pt.includes("ana.example") && pt.includes("ana@getalby.com") && pt.includes("Relés que usa") && pt.includes("wss://relay.damus.io") && pt.includes("firma comprobada") && await pp.locator(".ics .ib").count() === 3, "página pública: perfil en tarjeta (portada, foto, info, relés) con botones de icono");
     await pp.screenshot({ path: "/tmp/web-14-e-perfil.png", fullPage: true }); await pp.close();
+  }
+  {
+    const EVIL = "https://x/b.png');position:fixed;inset:0;z-index:99;background:red;x:url('";
+    await page.evaluate(e => { const pk = Object.keys(people).find(k => people[k].uname === "ana"); people[pk].banner = e; render(); }, EVIL);
+    const bad = await page.evaluate(() => { const b = document.querySelector(".pbanner"); return !b || getComputedStyle(b).position === "fixed" || b.style.position === "fixed"; });
+    ok(!bad, "TAN-011: la portada de una persona no mete estilos");
   }
   ok(pf.includes("Relés que usa · 1") && pf.includes("wss://relay.damus.io") && pf.includes("lee y escribe") && pf.includes("Dev nostr") && pf.includes("ana.example") && pf.includes("ana@getalby.com"), "ficha: descripción, web, Lightning y relés que usa (NIP-65)");
   await page.waitForFunction(() => document.querySelector("#app").textContent.includes("sigue a 2"), null, { timeout: 8000 }).catch(() => {});

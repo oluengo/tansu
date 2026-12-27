@@ -283,3 +283,4 @@ span.av:not([style]):has(img){background:var(--soft)}
 /* Zaps recibidos */
 .zitot{display:flex;gap:10px}.zitot>div{flex:1}.zitot b{font-size:18px}
 .zrow{align-items:flex-start;text-align:left;width:100%}.zrow .evtxt{margin:3px 0;font-size:14px;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pbanner{position:relative;overflow:hidden}.pbanner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
