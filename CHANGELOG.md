@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.5.8]
+
+- Zaps: «Zaps sent» and «Zaps received» start with a small table of totals, sent and received, for the last 30 days and all time; the row of that screen comes first, in bold.
+- Desktop (web, 1000 px wide or more): two columns, the list on the left with the open row marked and the item on the right; tapping another row changes the right side.
+- Icons: every icon is now an SVG line icon of the same style (no more text characters such as ⌕ ⋮ ⇩ ⇧ ⌫ ✎).
+- Each event shows only the relay dots (no «2/2» next to them); screen readers say «On N of M relays».
+- Spanish and Catalan say «relé/relés» everywhere (also on Android and /tansu/e/). «Refresh» instead of «Retry» where nothing failed.
+- Contrast: secondary grey, the amber «NIP-44» badge and green reach 4.5 or more; the account initial in the ⋮ menu is white; errors on /tansu/e/ are readable in dark mode.
+- Settings no longer leaves a tab marked; Tools subtitles are shown in full.
+- Landing: monochrome line icons, a real screenshot at the top and up-to-date screenshots with the four tabs (TAN-016).
+
 ## [0.5.7]
 
 - The beta channel is retired: no more «Tansu Beta» pre-release or web beta; /tansu/beta/ now only leads to the app. CI pins the Android emulator action by commit (TAN-015, TAN-017).

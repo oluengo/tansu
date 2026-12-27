@@ -38,6 +38,13 @@ class ZapsInTest {
         assertEquals(emptyList<ZapsIn.Zap>(), ZapsIn.parse(listOf(a.copy(tags = a.tags + listOf(listOf("x", "y")))), me))
     }
 
+    @Test fun enviados() {
+        val a = EventSigning.sign(9734, listOf(listOf("p", me), listOf("amount", "21000")), "", ana, 200)
+        val b = EventSigning.sign(9734, listOf(listOf("p", me), listOf("amount", "1500")), "", ana, 50)
+        val noAmount = EventSigning.sign(9734, listOf(listOf("p", me)), "", ana, 300)
+        assertEquals(21L to 22L, ZapsIn.sentTotals(listOf(a, b, a, noAmount), 100))
+    }
+
     /** TAN-017: solo cuenta como comprobado si lo firma el servidor de la dirección Lightning de la cuenta. */
     @Test fun comprobados() {
         val lnsPk = EventSigning.sign(1, emptyList(), "", lns, 1).pubkey

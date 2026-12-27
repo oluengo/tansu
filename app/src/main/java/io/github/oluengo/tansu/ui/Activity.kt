@@ -73,6 +73,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.oluengo.tansu.AppContainer
 import io.github.oluengo.tansu.R
@@ -308,8 +310,10 @@ internal fun ActivityScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit
 @Composable
 private fun Dots(snap: Snapshot, e: Event) {
     val ok = Color(0xFF2E8B57)
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 4.dp)) {
-        snap.copies(listOf(e)).forEach { cp ->
+    val cps = snap.copies(listOf(e))
+    val label = stringResource(R.string.dots_label, cps.count { it.state != RelayCopy.State.MISSING && it.state != RelayCopy.State.UNKNOWN }, cps.count { it.state != RelayCopy.State.UNKNOWN })
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 4.dp).semantics(mergeDescendants = true) { contentDescription = label }) {
+        cps.forEach { cp ->
             val m = Modifier.size(7.dp).clip(CircleShape)
             when (cp.state) {
                 RelayCopy.State.UNKNOWN -> Box(m.background(Color.Transparent).padding(1.dp).background(Ts.colors.line.copy(alpha = 0.5f), CircleShape))
@@ -365,7 +369,7 @@ internal fun EvRow(c: AppContainer, snap: Snapshot, e: Event, sel: Selection?, o
             act?.cacheOnly?.contains(e.id) == true -> Badge(stringResource(R.string.act_b_cache), Ts.colors.danger, Ts.colors.danger.copy(alpha = 0.12f))
             spam > 0 -> Badge(stringResource(R.string.act_b_spam, spam.toString()), Ts.colors.lock, Ts.colors.lockSoft)
             holders == 1 && reached > 1 -> Badge(stringResource(R.string.act_b_one), Ts.colors.lock, Ts.colors.lockSoft)
-            else -> Text("$holders/$reached", color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+            else -> Unit // TAN-016: solo los puntos (dicen lo mismo que «N/M»)
         }
     }
 }
@@ -407,6 +411,7 @@ internal fun ActFolderScreen(
                 }
                 if (k == "dms") Text(stringResource(R.string.act_dms_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
                 if (k == "other") Text(stringResource(R.string.act_other_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
+                if (k == "zaps") ZapTotals(c, sentFirst = true)
             }
             if (list.isEmpty()) item { EmptyNote(stringResource(if (all.isEmpty()) R.string.act_none else R.string.act_none_filter), Modifier.padding(horizontal = 12.dp)) }
             if (k == "other") list.groupBy { it.kind }.toSortedMap().forEach { (kind, l) ->

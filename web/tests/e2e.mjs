@@ -151,7 +151,7 @@ try {
 
   // Dónde está cada dato: favoritos de Wavestr faltan en nos.lol; primal no responde
   await page.click('.row .n:text-is("Wavestr")');
-  ok(await page.locator(".row", { hasText: "favorites" }).locator("text=1/2 relays").count() === 1, "aviso en la lista: 1/2 relays al día");
+  ok(await page.locator(".row", { hasText: "favorites" }).locator("text=1/2 relés").count() === 1, "aviso en la lista: 1/2 relays al día");
   await page.click("text=favorites");
   ok(await page.locator(".ftabs button").count() === 2 && (await page.locator(".ftabs").textContent()).includes("Relés · 1/2"), "ficha con pestañas Contenido · Relés (1/2)");
   await page.click("[data-a=ftab][data-x=relays]");
@@ -173,15 +173,15 @@ try {
   ok(!!del && del.tags.some(t => t[0] === "a" && t[1].endsWith(":wavestr/favorites")), "petición de borrado NIP-09 firmada");
   ok(await page.evaluate(() => (JSON.parse(localStorage.getItem("__relays"))["wss://relay.damus.io"] || []).every(e => e.kind !== 5 || !e.tags.some(t => (t[1] || "").endsWith(":wavestr/favorites")))), "la petición de borrado solo fue a nos.lol");
   // Copiar a un relay que no es de la cuenta
-  await page.click("button:text('Copiar este dato a otro relay…')");
+  await page.click("button:text('Copiar este dato a otro relé…')");
   await page.fill("#other-in", "otro.example.com");
   await page.click(".dialog button:text('Copiar')");
   await idle(page);
   ok(await page.evaluate(() => (JSON.parse(localStorage.getItem("__relays"))["wss://otro.example.com"] || []).some(e => (e.tags[0] || [])[1] === "wavestr/favorites")), "copiado a otro relay indicado a mano");
   await page.screenshot({ path: "/tmp/web-relays.png", fullPage: true });
   // Fichas de relays (NIP-11): avisos en la entrada y ficha al tocar el relay
-  ok((await page.locator(".group", { hasText: "Relays" }).textContent()).includes("Demasiado pequeño para esta copia"), "aviso: damus demasiado pequeño para esta copia");
-  ok((await page.locator(".group", { hasText: "Relays" }).textContent()).includes("No anuncia borrados (NIP-09)"), "aviso: nos.lol no anuncia borrados");
+  ok((await page.locator(".group", { hasText: "Relés" }).textContent()).includes("Demasiado pequeño para esta copia"), "aviso: damus demasiado pequeño para esta copia");
+  ok((await page.locator(".group", { hasText: "Relés" }).textContent()).includes("No anuncia borrados (NIP-09)"), "aviso: nos.lol no anuncia borrados");
   await page.click(".rlink:text-is('relay.damus.io')");
   await page.waitForSelector(".sheet h3:text-is('Damus')");
   const sh = await page.locator(".sheet").textContent();
@@ -229,7 +229,7 @@ try {
   ok(await page.locator(".rcard").count() === 1 && (await page.locator(".rcard").textContent()).includes("nos.lol"), "filtro de pago: solo nos.lol");
   await page.click(".rcard");
   const sh2 = await page.locator(".sheet").textContent();
-  ok(sh2.includes("de pago") && sh2.includes("alta: 21 sats") && sh2.includes("1 dato no está al día en este relay") && !sh2.includes("Copiar aquí este dato"), "ficha de nos.lol: pago, tarifa y elegir (sin copiar todo)");
+  ok(sh2.includes("de pago") && sh2.includes("alta: 21 sats") && sh2.includes("1 dato no está al día en este relé") && !sh2.includes("Copiar aquí este dato"), "ficha de nos.lol: pago, tarifa y elegir (sin copiar todo)");
   await page.click(".sheet button:has-text('Elegir qué copiar aquí…')");
   await page.waitForSelector(".pk-bar");
   ok(await page.locator(".pkb, .cb.on").count() === 0 && await page.locator(".pk-bar button:disabled").count() === 1, "desde el listado no hay nada marcado");
@@ -371,18 +371,18 @@ try {
   // Operaciones en grupo: elegir una carpeta entera y una lista, borrar de nos.lol, copiar de vuelta
   await page.click("button[aria-label='Volver']"); await page.click("button[aria-label='Volver']");
   await page.click("button[aria-label='Seleccionar']");
-  ok(await page.locator(".gbar").count() === 1 && await page.locator(".gbar button:has-text('Copiar a relays')").isDisabled(), "modo selección: barra de acciones (desactivada sin nada elegido)");
+  ok(await page.locator(".gbar").count() === 1 && await page.locator(".gbar button:has-text('Copiar a relés')").isDisabled(), "modo selección: barra de acciones (desactivada sin nada elegido)");
   await page.click(".rowmain:has-text('Wavestr')");
   await page.click("div.row:has-text('Listas') .chev");
   await page.click(".row:has-text('Silenciados')");
   ok((await page.locator(".top h1").textContent()).trim() === "2 elegidos", "carpeta entera + una lista: 2 elegidos");
   await page.click("button[aria-label='Volver']");
   ok((await page.locator(".rowmain:has-text('Wavestr')").textContent()).includes("1 elegidos") && await page.locator(".rowmain:has-text('Wavestr') .cb.on").count() === 1, "la selección se mantiene al volver");
-  await page.click(".gbar button:has-text('Borrar de relays')");
+  await page.click(".gbar button:has-text('Borrar de relés')");
   ok(await page.locator(".grow.on").count() === 0 && await page.locator(".pk-bar button").isDisabled(), "borrar: ningún relay marcado de entrada");
   await page.click(".grow:has-text('nos.lol')");
   ok((await page.locator(".grow:has-text('nos.lol')").textContent()).includes("tiene 2 de 2"), "nos.lol tiene los 2");
-  await page.click(".pk-bar button:has-text('Borrar de 1 relay')");
+  await page.click(".pk-bar button:has-text('Borrar de 1 relé')");
   ok((await page.locator(".dialog").textContent()).includes("¿Borrar 2 datos?"), "pide confirmar el borrado en grupo");
   await page.click(".dialog button:text('Eliminar')");
   await page.waitForSelector(".gres"); await idle(page);
@@ -395,10 +395,10 @@ try {
   await page.waitForTimeout(650);
   await page.locator(".row", { hasText: "Wavestr" }).first().dispatchEvent("pointerup");
   ok(await page.locator(".gbar").count() === 1 && (await page.locator(".top h1").textContent()).trim() === "1 elegido", "mantener pulsado una carpeta la elige");
-  await page.click(".gbar button:has-text('Copiar a relays')");
+  await page.click(".gbar button:has-text('Copiar a relés')");
   ok(await page.locator(".grow.on:has-text('nos.lol')").count() === 1 && (await page.locator(".grow:has-text('relay.damus.io')").textContent()).includes("ya los tiene todos"), "copiar: nos.lol marcado (le falta), damus ya lo tiene");
   await page.screenshot({ path: "/tmp/web-grupo.png" });
-  await page.click(".pk-bar button:has-text('Copiar a 1 relay')");
+  await page.click(".pk-bar button:has-text('Copiar a 1 relé')");
   await page.waitForSelector(".gres"); await idle(page);
   ok((await page.locator(".gres").textContent()).includes("nos.lol: 1 copiados"), "resultado: copiado a nos.lol");
   await page.click(".dialog button:text('Hecho')");
@@ -414,9 +414,9 @@ try {
   await page.click("button:has-text('Elegir y copiar…')");
   ok(await page.locator(".gbar").count() === 1 && (await page.locator(".top h1").textContent()).trim() === "0 elegidos", "elegir: nada marcado de entrada");
   await page.click(".row:has-text('usus/backup')");
-  await page.click(".gbar button:has-text('Copiar a relays')");
+  await page.click(".gbar button:has-text('Copiar a relés')");
   ok(await page.locator(".grow.on:has-text('nos.lol')").count() === 1, "copiar: nos.lol marcado");
-  await page.click(".pk-bar button:has-text('Copiar a 1 relay')");
+  await page.click(".pk-bar button:has-text('Copiar a 1 relé')");
   await page.waitForSelector(".gres"); await idle(page);
   await page.click(".dialog button:text('Hecho')");
   ok(!(await page.locator("#app").textContent()).includes("usus/backup"), "usus/backup ya no está en riesgo");
@@ -513,6 +513,17 @@ try {
   await ep.close();
   await page.click("button[aria-label='Volver']");
   ok(await page.locator(".row", { hasText: "Probando" }).locator(".dots i").count() === 3, "puntos por relay (3 relays de la cuenta)");
+  // TAN-016: solo los puntos (sin «N/M» al lado), con nombre accesible
+  ok((await page.locator(".row", { hasText: "Probando" }).locator(".dots").getAttribute("aria-label")).startsWith("En ") && !/\b\d+\/\d+\b/.test(await page.locator(".row", { hasText: "Probando" }).textContent()), "TAN-016: solo los puntos, con «En N de M relés»");
+  // TAN-016: en escritorio, dos columnas (la lista a la izquierda, con la fila abierta marcada)
+  await page.setViewportSize({ width: 1280, height: 860 }); await page.waitForTimeout(300);
+  await page.locator(".row", { hasText: "Probando" }).first().click(); await page.waitForTimeout(400);
+  ok(await page.locator(".split .plist .row.cur").count() === 1 && await page.locator(".split .pdetail").count() === 1, "TAN-016: escritorio en dos columnas, fila abierta marcada");
+  await page.locator(".plist .row", { hasText: "Gracias" }).first().click(); await page.waitForTimeout(400);
+  ok(await page.locator(".split .plist .row.cur", { hasText: "Gracias" }).count() === 1 && await page.evaluate(() => st.route.length) === 3, "TAN-016: tocar otra fila a la izquierda cambia la ficha (no apila)");
+  await page.click(".pdetail [data-a=back]"); await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 400, height: 860 }); await page.waitForTimeout(300);
+  ok(await page.locator(".split").count() === 0, "TAN-016: en el móvil, una columna");
   await page.click(".chips.filters button:text('Respuestas')");
   ok(await page.locator("#app .row").count() === 1 && (await page.locator("#app .row").textContent()).includes("Gracias"), "filtro Respuestas: solo la respuesta propia");
   await page.click(".chips.filters button:text('Todas')");
@@ -534,10 +545,15 @@ try {
   await page.waitForSelector(".zrow", { timeout: 8000 });
   await page.waitForFunction(() => document.querySelector(".zrow")?.textContent.includes("@ana"), null, { timeout: 8000 }).catch(() => {});
   const zt = await page.locator("#app").textContent();
-  ok(zt.includes("21 sats") && zt.includes("¡Buen post!") && zt.includes("@ana") && zt.includes("últimos 30 días") && (await page.locator(".zrow").count()) === 1, "zaps recibidos: de quién, cuántos sats, su mensaje y el total");
+  ok(zt.includes("21 sats") && zt.includes("¡Buen post!") && zt.includes("@ana") && zt.includes("Últimos 30 días") && (await page.locator(".zrow").count()) === 1, "zaps recibidos: de quién, cuántos sats, su mensaje y el total");
   ok(!zt.includes("sin comprobar") && zt.includes("«Sin comprobar»: el recibo no lo firma"), "TAN-017: el recibo firmado por el servidor de tu dirección Lightning sale comprobado");
   await page.evaluate(() => { const Z = zin[st.accounts[0].pubkey]; Z.list.push({ ...Z.list[0], id: "f".repeat(64), checked: false, msg: "falso" }); render(); });
   ok(await page.locator(".zrow:has-text('falso') .zunchk").count() === 1, "TAN-017: un recibo de otro servidor sale «sin comprobar»");
+  // Totales de zaps (Oscar, 27-12-2026): tabla Recibidos (negrita) / Enviados (gris), últimos 30 días y total
+  {
+    const rows = await page.locator("#zt-recv tbody tr").allTextContents();
+    ok(rows.length === 2 && rows[0].startsWith("Recibidos") && /\d.*sats/.test(rows[0]) && rows[1].startsWith("Enviados") && await page.locator("#zt-recv tr.main").count() === 1, "totales de zaps: Recibidos primero, luego Enviados: " + rows.join(" | "));
+  }
   await page.click("button[aria-label='Volver']");
 
   await page.click(".bnav button[data-x=activity]");
@@ -786,7 +802,7 @@ try {
   await page.click(".settoggle");
   ok(await page.locator("[data-a=sec][data-x=accounts]").count() === 1 && await page.evaluate(() => localStorage.getItem("tansu.settop")) === "true", "se abre al tocarlo y se recuerda abierto");
   await page.click(".settoggle");
-  ok(!setIdx.includes("Papelera") && !setIdx.includes("Relays de Tansu"), "Ajustes: sin papelera ni relés de Tansu (tienen su pestaña)");
+  ok(!setIdx.includes("Papelera") && !setIdx.includes("Relés de Tansu"), "Ajustes: sin papelera ni relés de Tansu (tienen su pestaña)");
   await page.click("[data-a=sec][data-x=updates]");
   ok(await page.locator("text=La web se actualiza sola").count() === 1 && await page.locator("#app .seg").count() === 0, "Web › Actualizaciones: sin selector, «La web se actualiza sola»");
   await page.click("button[aria-label='Volver']"); await page.click("[data-a=sec][data-x=privacy]");

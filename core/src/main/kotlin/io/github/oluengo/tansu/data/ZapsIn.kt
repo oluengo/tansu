@@ -43,6 +43,13 @@ object ZapsIn {
             Zap(rc.id, rc.createdAt, sats, req?.takeIf { verify(it) }?.pubkey, req?.content?.trim()?.take(500).orEmpty(), rc.tag("e") ?: req?.tag("e"), checked = server != null && rc.pubkey == server)
         }.sortedByDescending { it.at }
 
+    /** Zaps enviados (las peticiones 9734 de la cuenta): sats pedidos desde [since] y de siempre. */
+    fun sentTotals(requests: Collection<Event>, since: Long): Pair<Long, Long> {
+        fun sats(e: Event) = (e.tag("amount")?.toLongOrNull() ?: 0L) / 1000
+        val l = requests.filter { it.kind == 9734 }.distinctBy { it.id }
+        return l.filter { it.createdAt >= since }.sumOf(::sats) to l.sumOf(::sats)
+    }
+
     /** Sats desde [since] (segundos) y de siempre. */
     fun totals(zaps: List<Zap>, since: Long): Pair<Long, Long> = zaps.filter { it.at >= since }.sumOf { it.sats } to zaps.sumOf { it.sats }
 }

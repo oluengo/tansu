@@ -72,6 +72,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -492,14 +493,8 @@ internal fun ZapsInScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit) 
         c.explorer.loadPeople(l.take(600).mapNotNull { it.from })
         c.explorer.loadRefs(l.take(300).mapNotNull { z -> z.note?.let { io.github.oluengo.tansu.nostr.Event(z.id, "", z.at, 9735, listOf(listOf("e", it)), "", "") } })
     }
-    val (month, all) = remember(l) { io.github.oluengo.tansu.data.ZapsIn.totals(l, System.currentTimeMillis() / 1000 - 30 * 86400L) }
     LazyColumn(Modifier.fillMaxSize().testTag("zapsin"), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp)) {
-                Column(Modifier.weight(1f)) { Text("%,d sats".format(month), fontWeight = FontWeight.Bold, fontSize = 18.sp); Text(stringResource(R.string.zi_month), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall) }
-                Column(Modifier.weight(1f)) { Text("%,d sats".format(all), fontWeight = FontWeight.Bold, fontSize = 18.sp); Text(pluralStringResource(R.plurals.zi_count, l.size, l.size), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall) }
-            }
-        }
+        item { ZapTotals(c, sentFirst = false) }
         if (st.pubkey in st.zapsInFailed) item { TextButton(onClick = { c.explorer.loadZapsIn(force = true) }) { Text(stringResource(R.string.load_failed) + " · " + stringResource(R.string.retry)) } }
         else if (l.isEmpty()) item { Text(stringResource(R.string.zi_none), color = Ts.colors.muted, modifier = Modifier.padding(10.dp)) }
         items(l.take(500), key = { it.id }) { z ->
@@ -518,5 +513,37 @@ internal fun ZapsInScreen(c: AppContainer, snap: Snapshot, go: (Route) -> Unit) 
         }
         item { Text(stringResource(R.string.zi_check_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 10.dp)) }
         item { Text(stringResource(R.string.zi_note), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp)) }
+    }
+}
+
+/**
+ * Pedido por Oscar (27-12-2026, sin ID): totales de zaps en una tabla pequeña, filas Enviados / Recibidos y columnas
+ * Últimos 30 días / Total; la fila de la pantalla, primero y en negrita (igual que la web).
+ */
+@Composable
+internal fun ZapTotals(c: AppContainer, sentFirst: Boolean) {
+    val st by c.explorer.state.collectAsStateWithLifecycle()
+    LaunchedEffect(st.pubkey) { c.explorer.loadZapsIn() }
+    val since = System.currentTimeMillis() / 1000 - 30 * 86400L
+    val recv = st.zapsIn[st.pubkey]?.takeIf { st.pubkey !in st.zapsInFailed }?.let { io.github.oluengo.tansu.data.ZapsIn.totals(it, since) }
+    val act = st.snapshot?.activity
+    val sent = act?.let { io.github.oluengo.tansu.data.ZapsIn.sentTotals(it.folders["zaps"].orEmpty(), since) }
+    fun n(v: Pair<Long, Long>?, i: Int) = v?.let { "%,d sats".format(if (i == 0) it.first else it.second) } ?: "…"
+    val rows = if (sentFirst) listOf(R.string.zt_sent to sent, R.string.zt_recv to recv) else listOf(R.string.zt_recv to recv, R.string.zt_sent to sent)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 8.dp).testTag("zaptotals")) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Spacer(Modifier.weight(1f))
+            Text(stringResource(R.string.zt_month), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1.2f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text(stringResource(R.string.zt_all), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1.2f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+        rows.forEachIndexed { i, (label, v) ->
+            val w = if (i == 0) FontWeight.Bold else FontWeight.Normal
+            val col = if (i == 0) MaterialTheme.colorScheme.onSurface else Ts.colors.muted
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(stringResource(label), fontWeight = w, color = col, modifier = Modifier.weight(1f))
+                Text(n(v, 0), fontWeight = w, color = col, modifier = Modifier.weight(1.2f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text(n(v, 1), fontWeight = w, color = col, modifier = Modifier.weight(1.2f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+        }
     }
 }
