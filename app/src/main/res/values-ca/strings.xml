@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="back">Tornar</string>
+    <string name="unsaved_title">Vols descartar els canvis?</string>
+    <string name="unsaved_body">El que has canviat encara no està desat.</string>
+    <string name="unsaved_discard">Descarta</string>
     <string name="cancel">Cancel·lar</string>
     <string name="save">Desar</string>
     <string name="add">Afegeix</string>

@@ -2065,7 +2065,7 @@ const OPS = {
     await toTrash(a.pubkey, d, e.events, tid);
     await writeEntry(a, sn.relays, d, text, manifest, e, at);
     st.opened[okey(a.pubkey, d)] = { text, manifest };
-    toast(T("saved")); st.route.pop(); refresh();
+    toast(T("saved")); st.route.pop(); st.edit = null; refresh();
   },
   async saveList({ addr, pub, priv, at, tid }) {
     const a = acc(), sn = snap(), e = sn?.lists.find(x => address(x) === addr); if (!e) throw new TErr("unreadable");
@@ -2503,11 +2503,25 @@ function jvNode(v) {
 // ---------- Vistas ----------
 const LOGO = `<img class="logo" src="icon.svg" alt="">`;
 const cur = () => st.route[st.route.length - 1];
-function go(r) { st.route.push(r); history.pushState({ n: st.route.length }, ""); render(); scrollTo(0, 0); }
+function go(r) { st.route.push(r); const n = st.route.length; hist(() => history.pushState({ n }, "")); render(); scrollTo(0, 0); }
 function back() { if (st.route.length > 1) history.back(); }
-addEventListener("popstate", () => { if (st.route.length > 1) { st.route.pop(); st.draft = null; st.edit = null; render(); } });
+addEventListener("popstate", () => {
+  if (layerBack) { layerBack = false; const q = layerQ; layerQ = []; q.forEach(f => f()); return; }
+  // TAN-013: «atrás» con un diálogo abierto solo lo cierra
+  if ($("#layer").innerHTML) { st.pk = null; st.grp = null; st.imp = null; pendingOk = null; clearLayer(); return; }
+  if (st.route.length > 1) {
+    // TAN-013: con cambios sin guardar, se pregunta antes de salir
+    if (dirty()) { history.pushState({ n: st.route.length }, ""); askDiscard(() => hist(() => history.back())); return; }
+    st.route.pop(); st.draft = null; st.edit = null; render();
+  }
+});
 
+let renderedKey = "";
 function render() {
+  // TAN-013: mientras escribes en «Editar», lo que llega de fondo no vuelve a dibujar la pantalla (se hace al salir del texto)
+  const key = st.route.length + ":" + (cur()?.v || "") + ":" + st.active;
+  if (document.activeElement?.id === "edit-ta" && key === renderedKey) { st.rpend = true; return; }
+  st.rpend = false; renderedKey = key;
   applyTheme();
   const app = $("#app");
   if (!st.accounts.length) { app.innerHTML = welcome(); renderBusy(); return; }
@@ -2676,7 +2690,7 @@ function item(sn, r) {
 function edit(sn, r) {
   const a = acc(), e = sn.entries.find(x => x.d === r.d), o = e && st.opened[okey(a.pubkey, e.d)];
   if (!o) return `<p class="muted">${T("item_gone")}</p>`;
-  if (st.edit == null || st.edit.d !== e.d) st.edit = { d: e.d, text: pretty(o.text), err: "" };
+  if (st.edit == null || st.edit.d !== e.d) { const t = pretty(o.text); st.edit = { d: e.d, text: t, orig: t, err: "" }; }
   return `<p class="small muted mono">${esc(e.d)}</p><textarea id="edit-ta" class="in" data-in="edit" spellcheck="false">${esc(st.edit.text)}</textarea>
     ${st.edit.err ? `<div class="err">${esc(st.edit.err)}</div>` : ""}
     <div class="acts" style="justify-content:flex-end"><button class="btn" data-a="back">${T("cancel")}</button><button class="btn p" data-a="saveask" data-x="${esc(e.d)}">${T("save")}</button></div>`;
@@ -2812,9 +2826,38 @@ function welcome() {
 }
 
 // ---------- Capas (hojas y diálogos) ----------
-function sheet(h) { $("#layer").innerHTML = `<div class="shade" data-a="shade"><div class="sheet">${h}</div></div>`; }
-function dialog(h) { $("#layer").innerHTML = `<div class="shade mid" data-a="shade"><div class="dialog">${h}</div></div>`; }
-function closeLayer() { $("#layer").innerHTML = ""; }
+// TAN-013: hojas y diálogos con role="dialog" y aria-modal, el foco dentro mientras están abiertos y de vuelta donde
+// estaba al cerrar; «atrás» (del móvil o del navegador) cierra el diálogo sin cambiar de pantalla.
+let layerBack = false, layerQ = [], layerFocus = null;
+/** Lo que toca el historial espera si hay un «atrás» del diálogo en camino (history.back() no es inmediato). */
+const hist = f => layerBack ? layerQ.push(f) : f();
+function openLayer(shade, box, h) {
+  const L = $("#layer"), was = !!L.innerHTML, ae = document.activeElement;
+  if (!was) layerFocus = ae && ae !== document.body ? { id: ae.id, a: ae.dataset?.a, x: ae.dataset?.x } : null;
+  L.innerHTML = `<div class="shade${shade}" data-a="shade"><div class="${box}" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`;
+  const b = L.querySelector("[role=dialog]"), t = b.querySelector("h3");
+  if (t) { t.id ||= "dlg-title"; b.setAttribute("aria-labelledby", t.id); }
+  if (!was) hist(() => history.pushState({ n: st.route.length, layer: 1 }, ""));
+  if (!b.contains(document.activeElement)) (b.querySelector("input:not([type=hidden]),textarea,select") || b).focus({ preventScroll: true });
+}
+function sheet(h) { openLayer("", "sheet", h); }
+function dialog(h) { openLayer(" mid", "dialog", h); }
+function clearLayer() {
+  $("#layer").innerHTML = "";
+  const f = layerFocus; layerFocus = null; if (!f) return;
+  const el = (f.id && document.getElementById(f.id)) || (f.a && [...document.querySelectorAll(`#app [data-a="${CSS.escape(f.a)}"]`)].find(x => (x.dataset.x ?? "") === (f.x ?? "")));
+  el?.focus({ preventScroll: true });
+}
+function closeLayer() {
+  if (!$("#layer").innerHTML) return;
+  clearLayer();
+  if (history.state?.layer) { layerBack = true; history.back(); }
+}
+/** Cambios sin guardar: el texto de «Editar» o la lista que estás cambiando. */
+function dirty() { return !!((cur()?.v === "edit" && st.edit && st.edit.text !== st.edit.orig) || (st.draft && JSON.stringify(st.draft.items) !== st.draft.orig)); }
+function askDiscard(then) {
+  confirmDlg(T("unsaved_title"), T("unsaved_body"), T("unsaved_discard"), () => { if (st.edit) st.edit.orig = st.edit.text; if (st.draft) st.draft.orig = JSON.stringify(st.draft.items); then(); }, true);
+}
 function confirmDlg(titleT, body, okLabel, onOk, danger) {
   dialog(`<h3>${esc(titleT)}</h3><p>${esc(body)}</p><div class="acts"><button class="btn" data-a="close">${T("cancel")}</button><button class="btn ${danger ? "d" : "p"}" data-a="ok">${esc(okLabel)}</button></div>`);
   pendingOk = onOk;
@@ -2849,7 +2892,7 @@ const ACT = {
       <hr class="divider"><button class="row" data-a="settingsgo"><span class="ico">${ic("gear")}</span><span class="t"><div class="n">${T("settings")}</div></span><span class="chev">›</span></button>`);
   },
   settingsgo() { closeLayer(); go({ v: "settings" }); },
-  peoplego() { closeLayer(); st.sel = null; st.route = [{ v: "activity" }]; history.replaceState({ n: 1 }, ""); go({ v: "people", k: "follows" }); },
+  peoplego() { closeLayer(); st.sel = null; st.route = [{ v: "activity" }]; hist(() => history.replaceState({ n: 1 }, "")); go({ v: "people", k: "follows" }); },
   folreload() { loadFollowers(acc().pubkey, true); render(); },
   zinreload() { loadZapsIn(acc().pubkey, true); render(); },
   pmenu() { peopleMenu(); },
@@ -3014,7 +3057,10 @@ const ACT = {
   },
   gdone() { st.sel = null; closeLayer(); render(); },
   // ---------- TAN-006 ----------
-  tab(el) { st.sel = null; st.route = [{ v: el.dataset.x }]; history.replaceState({ n: 1 }, ""); render(); scrollTo(0, 0); },
+  tab(el) {
+    const x = el.dataset.x, to = () => { st.sel = null; st.draft = null; st.edit = null; st.route = [{ v: x }]; hist(() => history.replaceState({ n: 1 }, "")); render(); scrollTo(0, 0); };
+    dirty() ? askDiscard(to) : to(); // TAN-013
+  },
   actreload() { delete zin[acc().pubkey]; loadActivity(acc().pubkey, true); },
   actf(el) { cur().f = el.dataset.x; render(); },
   actsearch() { const r = cur(); r.searching = !r.searching; if (!r.searching) r.q = ""; render(); $("#aq")?.focus(); },
@@ -3067,7 +3113,7 @@ const ACT = {
   },
   agego() {
     const k = $("#age-k").value, d = Date.parse($("#age-d").value) / 1000; if (!d) return;
-    closeLayer(); st.route.push({ v: "act", k }); history.pushState({ n: st.route.length }, "");
+    closeLayer(); st.route.push({ v: "act", k }); const n = st.route.length; hist(() => history.pushState({ n }, ""));
     st.sel = new Set((actOf()?.folders[k] || []).filter(e => e.created_at < d).map(e => "v:" + e.id)); render();
   },
   resendask() {
@@ -3141,10 +3187,10 @@ const ACT = {
   },
   listedit(el) {
     const addr = el.dataset.x, e = snap().lists.find(x => address(x) === addr);
-    const start = () => { st.draft = { addr, items: [...publicItems(e).map(t => ({ tag: t, priv: false })), ...(st.listPriv[addr] || []).map(t => ({ tag: t, priv: true }))] }; render(); };
+    const start = () => { st.draft = { addr, items: [...publicItems(e).map(t => ({ tag: t, priv: false })), ...(st.listPriv[addr] || []).map(t => ({ tag: t, priv: true }))] }; st.draft.orig = JSON.stringify(st.draft.items); render(); };
     if (e.content && !st.listPriv[addr]) run("openList", { addr }).then(ok => ok && start()); else start();
   },
-  listcancel() { st.draft = null; render(); },
+  listcancel() { const f = () => { st.draft = null; render(); }; dirty() ? askDiscard(f) : f(); },
   mkpriv(el) { st.draft.items[+el.dataset.x].priv = true; render(); },
   rmitem(el) { st.draft.items.splice(+el.dataset.x, 1); render(); },
   itemdlg(el) { itemDialog(+el.dataset.x); },
@@ -3209,6 +3255,7 @@ document.addEventListener("input", ev => {
   if (k === "edit") { st.edit.text = ev.target.value; st.edit.err = ""; }
   if (k === "aq") { cur().q = ev.target.value; render(); }
 });
+document.addEventListener("focusout", ev => { if (ev.target.id === "edit-ta" && st.rpend) setTimeout(() => document.activeElement?.id !== "edit-ta" && st.rpend && render(), 0); });
 document.addEventListener("input", ev => {
   if (ev.target.id === "pk-q" && st.pk) { st.pk.q = ev.target.value; pickBody(); }
 });
@@ -3222,7 +3269,15 @@ document.addEventListener("change", async ev => {
 });
 document.addEventListener("keydown", ev => {
   if (ev.key === "Enter" && ev.target.id === "sa-q") { ACT.sago(); return; }
-  if (ev.key === "Escape" && $("#layer").innerHTML) { st.pk = null; st.grp = null; st.imp = null; closeLayer(); }
+  if (ev.key === "Escape" && $("#layer").innerHTML) { st.pk = null; st.grp = null; st.imp = null; pendingOk = null; closeLayer(); }
+  // TAN-013: el tabulador no sale del diálogo
+  else if (ev.key === "Tab" && $("#layer").innerHTML) {
+    const b = $("#layer [role=dialog]"), f = [...b.querySelectorAll("button,a[href],input,textarea,select,[tabindex]:not([tabindex='-1'])")].filter(x => !x.disabled && x.offsetParent !== null);
+    if (!f.length) { ev.preventDefault(); b.focus(); }
+    else if (ev.shiftKey && (document.activeElement === f[0] || document.activeElement === b)) { ev.preventDefault(); f.at(-1).focus(); }
+    else if (!ev.shiftKey && document.activeElement === f.at(-1)) { ev.preventDefault(); f[0].focus(); }
+    else if (!b.contains(document.activeElement)) { ev.preventDefault(); f[0].focus(); }
+  }
   else if (ev.key === "Escape" && st.sel) { st.sel = null; render(); }
   if (ev.key === "Enter" && ev.target.id === "bunker-in") loginBunker();
   if (ev.key === "Enter" && ev.target.id === "npub-in") loginNpub();

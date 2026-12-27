@@ -3,6 +3,9 @@ window.TANSU_I18N = {
 "s": {
 "en": {
 "back": "Back",
+"unsaved_title": "Discard your changes?",
+"unsaved_body": "What you changed is not saved yet.",
+"unsaved_discard": "Discard",
 "cancel": "Cancel",
 "save": "Save",
 "add": "Add",
@@ -833,6 +836,9 @@ window.TANSU_I18N = {
 },
 "es": {
 "back": "Volver",
+"unsaved_title": "¿Descartar los cambios?",
+"unsaved_body": "Lo que has cambiado aún no está guardado.",
+"unsaved_discard": "Descartar",
 "cancel": "Cancelar",
 "save": "Guardar",
 "add": "Añadir",
@@ -1663,6 +1669,9 @@ window.TANSU_I18N = {
 },
 "ca": {
 "back": "Tornar",
+"unsaved_title": "Vols descartar els canvis?",
+"unsaved_body": "El que has canviat encara no està desat.",
+"unsaved_discard": "Descarta",
 "cancel": "Cancel·lar",
 "save": "Desar",
 "add": "Afegeix",

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Web: «back» (phone or browser) closes an open sheet or dialog without leaving the screen; leaving «Edit» or a list you are changing with unsaved changes (back or another tab) asks «Discard your changes?»; dialogs are announced as such, keep the keyboard focus inside and give it back when they close; what arrives in the background no longer redraws the screen while you type in «Edit» (TAN-013).
 - Usus copies in parts: Tansu reads and writes the new format with a set id (USU-016); an interrupted save now says so, loose parts are no longer shown as a copy and can be deleted with «Delete leftovers», and copying over an existing copy sends it to the trash first (TAN-012).
 - Web: profile photos and banners can no longer inject styles (TAN-011).
 - Privacy: in the web, people's profiles, «Followers» and the follow-list versions you save are now kept in IndexedDB instead of localStorage (moved once, on their own). Removing an account also removes its profile, warnings, «Followers», saved versions, cached activity and relay statistics from this browser; the trash stays (TAN-014).

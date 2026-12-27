@@ -284,7 +284,10 @@ try {
   await idle(page);
   ok((await page.locator("#toast").textContent()).includes("Se ha guardado a medias; la versión anterior está en la papelera"), "TAN-012: cortado a medias, lo dice (y no «ningún relay»)");
   await page.evaluate(() => { window.__failAfter = null; });
+  // TAN-013: sigues en «Editar» con cambios sin guardar: cambiar de pestaña pregunta antes
   await page.click(".bnav button[data-x=home]"); await page.waitForTimeout(200);
+  ok(await page.locator(".dialog[role=dialog][aria-modal=true]", { hasText: "¿Descartar los cambios?" }).count() === 1 && await page.locator("#edit-ta").count() === 1, "TAN-013: cambiar de pestaña con cambios sin guardar pregunta (y no se va)");
+  await page.click(".dialog button:text('Descartar')"); await page.waitForTimeout(300);
 
   // TAN-012: formato nuevo de Usus (con «set»): solo valen sus partes; los restos se ven y se pueden borrar
   await page.click('.row .n:text-is("Usus")');
@@ -297,6 +300,22 @@ try {
   await page.click("button:text('Descifrar')");
   await page.waitForSelector(".jv, pre.content");
   ok((await page.locator("#app").textContent()).includes("Empuje"), "TAN-012: la copia nueva se abre con las partes de su «set»");
+  // TAN-013: mientras escribes no se redibuja; «atrás» con cambios sin guardar pregunta; «atrás» cierra el diálogo; foco
+  await page.click("button:text('Editar')");
+  await page.fill("#edit-ta", '{"x":1}');
+  await page.evaluate(() => { const t = document.getElementById("edit-ta"); t.__mark = 1; t.focus(); render(); });
+  ok(await page.evaluate(() => document.getElementById("edit-ta").__mark === 1), "TAN-013: mientras escribes, la pantalla no se vuelve a dibujar");
+  await page.evaluate(() => history.back()); await page.waitForTimeout(300);
+  ok(await page.locator(".dialog[role=dialog][aria-modal=true][aria-labelledby]", { hasText: "¿Descartar los cambios?" }).count() === 1 && await page.locator("#edit-ta").count() === 1, "TAN-013: «atrás» con cambios sin guardar pregunta (role=dialog, aria-modal)");
+  let inside = await page.evaluate(() => $("#layer").contains(document.activeElement));
+  for (let i = 0; i < 5; i++) { await page.keyboard.press("Tab"); inside &&= await page.evaluate(() => $("#layer").contains(document.activeElement)); }
+  await page.keyboard.press("Shift+Tab"); inside &&= await page.evaluate(() => $("#layer").contains(document.activeElement));
+  ok(inside, "TAN-013: el foco entra en el diálogo y el tabulador no sale de él");
+  await page.evaluate(() => history.back()); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => !$("#layer").innerHTML && cur().v === "edit" && document.getElementById("edit-ta")?.value === '{"x":1}' && document.activeElement?.id === "edit-ta"), "TAN-013: «atrás» cierra el diálogo sin cambiar de pantalla y el foco vuelve donde estaba");
+  await page.evaluate(() => history.back()); await page.waitForTimeout(300);
+  await page.click(".dialog button:text('Descartar')"); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => cur().v === "item" && !document.getElementById("edit-ta") && !$("#layer").innerHTML), "TAN-013: «Descartar» sale de «Editar»");
   await page.click("button:text('Editar')");
   await page.fill("#edit-ta", JSON.stringify({ rutinas: ["Piernas"] }));
   await page.click("button:text('Guardar')"); await page.click(".dialog button:text('Guardar')"); await idle(page);

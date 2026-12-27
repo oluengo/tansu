@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="back">Back</string>
+    <string name="unsaved_title">Discard your changes?</string>
+    <string name="unsaved_body">What you changed is not saved yet.</string>
+    <string name="unsaved_discard">Discard</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="add">Add</string>
