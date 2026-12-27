@@ -1,14 +1,12 @@
 # Tansu on GitHub Pages (like Usus and Wavestr):
 # - /tansu/       → landing page (site/ folder)
 # - /tansu/app/   → the web app (web/ folder on main)
-# - /tansu/beta/  → the beta branch web app (test version, with separate data)
-# The github-pages environment only allows deploying from main: a push to beta re-runs this workflow on main,
-# which assembles both branches (main at the root and beta in /beta/).
+# - /tansu/beta/  → only a page that leads to the app (the beta channel was retired, TAN-015)
 name: Web
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main]
     paths: ["site/**", "web/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
   # Called from "Publicar" (publish.yml) after the APK release.
@@ -18,22 +16,12 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  actions: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  rerun:
-    if: github.ref == 'refs/heads/beta'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy from main (includes the beta)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
-
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -42,11 +30,6 @@ jobs:
         with:
           ref: refs/heads/main
           path: main
-      - uses: actions/checkout@v7
-        with:
-          ref: refs/heads/beta
-          path: beta
-        continue-on-error: true
 
       - name: Assemble the site
         run: |
@@ -55,14 +38,7 @@ jobs:
           cp -r main/site/. _site/
           for f in $WEB; do cp "main/web/$f" _site/app/; done
           touch _site/.nojekyll
-          if [ -f beta/web/index.html ]; then
-            mkdir -p _site/beta
-            for f in $WEB; do cp "beta/web/$f" _site/beta/; done
-            # The beta's own cache and its own name when installed
-            sed -i 's/const CACHE = "tansu-/const CACHE = "tansu-beta-/' _site/beta/sw.js
-            node -e 'const f="_site/beta/manifest.webmanifest",fs=require("fs"),m=JSON.parse(fs.readFileSync(f,"utf8"));m.name="Tansu Beta";m.short_name="Tansu β";m.id="/tansu/beta/";fs.writeFileSync(f,JSON.stringify(m,null,2))'
-          fi
-          ls -la _site _site/beta 2>/dev/null
+          ls -la _site _site/beta
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

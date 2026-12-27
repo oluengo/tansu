@@ -49,7 +49,6 @@
 |---|---|
 | **Web and PWA** | Open <https://oluengo.github.io/tansu/app/> and, if you like, install it from the browser. Sign in with Amber (on Android), a NIP-07 extension, a bunker or your npub. |
 | **Android** | From [Zapstore](https://zapstore.dev/apps/io.github.oluengo.tansu), the Nostr app store; or add `https://github.com/oluengo/tansu` to [Obtainium](https://github.com/ImranR98/Obtainium) to get updates from GitHub; or the APK from the [latest release](https://github.com/oluengo/tansu/releases/latest). |
-| **Beta** | Web: <https://oluengo.github.io/tansu/beta/>. Android: the [Tansu Beta](https://github.com/oluengo/tansu/releases/tag/tansu-beta) pre-release (in Obtainium, “include pre-releases”). Installs separately, with its own data. |
 
 APK certificate SHA-256 fingerprint (also in Settings → About): `E3:71:51:7A:B8:5F:4F:82:3C:D5:7D:79:9B:DF:11:72:E3:3D:C9:96:B2:FF:9D:4E:9B:F5:F6:BA:1E:D1:77:99`
 

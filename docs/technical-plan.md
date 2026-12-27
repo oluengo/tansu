@@ -16,7 +16,7 @@ A file-manager-style explorer for the private data Nostr apps keep in your accou
 | Web: accounts | Amber as a remote signer (NIP-46, `nostrconnect://`), NIP-07 extension, bunker, npub. No NIP-55 via link: it returned the decrypted content in the URL |
 | Base | Nostr client, crypto and styles from Wavestr |
 | Languages | ca/es/en, default the device's or English |
-| Distribution | GitHub Releases + Obtainium + Zapstore. `beta` branch → "Tansu Beta" |
+| Distribution | GitHub Releases + Obtainium + Zapstore. (The `beta` channel was retired in TAN-015.) |
 
 ## What is read
 

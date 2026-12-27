@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The beta channel is retired: no more «Tansu Beta» pre-release or web beta; /tansu/beta/ now only leads to the app. CI pins the Android emulator action by commit (TAN-015, TAN-017).
 - Web: «back» (phone or browser) closes an open sheet or dialog without leaving the screen; leaving «Edit» or a list you are changing with unsaved changes (back or another tab) asks «Discard your changes?»; dialogs are announced as such, keep the keyboard focus inside and give it back when they close; what arrives in the background no longer redraws the screen while you type in «Edit» (TAN-013).
 - Usus copies in parts: Tansu reads and writes the new format with a set id (USU-016); an interrupted save now says so, loose parts are no longer shown as a copy and can be deleted with «Delete leftovers», and copying over an existing copy sends it to the trash first (TAN-012).
 - Web: profile photos and banners can no longer inject styles (TAN-011).

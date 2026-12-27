@@ -1,7 +1,5 @@
 # Builds Tansu (Android APK).
 # - Push to main / pull request: tests, translations and APK in "Artifacts".
-# - Push to the beta branch: "Tansu Beta", a separate app (io.github.oluengo.tansu.beta) with its own data,
-#   version X.Y.Z-beta.N. Published as the "Tansu Beta" pre-release (tag tansu-beta, rebuilt on every push).
 # - Tag v* (e.g. v0.1.0, matching tansuVersion in app/build.gradle.kts): Release with the signed APK.
 #   Obtainium and Zapstore pick it up from there.
 # Signing: secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
@@ -10,7 +8,7 @@ name: Build
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -42,12 +40,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      TANSU_BETA: ${{ github.ref == 'refs/heads/beta' && '1' || '' }}
-      TANSU_BETA_N: ${{ github.run_number }}
       # Regular release: pushed v* tag or "Publish release" from Actions (on main).
       RELEASE: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main')) && 'true' || '' }}
     outputs:
-      # "beta" or "release". The tag itself isn't passed: it contains "tansu", which matches a secret
+      # "release" when publishing. The tag itself isn't passed: it contains "tansu", which matches a secret
       # (the key alias) and GitHub drops outputs that contain secrets.
       channel: ${{ steps.v.outputs.channel }}
       version: ${{ steps.v.outputs.version }}
@@ -75,12 +71,8 @@ jobs:
         id: v
         run: |
           v="$(sed -n 's/^val tansuVersion = "\(.*\)"/\1/p' app/build.gradle.kts)"
-          if [ "$TANSU_BETA" = "1" ]; then
-            echo "version=$v-beta.$TANSU_BETA_N" >> "$GITHUB_OUTPUT"; echo "file=tansu-beta" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=$v" >> "$GITHUB_OUTPUT"; echo "file=tansu" >> "$GITHUB_OUTPUT"
-          fi
-          if [ "$TANSU_BETA" = "1" ]; then echo "tag=tansu-beta" >> "$GITHUB_OUTPUT"; echo "channel=beta" >> "$GITHUB_OUTPUT"; elif [ "$RELEASE" = "true" ]; then echo "tag=v$v" >> "$GITHUB_OUTPUT"; echo "channel=release" >> "$GITHUB_OUTPUT"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"; echo "file=tansu" >> "$GITHUB_OUTPUT"
+          if [ "$RELEASE" = "true" ]; then echo "tag=v$v" >> "$GITHUB_OUTPUT"; echo "channel=release" >> "$GITHUB_OUTPUT"; fi
 
       - name: Check that the tag matches the version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -198,24 +190,16 @@ jobs:
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.build.outputs.channel == 'beta' && 'tansu-beta' || format('v{0}', needs.build.outputs.version) }}
+          TAG: ${{ format('v{0}', needs.build.outputs.version) }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           ls -la dist
           files=$(ls dist/*.apk)
-          if [ "$TAG" = "tansu-beta" ]; then
-            # Beta: a single "Tansu Beta" pre-release rebuilt on every push; it doesn't count as the latest version.
-            gh release delete tansu-beta --cleanup-tag --yes || true
-            printf '%s\n\n%s\n' "**Test version** $VERSION · $(git log -1 --format=%s)" \
-              "Installs as a separate app, \"Tansu Beta\", with its own data: it doesn't touch the regular Tansu. It may have bugs." > notas.md
-            gh release create tansu-beta $files --prerelease --target "$GITHUB_SHA" --title "Tansu Beta $VERSION" --notes-file notas.md
+          awk -v v="$VERSION" '$0 ~ "^## \\[?" v "(\\]|[ ]|$)" {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notas.md
+          printf '\n---\nCertificate fingerprint: `%s`\n' "$(sed 's/.*: //' dist/firma-sha256.txt)" >> notas.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" $files --clobber
+            gh release edit "$TAG" --title "Tansu $VERSION" --notes-file notas.md
           else
-            awk -v v="$VERSION" '$0 ~ "^## \\[?" v "(\\]|[ ]|$)" {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notas.md
-            printf '\n---\nCertificate fingerprint: `%s`\n' "$(sed 's/.*: //' dist/firma-sha256.txt)" >> notas.md
-            if gh release view "$TAG" > /dev/null 2>&1; then
-              gh release upload "$TAG" $files --clobber
-              gh release edit "$TAG" --title "Tansu $VERSION" --notes-file notas.md
-            else
-              gh release create "$TAG" $files --target "$GITHUB_SHA" --title "Tansu $VERSION" --notes-file notas.md --latest
-            fi
+            gh release create "$TAG" $files --target "$GITHUB_SHA" --title "Tansu $VERSION" --notes-file notas.md --latest
           fi
