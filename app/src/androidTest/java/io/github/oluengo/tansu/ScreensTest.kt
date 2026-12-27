@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.SemanticsMatcher
@@ -86,6 +87,10 @@ class ScreensTest {
         ActivityScenario.launch(MainActivity::class.java)
 
         waitFor(text("Wavestr")); shot("01-datos")
+        // TAN-012: la copia nueva de Usus es un solo dato, con sus partes y el resto aparte
+        tap(text("Usus")); waitFor(text("p/oscar/rut")); compose.onAllNodes(text("0000beef", false)).assertCountEquals(0); shot("01b-usus")
+        tap(text("p/oscar/rut")); waitFor(hasTestTag("leftovers")); shot("01c-restos")
+        back(); back(); waitFor(text("Wavestr"))
 
         tap(text(s(R.string.tab_activity), false)); waitFor(text(s(R.string.act_f_notes), false)); shot("02-actividad")
         tap(text(s(R.string.act_f_notes), false)); waitFor(text("Primera nota")); waitFor(text("@ana (npub1")); shot("03-notas")

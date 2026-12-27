@@ -589,6 +589,9 @@
     <string name="pp_with_you">Your activity with them</string>
     <string name="pp_no_app">No Nostr app to open it. Copy the npub and paste it in your app.</string>
     <string name="pp_last">the latest: %1$s</string>
+    <string name="err_partial">Saved only partly; the previous version is in the trash.</string>
+    <string name="lo_title">Leftovers from earlier copies</string>
+    <string name="lo_delete">Delete leftovers</string>
     <string name="zi_title">Zaps received</string>
     <string name="zi_s">what others send you</string>
     <string name="zi_sub">%1$s sats in all</string>
@@ -817,6 +820,14 @@
     <plurals name="pp_with_n">
         <item quantity="one">%d event of yours goes to them</item>
         <item quantity="other">%d events of yours go to them</item>
+    </plurals>
+    <plurals name="lo_body">
+        <item quantity="one">%d part that is not part of this copy (from an earlier copy, or one cut halfway). It can be deleted.</item>
+        <item quantity="other">%d parts that are not part of this copy (from an earlier copy, or one cut halfway). They can be deleted.</item>
+    </plurals>
+    <plurals name="lo_done">
+        <item quantity="one">%d leftover deleted</item>
+        <item quantity="other">%d leftovers deleted</item>
     </plurals>
     <plurals name="zi_count">
         <item quantity="one">%d zap</item>

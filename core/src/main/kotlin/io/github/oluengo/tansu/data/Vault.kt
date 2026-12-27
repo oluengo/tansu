@@ -25,7 +25,9 @@ interface AccountCrypto {
 }
 
 class VaultException(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
-    enum class Reason { NEEDS_SIGNER, READ_ONLY, OFFLINE, UNREADABLE, TOO_BIG, NOT_ENCRYPTED, WOULD_PUBLISH, WRONG_PASSWORD, NO_KEYS }
+    enum class Reason { NEEDS_SIGNER, READ_ONLY, OFFLINE, UNREADABLE, TOO_BIG, NOT_ENCRYPTED, WOULD_PUBLISH, WRONG_PASSWORD, NO_KEYS,
+        /** Se cortó después de publicar algo (TAN-012): la versión anterior está en la papelera. */
+        PARTIAL }
 }
 
 /** Lo que hay en Nostr para una cuenta. */
@@ -350,43 +352,93 @@ class Vault(private val pool: RelayPool) {
 
     // ---------- Escribir (siempre cifrado) ----------
 
-    /** Plan de escritura: pares (d, texto sin cifrar) en orden de publicación, y las partes que sobran. */
-    fun plan(d: String, text: String, manifest: JsonObject?, oldParts: Int): Pair<List<Pair<String, String>>, List<String>> {
-        if (manifest == null) return listOf(d to text) to (0 until oldParts).map { "$d/$it" }
+    /** Un evento que escribir: su etiqueta d, el texto sin cifrar y etiquetas de más (la «set» del índice). */
+    data class Write(val d: String, val plain: String, val extra: List<List<String>> = emptyList())
+
+    /**
+     * Plan de escritura (TAN-012): en orden de publicación (las partes primero y el índice al final) y las etiquetas d
+     * que se borran después, solo si el índice se publicó.
+     * - [setId] ≠ null (formato nuevo): partes en `d/<setId>/N`, índice con `["set", setId]`; se borran todas las partes
+     *   anteriores ([old] y sus restos). Si se corta, la copia anterior sigue entera.
+     * - Formato antiguo: partes en `d/N` (como siempre); se borran solo las que sobran.
+     * - Sin [manifest] (un solo evento): se borran las partes que tuviera.
+     */
+    fun plan(d: String, text: String, manifest: JsonObject?, old: Entry?, setId: String? = null): Pair<List<Write>, List<String>> {
+        val oldParts = (old?.parts.orEmpty() + old?.leftovers.orEmpty()).mapNotNull { it.tag("d") }
+        if (manifest == null) return listOf(Write(d, text)) to oldParts
         val z = AppData.gzipB64(text)
         val parts = AppData.chunks(z)
         val m = buildJsonObject {
             manifest.forEach { (k, v) -> if (k !in setOf("parts", "len", "t")) put(k, v) }
             put("parts", parts.size); put("len", z.length); put("t", System.currentTimeMillis())
+        }.toString()
+        if (setId != null) {
+            val writes = parts.mapIndexed { i, p -> Write("$d/$setId/$i", p) } + Write(d, m, listOf(listOf("set", setId)))
+            val keep = writes.map { it.d }.toSet()
+            return writes to oldParts.filter { it !in keep }
         }
-        val writes = parts.mapIndexed { i, p -> "$d/$i" to p } + (d to m.toString())
-        return writes to (parts.size until oldParts).map { "$d/$it" }
+        val writes = parts.mapIndexed { i, p -> Write("$d/$i", p) } + Write(d, m)
+        val n = old?.takeIf { it.set == null }?.parts?.size ?: 0
+        return writes to (parts.size until n).map { "$d/$it" }
     }
+
+    /** Fecha de lo que se escribe: ahora, y siempre después de lo que había (si no, los relés se quedarían con lo viejo). */
+    fun writeAt(now: Long, old: Entry?): Long = maxOf(now, (old?.let { (it.events + it.leftovers).maxOf { e -> e.createdAt } } ?: 0) + 1)
 
     /**
      * Guarda [text] en la entrada [d] de la cuenta de [crypto] (cifrado con NIP-44 para ella).
-     * [manifest] ≠ null: copia por partes. Devuelve los eventos publicados.
+     * [manifest] ≠ null: copia por partes, en el formato de [old] (o el nuevo si [newFormat]). [old]: lo que había
+     * (para la fecha y lo que se borra). Si se corta después de publicar algo: [VaultException.Reason.PARTIAL].
      */
     suspend fun write(
-        crypto: AccountCrypto, relays: List<String>, d: String, text: String, manifest: JsonObject?, oldParts: Int = 0,
-        onStep: (Int, Int) -> Unit = { _, _ -> },
+        crypto: AccountCrypto, relays: List<String>, d: String, text: String, manifest: JsonObject?, old: Entry? = null,
+        newFormat: Boolean = old?.set != null, onStep: (Int, Int) -> Unit = { _, _ -> },
     ): List<Event> {
-        val (writes, extra) = plan(d, text, manifest, oldParts)
+        val setId = if (manifest != null && newFormat) AppData.newSetId(old?.set) else null
+        val (writes, extra) = plan(d, text, manifest, old, setId)
         val me = crypto.pubkey
-        val at = now()
+        val at = writeAt(now(), old)
         val out = mutableListOf<Event>()
-        writes.forEachIndexed { i, (dd, plain) ->
-            onStep(i + 1, writes.size)
-            if (plain.toByteArray().size > 65_000) throw VaultException(VaultException.Reason.TOO_BIG)
-            val enc = crypto.nip44Encrypt(plain, me) ?: throw VaultException(VaultException.Reason.NEEDS_SIGNER)
-            if (detectEncoding(enc) != Encoding.NIP44) throw VaultException(VaultException.Reason.NOT_ENCRYPTED)
-            out += publish(crypto, relays, EventSigning.unsigned(me, Kinds.APP_DATA, listOf(listOf("d", dd)), enc, at))
+        try {
+            writes.forEachIndexed { i, w ->
+                onStep(i + 1, writes.size)
+                if (w.plain.toByteArray().size > 65_000) throw VaultException(VaultException.Reason.TOO_BIG)
+                val enc = crypto.nip44Encrypt(w.plain, me) ?: throw VaultException(VaultException.Reason.NEEDS_SIGNER)
+                if (detectEncoding(enc) != Encoding.NIP44) throw VaultException(VaultException.Reason.NOT_ENCRYPTED)
+                out += publish(crypto, relays, EventSigning.unsigned(me, Kinds.APP_DATA, listOf(listOf("d", w.d)) + w.extra, enc, at))
+            }
+        } catch (e: VaultException) {
+            if (out.isNotEmpty()) throw VaultException(VaultException.Reason.PARTIAL, e)
+            throw e
         }
-        if (extra.isNotEmpty()) {
-            val tags = extra.map { listOf("a", "${Kinds.APP_DATA}:$me:$it") } + listOf(listOf("k", Kinds.APP_DATA.toString()))
-            runCatching { publish(crypto, relays, EventSigning.unsigned(me, Kinds.DELETION, tags, "", at)) }
-        }
+        if (extra.isNotEmpty()) deleteAddrs(crypto, relays, extra, at)
         return out
+    }
+
+    /** Borra los restos de una entrada (partes de copias anteriores o cortadas). Devuelve cuántos. */
+    suspend fun deleteLeftovers(crypto: AccountCrypto, relays: List<String>, entry: Entry): Int {
+        val ds = entry.leftovers.mapNotNull { it.tag("d") }
+        if (ds.isEmpty()) return 0
+        if (!deleteAddrs(crypto, relays, ds, maxOf(now(), entry.leftovers.maxOf { it.createdAt } + 1))) throw VaultException(VaultException.Reason.OFFLINE)
+        return ds.size
+    }
+
+    private suspend fun deleteAddrs(crypto: AccountCrypto, relays: List<String>, ds: List<String>, at: Long): Boolean {
+        val me = crypto.pubkey
+        val tags = ds.map { listOf("a", "${Kinds.APP_DATA}:$me:$it") } + listOf(listOf("k", Kinds.APP_DATA.toString()))
+        return runCatching { publish(crypto, relays, EventSigning.unsigned(me, Kinds.DELETION, tags, "", at)) }.isSuccess
+    }
+
+    /**
+     * Lo que tiene una cuenta en la entrada [d] (con sus partes y restos), leído de [relays]: para guardarlo en la
+     * papelera antes de sobrescribirlo al copiar desde otra cuenta (TAN-012). null si no tiene nada.
+     */
+    suspend fun entryAt(relays: List<String>, pubkey: String, d: String): Entry? {
+        val f = { ds: List<String> -> Filter(kinds = listOf(Kinds.APP_DATA), authors = listOf(pubkey), tags = mapOf("d" to ds)) }
+        val got = pool.query(relays, listOf(f(listOf(d) + (0 until 300).map { "$d/$it" })), timeoutMs = 8_000).filter { it.pubkey == pubkey && EventSigning.verify(it) }.toMutableList()
+        val set = got.filter { it.tag("d") == d }.maxByOrNull { it.createdAt }?.tag("set")?.takeIf { AppData.SET_ID.matches(it) }
+        if (set != null) got += pool.query(relays, listOf(f((0 until 300).map { "$d/$set/$it" })), timeoutMs = 8_000).filter { it.pubkey == pubkey && EventSigning.verify(it) }
+        return AppData.group(got).firstOrNull { it.d == d }
     }
 
     /**
@@ -442,14 +494,14 @@ class Vault(private val pool: RelayPool) {
 
     /** Petición de borrado (NIP-09) de todos los eventos de la entrada. */
     suspend fun delete(crypto: AccountCrypto, relays: List<String>, entry: Entry): Event =
-        publish(crypto, relays, EventSigning.unsigned(crypto.pubkey, Kinds.DELETION, AppData.deletionTags(entry.events), ""))
+        publish(crypto, relays, EventSigning.unsigned(crypto.pubkey, Kinds.DELETION, AppData.deletionTags(entry.events + entry.leftovers), ""))
 
     /**
      * Vuelve a publicar eventos ya cifrados (papelera) con fecha nueva: los relays rechazan la versión
      * antigua tras un borrado, pero el contenido sigue siendo válido porque está cifrado para la misma cuenta.
      */
-    suspend fun republish(crypto: AccountCrypto, relays: List<String>, events: List<Event>): List<Event> {
-        val at = now()
+    suspend fun republish(crypto: AccountCrypto, relays: List<String>, events: List<Event>, after: Long = 0): List<Event> {
+        val at = maxOf(now(), after) // TAN-012: siempre después de lo que hay ahora en esas direcciones
         return events.map { e ->
             // Nunca se vuelve a publicar contenido legible (las listas pueden ir sin contenido).
             if (detectEncoding(e.content) == Encoding.PLAIN) throw VaultException(VaultException.Reason.NOT_ENCRYPTED)

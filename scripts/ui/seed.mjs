@@ -51,6 +51,10 @@ const mute = ev(10000, [], "", 300 * DAY);
 const appData = [
   ev(30078, [["d", "wavestr/favorites"]], enc(JSON.stringify({ stations: ["Radio 3", "Ràdio Flaixbac"] })), 20 * DAY),
   ev(30078, [["d", "usus/settings"]], enc(JSON.stringify({ units: "kg", week: "mon" })), 90 * DAY),
+  // TAN-012: copia de Usus en el formato nuevo (índice con «set», partes en d/<id>/N) y un resto de una copia cortada
+  ev(30078, [["d", "usus/p/oscar/rut"], ["set", "a1b2c3d4"]], enc(JSON.stringify({ v: 2, parts: 1, len: 8, profile: "Oscar" })), 3 * DAY),
+  ev(30078, [["d", "usus/p/oscar/rut/a1b2c3d4/0"]], enc("H4sIAAAA"), 3 * DAY),
+  ev(30078, [["d", "usus/p/oscar/rut/0000beef/0"]], enc("cortada"), 4 * DAY),
 ];
 // Respuestas a la primera nota: una de quien sigo y dos que parecen spam
 const n1 = notes[0], spam = "Gana sats gratis en https://spam.example";

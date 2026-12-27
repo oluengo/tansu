@@ -145,6 +145,7 @@ fun errorText(ctx: Context, e: Throwable?): String = ctx.getString(
         VaultException.Reason.WOULD_PUBLISH -> R.string.err_would_publish
         VaultException.Reason.WRONG_PASSWORD -> R.string.err_wrong_password
         VaultException.Reason.NO_KEYS -> R.string.err_no_keys
+        VaultException.Reason.PARTIAL -> R.string.err_partial
         VaultException.Reason.OFFLINE, null -> R.string.err_offline
     }
 )

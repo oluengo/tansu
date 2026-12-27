@@ -589,6 +589,9 @@
     <string name="pp_with_you">La seva activitat amb tu</string>
     <string name="pp_no_app">No hi ha cap app de Nostr per obrir-ho. Copia la npub i enganxa-la a la teva app.</string>
     <string name="pp_last">l\'última: %1$s</string>
+    <string name="err_partial">S\'ha desat a mitges; la versió anterior és a la paperera.</string>
+    <string name="lo_title">Restes de còpies anteriors</string>
+    <string name="lo_delete">Esborra les restes</string>
     <string name="zi_title">Zaps rebuts</string>
     <string name="zi_s">el que t\'envien</string>
     <string name="zi_sub">%1$s sats en total</string>
@@ -817,6 +820,14 @@
     <plurals name="pp_with_n">
         <item quantity="one">%d esdeveniment teu va a aquesta persona</item>
         <item quantity="other">%d esdeveniments teus van a aquesta persona</item>
+    </plurals>
+    <plurals name="lo_body">
+        <item quantity="one">%d part que no és d\'aquesta còpia (d\'una anterior o tallada a mitges). Es pot esborrar.</item>
+        <item quantity="other">%d parts que no són d\'aquesta còpia (d\'una anterior o tallada a mitges). Es poden esborrar.</item>
+    </plurals>
+    <plurals name="lo_done">
+        <item quantity="one">%d resta esborrada</item>
+        <item quantity="other">%d restes esborrades</item>
     </plurals>
     <plurals name="zi_count">
         <item quantity="one">%d zap</item>

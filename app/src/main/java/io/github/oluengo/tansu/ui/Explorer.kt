@@ -947,6 +947,22 @@ private fun ItemScreen(c: AppContainer, account: Account, e: Entry, go: (Route) 
                 Vault.manifestInfo(m).filterKeys { it in setOf("app", "profile", "v") }.forEach { (k, v) -> InfoRow(k, v) }
             }
         }
+        // TAN-012: partes que no son de esta copia (de una anterior o cortada a medias): se pueden borrar
+        if (e.leftovers.isNotEmpty()) Group {
+            Column(Modifier.fillMaxWidth().testTag("leftovers"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.lo_title), fontWeight = FontWeight.SemiBold)
+                Text(ctx.resources.getQuantityString(R.plurals.lo_body, e.leftovers.size, e.leftovers.size), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
+                if (account.canSign) TextButton(enabled = !busy, onClick = {
+                    busy = true
+                    scope.launch {
+                        c.explorer.deleteLeftovers(e)
+                            .onSuccess { Toast.makeText(ctx, ctx.resources.getQuantityString(R.plurals.lo_done, it, it), Toast.LENGTH_SHORT).show() }
+                            .onFailure { Toast.makeText(ctx, errorText(ctx, it), Toast.LENGTH_LONG).show() }
+                        busy = false
+                    }
+                }) { Text(stringResource(R.string.lo_delete), color = Ts.colors.danger) }
+            }
+        }
         if (enc == Encoding.PLAIN) Text(stringResource(R.string.plain_warning), color = Ts.colors.danger, style = MaterialTheme.typography.bodySmall)
 
         Group(padding = 0.dp) {

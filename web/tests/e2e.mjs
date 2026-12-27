@@ -25,6 +25,10 @@ const seed = [
   ...parts.map((p, i) => ev(30078, [["d", `usus/backup/${i}`]], enc(p))),
   ev(30078, [["d", "usus/backup"]], enc(JSON.stringify({ v: 1, parts: parts.length, len: z.length, app: "3.7.0", profile: "Oscar" }))),
   ev(30078, [["d", "otra/ajustes"]], JSON.stringify({ tema: "claro" })),
+  // TAN-012: copia de Usus en el formato nuevo (USU-016): índice con «set» y sus partes en d/<id>/N; un resto de otra copia
+  ...(() => { const zz = gzipSync(JSON.stringify({ rutinas: ["Empuje", "Tirón"] })).toString("base64");
+    return [ev(30078, [["d", "usus/p/oscar/rut"], ["set", "a1b2c3d4"]], enc(JSON.stringify({ v: 2, parts: 1, len: zz.length, profile: "Oscar" }))),
+      ev(30078, [["d", "usus/p/oscar/rut/a1b2c3d4/0"]], enc(zz)), ev(30078, [["d", "usus/p/oscar/rut/0000beef/0"]], enc("cortada"), 1_699_999_000)]; })(),
   ev(10000, [["t", "spam"], ["p", "aa".repeat(32)]], enc(JSON.stringify([["word", "airdrop"]]))),
 ];
 // Copia de Kiroku v3 (protegida con contraseña): la de prueba de Kiroku, cifrada de nuevo para esta cuenta
@@ -98,6 +102,7 @@ const FAKE = () => `;(function(){
     query: async (relays, filters) => { const s = load(), m = new Map(); for (const u of relays) if (!DOWN.includes(u)) for (const e of at(s, u)) if (filters.some(f => match(e, f))) m.set(e.id, e); save(s); return [...m.values()]; },
     queryEach: async (relays, filters) => { const s = load(); const r = relays.map(u => DOWN.includes(u) ? { url: u, reached: false, events: [] } : { url: u, reached: true, events: at(s, u).filter(e => filters.some(f => match(e, f))) }); save(s); return r; },
     publish: async (relays, e) => {
+      if (window.__failAfter != null && window.__failAfter-- <= 0) return 0; // TAN-012: cortar a medias
       const s = load(); let n = 0;
       for (const u of relays) {
         if (DOWN.includes(u)) continue;
@@ -260,8 +265,49 @@ try {
   ok(gunzipSync(Buffer.from(zz, "base64")).toString() === newText, "la nueva copia se puede leer como la lee Usus");
   ok(pub.some(e => e.kind === 5 && e.tags.some(t => t[1]?.endsWith(":usus/backup/1"))), "se borran las partes que sobran");
 
+  // TAN-012: si se corta a medias (formato antiguo), decirlo: la versión anterior está en la papelera
+  await page.click("button:text('Editar')");
+  await page.fill("#edit-ta", JSON.stringify({ app: "usus", sessions: [{ i: 2 }] }));
+  await page.click("button:text('Guardar')");
+  await page.evaluate(() => { window.__failAfter = 1; });
+  await page.click(".dialog button:text('Guardar')");
+  await idle(page);
+  ok((await page.locator("#toast").textContent()).includes("Se ha guardado a medias; la versión anterior está en la papelera"), "TAN-012: cortado a medias, lo dice (y no «ningún relay»)");
+  await page.evaluate(() => { window.__failAfter = null; });
+  await page.click(".bnav button[data-x=home]"); await page.waitForTimeout(200);
+
+  // TAN-012: formato nuevo de Usus (con «set»): solo valen sus partes; los restos se ven y se pueden borrar
+  await page.click('.row .n:text-is("Usus")');
+  ok(await page.locator(".row", { hasText: "0000beef" }).count() === 0 && await page.locator(".row", { hasText: "a1b2c3d4" }).count() === 0, "TAN-012: las partes no salen como datos sueltos");
+  await page.click("text=p/oscar/rut");
+  ok((await page.locator(".leftovers").textContent()).includes("1 parte que no es de esta copia"), "TAN-012: el resto de otra copia se ve");
+  await page.evaluate(() => { window.__published = []; });
+  await page.click("button[data-a=lodel]"); await idle(page);
+  ok((await page.evaluate(() => window.__published)).some(e => e.kind === 5 && e.tags.some(t => t[1]?.endsWith(":usus/p/oscar/rut/0000beef/0")) && !e.tags.some(t => t[1]?.includes("a1b2c3d4"))), "TAN-012: «Borrar restos» borra solo el resto");
+  await page.click("button:text('Descifrar')");
+  await page.waitForSelector(".jv, pre.content");
+  ok((await page.locator("#app").textContent()).includes("Empuje"), "TAN-012: la copia nueva se abre con las partes de su «set»");
+  await page.click("button:text('Editar')");
+  await page.fill("#edit-ta", JSON.stringify({ rutinas: ["Piernas"] }));
+  await page.click("button:text('Guardar')"); await page.click(".dialog button:text('Guardar')"); await idle(page);
+  {
+    const pub = await page.evaluate(() => window.__published), w = pub.filter(e => e.kind === 30078);
+    const ix = w.find(e => e.tags[0][1] === "usus/p/oscar/rut"), sid = ix?.tags.find(t => t[0] === "set")?.[1];
+    const ps = w.filter(e => e.tags[0][1].startsWith("usus/p/oscar/rut/"));
+    ok(/^[0-9a-f]{8}$/.test(sid || "") && sid !== "a1b2c3d4" && ps.length && ps.every(e => e.tags[0][1].startsWith(`usus/p/oscar/rut/${sid}/`)), "TAN-012: guarda con un id nuevo y el índice lleva su «set»");
+    ok(pub.indexOf(ix) === pub.filter(e => e.kind === 30078).length - 1 + pub.filter((e, i) => e.kind !== 30078 && i < pub.indexOf(ix)).length && ix.created_at > 1_700_000_000, "TAN-012: el índice va al final, con fecha posterior a la anterior");
+    const del = pub.find(e => e.kind === 5 && pub.indexOf(e) > pub.indexOf(ix));
+    ok(del && del.tags.some(t => t[1]?.endsWith(":usus/p/oscar/rut/a1b2c3d4/0")), "TAN-012: las partes anteriores se borran después del índice");
+    const zz = ps.map(e => dec(e.content)).join(""), m = JSON.parse(dec(ix.content));
+    ok(gunzipSync(Buffer.from(zz, "base64")).toString() === JSON.stringify({ rutinas: ["Piernas"] }) && m.profile === "Oscar", "TAN-012: la copia nueva se lee como la lee Usus");
+  }
+  // TAN-012: copiar a una cuenta: lo que ya tuviera va antes a su papelera (aquí, a la misma cuenta)
+  await page.evaluate(() => run("copy", { d: "wavestr/favorites", target: st.accounts[0].pubkey })); await idle(page);
+  ok(await page.evaluate(() => trashCache.some(x => x.d === "wavestr/favorites" && x.pubkey === st.accounts[0].pubkey && x.events.some(e => e.kind === 30078))), "TAN-012: copiar a una cuenta guarda antes lo que tenía en su papelera");
+  await page.evaluate(() => { st.route = [{ v: "home" }]; refresh(); });
+  await page.waitForSelector('.row .n:text-is("otra")', { timeout: 15000 });
+
   // Dato sin cifrar: se ve con aviso y no se edita
-  await page.goBack(); await page.goBack();
   await page.click('.row .n:text-is("otra")'); await page.click("text=ajustes");
   ok(await page.locator("text=Este dato no está cifrado").count() === 1, "aviso en dato sin cifrar");
   ok(await page.locator("button:text('Editar')").count() === 0, "sin botón Editar en dato sin cifrar");
@@ -628,7 +674,7 @@ try {
   ok(await page.locator(".row", { hasText: "otra/ajustes" }).locator("button:text('Restaurar')").isDisabled(), "lo que estaba sin cifrar no se vuelve a publicar");
   const ususPub = async () => (await page.evaluate(() => window.__published)).filter(e => e.kind === 30078 && e.tags[0][1].startsWith("usus/backup")).length;
   const ususBefore = await ususPub();
-  await page.locator(".row", { hasText: "usus/backup" }).first().locator("button:text('Restaurar')").click();
+  await page.locator(".row", { hasText: "usus/backup" }).last().locator("button:text('Restaurar')").click(); // la más antigua: la copia original
   ok(await page.locator(".dialog").count() === 1, "pide confirmar restaurar");
   await page.click(".dialog button:text('Restaurar')");
   await idle(page);

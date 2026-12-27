@@ -276,7 +276,7 @@ class Explorer(
         val old = _state.value.opened[entry.d] ?: throw VaultException(VaultException.Reason.UNREADABLE)
         val snap = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
         trash.add(a.pubkey, entry)
-        vault.write(signer.crypto(a), snap.relays, entry.d, text, old.manifest, entry.parts.size) { i, n -> _progress.value = Progress(i, n) }
+        vault.write(signer.crypto(a), snap.relays, entry.d, text, old.manifest, entry) { i, n -> _progress.value = Progress(i, n) }
         _state.update { it.copy(opened = it.opened + (entry.d to old.copy(text = text))) }
         refresh()
     }
@@ -305,8 +305,10 @@ class Explorer(
         if (!target.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
         val opened = _state.value.opened[entry.d] ?: open(entry).getOrThrow()
         val relays = vault.relaysFor(target.pubkey)
-        val existing = cache[target.pubkey]?.entries?.firstOrNull { it.d == entry.d }
-        vault.write(signer.crypto(target), relays, entry.d, opened.text, opened.manifest, existing?.parts?.size ?: entry.parts.size) { i, n ->
+        // TAN-012: lo que ya hubiera en esa cuenta va antes a su papelera (y su fecha cuenta para escribir después)
+        val existing = vault.entryAt(relays, target.pubkey, entry.d) ?: cache[target.pubkey]?.entries?.firstOrNull { it.d == entry.d }
+        if (existing != null) trash.add(target.pubkey, existing)
+        vault.write(signer.crypto(target), relays, entry.d, opened.text, opened.manifest, existing, newFormat = entry.set != null) { i, n ->
             _progress.value = Progress(i, n)
         }
         cache.remove(target.pubkey)
@@ -343,6 +345,16 @@ class Explorer(
     }
 
     /** Borra en Nostr (NIP-09) tras guardar una copia local en la papelera. */
+    /** Borra los restos de una entrada (partes que no son de su copia: de una anterior o cortada a medias). TAN-012. */
+    suspend fun deleteLeftovers(entry: Entry): Result<Int> = attempt {
+        val a = account()
+        if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
+        val snap = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
+        val n = vault.deleteLeftovers(signer.crypto(a), snap.relays, entry)
+        reloadNow()
+        n
+    }
+
     suspend fun delete(entry: Entry): Result<Unit> = attempt {
         val a = account()
         if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
@@ -377,10 +389,14 @@ class Explorer(
             return@attempt
         }
         val crypto = signer.crypto(a)
+        // TAN-012: siempre después de lo que hay ahora en esas direcciones (si no, los relés se quedarían con lo de ahora)
+        val addrs = item.events.map { it.address }.toSet()
+        val now0 = (cache[a.pubkey] ?: _state.value.snapshot?.takeIf { it.pubkey == a.pubkey })?.let { s -> s.entries.flatMap { it.events + it.leftovers } + s.lists }
+            .orEmpty().filter { it.address in addrs }.maxOfOrNull { it.createdAt + 1 } ?: 0
         var i = 0
         item.events.forEach { e ->
             _progress.value = Progress(++i, item.events.size)
-            vault.republish(crypto, relays, listOf(e))
+            vault.republish(crypto, relays, listOf(e), now0)
         }
         trash.remove(item.id)
         cache.remove(a.pubkey)
@@ -1037,7 +1053,7 @@ class Explorer(
         if (!a.canSign) throw VaultException(VaultException.Reason.READ_ONLY)
         val snap = _state.value.snapshot ?: throw VaultException(VaultException.Reason.OFFLINE)
         val text = MyApps.encode(apps)
-        vault.write(signer.crypto(a), snap.relays, MyApps.D, text, null)
+        vault.write(signer.crypto(a), snap.relays, MyApps.D, text, null, snap.entries.firstOrNull { it.d == MyApps.D })
         _state.update { it.copy(myApps = it.myApps + (a.pubkey to MyAppsState(apps = MyApps.decode(text))), opened = it.opened - MyApps.D) }
         reloadNow()
     }

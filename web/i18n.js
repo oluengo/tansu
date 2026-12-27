@@ -591,6 +591,9 @@ window.TANSU_I18N = {
 "pp_with_you": "Your activity with them",
 "pp_no_app": "No Nostr app to open it. Copy the npub and paste it in your app.",
 "pp_last": "the latest: %1$s",
+"err_partial": "Saved only partly; the previous version is in the trash.",
+"lo_title": "Leftovers from earlier copies",
+"lo_delete": "Delete leftovers",
 "zi_title": "Zaps received",
 "zi_s": "what others send you",
 "zi_sub": "%1$s sats in all",
@@ -1415,6 +1418,9 @@ window.TANSU_I18N = {
 "pp_with_you": "Su actividad contigo",
 "pp_no_app": "No hay ninguna app de Nostr para abrirlo. Copia la npub y pégala en tu app.",
 "pp_last": "la última: %1$s",
+"err_partial": "Se ha guardado a medias; la versión anterior está en la papelera.",
+"lo_title": "Restos de copias anteriores",
+"lo_delete": "Borrar restos",
 "zi_title": "Zaps recibidos",
 "zi_s": "lo que te mandan",
 "zi_sub": "%1$s sats en total",
@@ -2239,6 +2245,9 @@ window.TANSU_I18N = {
 "pp_with_you": "La seva activitat amb tu",
 "pp_no_app": "No hi ha cap app de Nostr per obrir-ho. Copia la npub i enganxa-la a la teva app.",
 "pp_last": "l'última: %1$s",
+"err_partial": "S'ha desat a mitges; la versió anterior és a la paperera.",
+"lo_title": "Restes de còpies anteriors",
+"lo_delete": "Esborra les restes",
 "zi_title": "Zaps rebuts",
 "zi_s": "el que t'envien",
 "zi_sub": "%1$s sats en total",
@@ -2488,6 +2497,14 @@ window.TANSU_I18N = {
 "%d event of yours goes to them",
 "%d events of yours go to them"
 ],
+"lo_body": [
+"%d part that is not part of this copy (from an earlier copy, or one cut halfway). It can be deleted.",
+"%d parts that are not part of this copy (from an earlier copy, or one cut halfway). They can be deleted."
+],
+"lo_done": [
+"%d leftover deleted",
+"%d leftovers deleted"
+],
 "zi_count": [
 "%d zap",
 "%d zaps"
@@ -2690,6 +2707,14 @@ window.TANSU_I18N = {
 "%d evento tuyo va a esta persona",
 "%d eventos tuyos van a esta persona"
 ],
+"lo_body": [
+"%d parte que no es de esta copia (de una anterior o cortada a medias). Se puede borrar.",
+"%d partes que no son de esta copia (de una anterior o cortada a medias). Se pueden borrar."
+],
+"lo_done": [
+"%d resto borrado",
+"%d restos borrados"
+],
 "zi_count": [
 "%d zap",
 "%d zaps"
@@ -2891,6 +2916,14 @@ window.TANSU_I18N = {
 "pp_with_n": [
 "%d esdeveniment teu va a aquesta persona",
 "%d esdeveniments teus van a aquesta persona"
+],
+"lo_body": [
+"%d part que no és d'aquesta còpia (d'una anterior o tallada a mitges). Es pot esborrar.",
+"%d parts que no són d'aquesta còpia (d'una anterior o tallada a mitges). Es poden esborrar."
+],
+"lo_done": [
+"%d resta esborrada",
+"%d restes esborrades"
 ],
 "zi_count": [
 "%d zap",

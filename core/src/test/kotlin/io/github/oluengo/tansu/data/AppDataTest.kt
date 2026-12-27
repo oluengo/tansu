@@ -87,13 +87,14 @@ class AppDataTest {
         val rnd = java.util.Random(1)
         val text = "{\"datos\":\"" + (1..120_000).map { "abcdefghijklmnopqrstuvwxyz0123456789"[rnd.nextInt(36)] }.joinToString("") + "\"}"
         val manifest = buildJsonObject { put("v", 1); put("parts", 1); put("app", "3.7.0"); put("profile", "Oscar") }
-        val (writes, extra) = vault.plan("usus/backup", text, manifest, oldParts = 5)
-        assertEquals("usus/backup", writes.last().first)
+        val old = AppData.group(listOf(ev("usus/backup", "{}", 50)) + (0 until 5).map { ev("usus/backup/$it", "x", 50) }).single()
+        val (writes, extra) = vault.plan("usus/backup", text, manifest, old)
+        assertEquals("usus/backup", writes.last().d)
         val n = writes.size - 1
         assertTrue(n >= 2)
         assertEquals((n until 5).map { "usus/backup/$it" }, extra)
         // Se cifra y firma como lo haría la app, y se vuelve a abrir.
-        val events = writes.map { (d, plain) -> ev(d, crypto.nip44Encrypt(plain, crypto.pubkey)) }
+        val events = writes.map { w -> ev(w.d, crypto.nip44Encrypt(w.plain, crypto.pubkey)) }
         val entry = AppData.group(events).single()
         assertEquals(n, entry.parts.size)
         val opened = vault.open(entry, crypto)
@@ -103,13 +104,85 @@ class AppDataTest {
     }
 
     @Test fun entradaSimpleSinPartes() = runTest {
-        val (writes, extra) = vault.plan("wavestr/favorites", "{\"v\":3}", null, oldParts = 0)
-        assertEquals(listOf("wavestr/favorites" to "{\"v\":3}"), writes)
+        val (writes, extra) = vault.plan("wavestr/favorites", "{\"v\":3}", null, null)
+        assertEquals(listOf(Vault.Write("wavestr/favorites", "{\"v\":3}")), writes)
         assertTrue(extra.isEmpty())
         val e = AppData.group(listOf(ev("wavestr/favorites", crypto.nip44Encrypt("{\"v\":3}", crypto.pubkey)))).single()
         val o = vault.open(e, crypto)
         assertTrue(o.isJson)
         assertNull(o.manifest)
+    }
+
+    // ---------- TAN-012: escribir por partes sin romper nada ----------
+
+    private fun evT(d: String, content: String, at: Long, extra: List<List<String>> = emptyList()) =
+        EventSigning.sign(Kinds.APP_DATA, listOf(listOf("d", d)) + extra, content, sk, at)
+
+    private suspend fun write(plan: List<Vault.Write>, at: Long) = plan.map { w -> evT(w.d, crypto.nip44Encrypt(w.plain, crypto.pubkey), at, w.extra) }
+
+    private fun bigText(seed: Long): String {
+        val rnd = java.util.Random(seed)
+        return "{\"datos\":\"" + (1..120_000).map { "abcdefghijklmnopqrstuvwxyz0123456789"[rnd.nextInt(36)] }.joinToString("") + "\"}"
+    }
+    private val manifest = buildJsonObject { put("v", 2); put("parts", 1) }
+
+    @Test fun formatoNuevoConSet() {
+        val evs = listOf(
+            evT("usus/p/oscar/rut", "{}", 100, listOf(listOf("set", "a1b2c3d4"))),
+            evT("usus/p/oscar/rut/a1b2c3d4/1", "b", 100), evT("usus/p/oscar/rut/a1b2c3d4/0", "a", 100),
+            evT("usus/p/oscar/rut/0000beef/0", "viejo", 90), evT("usus/p/oscar/rut/0", "antiguo", 80),
+            evT("usus/p/oscar/ent", "{}", 100), evT("usus/p/oscar/ent/0", "x", 100), evT("usus/p/oscar/ent/cafe1234/0", "cortada", 99),
+        )
+        val l = AppData.group(evs)
+        assertEquals(listOf("usus/p/oscar/ent", "usus/p/oscar/rut").sorted(), l.map { it.d }.sorted())
+        val rut = l.first { it.d.endsWith("rut") }
+        assertEquals("a1b2c3d4", rut.set)
+        assertEquals(listOf("usus/p/oscar/rut/a1b2c3d4/0", "usus/p/oscar/rut/a1b2c3d4/1"), rut.parts.map { it.tag("d") })
+        assertEquals(setOf("usus/p/oscar/rut/0000beef/0", "usus/p/oscar/rut/0"), rut.leftovers.mapNotNull { it.tag("d") }.toSet())
+        // Sin «set»: d/0…N como siempre; las de un id, restos
+        val ent = l.first { it.d.endsWith("ent") }
+        assertNull(ent.set); assertEquals(listOf("usus/p/oscar/ent/0"), ent.parts.map { it.tag("d") })
+        assertEquals(listOf("usus/p/oscar/ent/cafe1234/0"), ent.leftovers.mapNotNull { it.tag("d") })
+        assertTrue(AppData.newSetId("a1b2c3d4").matches(Regex("^[0-9a-f]{8}$")))
+    }
+
+    /** El fallo de la auditoría: en el formato antiguo, si se corta a medias quedan partes nuevas y viejas mezcladas. */
+    @Test fun formatoAntiguoCortadoNoSeAbre() = runTest {
+        val d = "usus/backup"
+        val oldPlan = vault.plan(d, bigText(1), manifest, null).first
+        val oldEvs = write(oldPlan, 100)
+        val old = AppData.group(oldEvs).single()
+        assertEquals(bigText(1), vault.open(old, crypto).text)
+        val (writes, _) = vault.plan(d, bigText(2), manifest, old)
+        // Se corta tras publicar 2 partes
+        val cut = write(writes.take(2), vault.writeAt(100, old))
+        val after = AppData.group(oldEvs + cut).single()
+        assertTrue(runCatching { vault.open(after, crypto) }.isFailure)
+    }
+
+    /** Formato nuevo: si se corta, la copia anterior sigue entera; si acaba, solo valen las partes nuevas y se borran las viejas. */
+    @Test fun formatoNuevoCortadoSigueEntero() = runTest {
+        val d = "usus/p/oscar/rut"
+        val p1 = vault.plan(d, bigText(1), manifest, null, "11111111").first
+        val oldEvs = write(p1, 100)
+        val old = AppData.group(oldEvs).single()
+        assertEquals("11111111", old.set)
+        val (writes, del) = vault.plan(d, bigText(2), manifest, old, "22222222")
+        assertEquals("usus/p/oscar/rut", writes.last().d); assertEquals(listOf(listOf("set", "22222222")), writes.last().extra)
+        assertTrue(writes.dropLast(1).all { it.d.startsWith("$d/22222222/") })
+        assertEquals(old.parts.map { it.tag("d") }.toSet(), del.toSet())
+        val at = vault.writeAt(100, old)
+        val cut = write(writes.take(2), at)
+        val afterCut = AppData.group(oldEvs + cut).single()
+        assertEquals(bigText(1), vault.open(afterCut, crypto).text)
+        assertEquals(2, afterCut.leftovers.size)
+        val done = AppData.group(oldEvs + write(writes, at)).single()
+        assertEquals("22222222", done.set); assertEquals(bigText(2), vault.open(done, crypto).text)
+    }
+
+    @Test fun fechaDespuesDeLaAnterior() {
+        val old = AppData.group(listOf(evT("x/y", "{}", 5_000_000_000), evT("x/y/0", "a", 4_000_000_000))).single()
+        assertEquals(5_000_000_001, vault.writeAt(1_000, old)); assertEquals(1_000, vault.writeAt(1_000, null))
     }
 
     @Test fun etiquetasDeBorrado() {

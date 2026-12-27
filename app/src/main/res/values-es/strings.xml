@@ -589,6 +589,9 @@
     <string name="pp_with_you">Su actividad contigo</string>
     <string name="pp_no_app">No hay ninguna app de Nostr para abrirlo. Copia la npub y pégala en tu app.</string>
     <string name="pp_last">la última: %1$s</string>
+    <string name="err_partial">Se ha guardado a medias; la versión anterior está en la papelera.</string>
+    <string name="lo_title">Restos de copias anteriores</string>
+    <string name="lo_delete">Borrar restos</string>
     <string name="zi_title">Zaps recibidos</string>
     <string name="zi_s">lo que te mandan</string>
     <string name="zi_sub">%1$s sats en total</string>
@@ -817,6 +820,14 @@
     <plurals name="pp_with_n">
         <item quantity="one">%d evento tuyo va a esta persona</item>
         <item quantity="other">%d eventos tuyos van a esta persona</item>
+    </plurals>
+    <plurals name="lo_body">
+        <item quantity="one">%d parte que no es de esta copia (de una anterior o cortada a medias). Se puede borrar.</item>
+        <item quantity="other">%d partes que no son de esta copia (de una anterior o cortada a medias). Se pueden borrar.</item>
+    </plurals>
+    <plurals name="lo_done">
+        <item quantity="one">%d resto borrado</item>
+        <item quantity="other">%d restos borrados</item>
     </plurals>
     <plurals name="zi_count">
         <item quantity="one">%d zap</item>

@@ -211,23 +211,36 @@ function latestByAddress(events) {
   for (const e of events) { const a = address(e), o = m.get(a); if (!o || e.created_at > o.created_at || (e.created_at === o.created_at && e.id < o.id)) m.set(a, e); }
   return [...m.values()];
 }
-/** Agrupa los datos de apps (30078) en entradas; d/0…d/N se unen a su índice d (formato por partes de Usus). */
+/**
+ * Agrupa los datos de apps (30078) en entradas; las partes se unen a su índice d (formato por partes de Usus).
+ * Formato nuevo (USU-016, TAN-012): el índice lleva ["set","<id>"] (8 cifras hexadecimales) y solo valen sus partes
+ * d/<id>/0…N; sin «set», d/0…N (formato antiguo). Las demás partes de esa entrada son restos (leftovers).
+ * Lo mismo que AppData.group en Android.
+ */
+const SET_ID = /^[0-9a-f]{8}$/;
 function group(events) {
   const byD = new Map();
   for (const e of latestByAddress(events.filter(e => e.kind === APP_DATA && tag(e, "d") != null))) byD.set(tag(e, "d"), e);
-  const parts = new Map(), mains = [];
+  const legacy = new Map(), sets = new Map(), mains = [];
+  const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
   for (const [d, e] of byD) {
-    const m = d.match(/^(.+)\/(\d+)$/);
-    if (m && byD.has(m[1])) { if (!parts.has(m[1])) parts.set(m[1], []); parts.get(m[1]).push([+m[2], e]); } else mains.push(e);
+    const sm = d.match(/^(.+)\/([0-9a-f]{8})\/(\d+)$/), m = d.match(/^(.+)\/(\d+)$/);
+    if (sm && byD.has(sm[1])) { if (!sets.has(sm[1])) sets.set(sm[1], new Map()); push(sets.get(sm[1]), sm[2], [+sm[3], e]); }
+    else if (m && byD.has(m[1])) push(legacy, m[1], [+m[2], e]);
+    else mains.push(e);
   }
+  const sorted = l => (l || []).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   return mains.map(e => {
-    const d = tag(e, "d"), app = d.includes("/") ? d.split("/")[0] : "";
-    const ps = (parts.get(d) || []).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const d = tag(e, "d"), app = d.includes("/") ? d.split("/")[0] : "", set = SET_ID.test(tag(e, "set") || "") ? tag(e, "set") : null;
+    const mine = sets.get(d) || new Map();
+    const ps = set ? sorted(mine.get(set)) : sorted(legacy.get(d));
+    const leftovers = set ? [...sorted(legacy.get(d)), ...[...mine].filter(([k]) => k !== set).flatMap(([, l]) => sorted(l))] : [...mine.values()].flatMap(l => sorted(l));
     const all = [...ps, e];
-    return { app, d, main: e, parts: ps, events: all, name: app ? (d.slice(app.length + 1) || d) : d, enc: encoding(e.content),
+    return { app, d, main: e, parts: ps, set, leftovers, events: all, name: app ? (d.slice(app.length + 1) || d) : d, enc: encoding(e.content),
       updated: Math.max(...all.map(x => x.created_at)), bytes: all.reduce((s, x) => s + x.content.length, 0) };
   }).sort((a, b) => (a.app === "") - (b.app === "") || a.app.localeCompare(b.app) || b.updated - a.updated);
 }
+const newSetId = avoid => { for (;;) { const id = [...crypto.getRandomValues(new Uint8Array(4))].map(b => b.toString(16).padStart(2, "0")).join(""); if (id !== avoid) return id; } };
 const listsOf = events => latestByAddress(events.filter(e => LIST_KINDS[e.kind])).sort((a, b) => (a.kind >= 30000) - (b.kind >= 30000) || a.kind - b.kind || b.created_at - a.created_at);
 const publicItems = e => e.tags.filter(t => t.length > 1 && !META.has(t[0]));
 const metaTags = e => e.tags.filter(t => t.length && (t.length < 2 || META.has(t[0])));
@@ -246,7 +259,7 @@ function errText(e) {
   if (c === "nip07-otra") return T("nip07_other");
   if (c === "nip07-44") return T("nip07_no44");
   return T({ signer: "err_signer", read: "err_readonly", offline: "err_offline", unreadable: "err_unreadable", big: "err_too_big",
-    notenc: "err_not_encrypted", public: "err_would_publish", wrongpass: "err_wrong_password", nokeys: "err_no_keys" }[c] || (/reject|denied|cancel|firma/i.test(c) ? "err_signer" : "err_offline"));
+    notenc: "err_not_encrypted", public: "err_would_publish", partial: "err_partial", wrongpass: "err_wrong_password", nokeys: "err_no_keys" }[c] || (/reject|denied|cancel|firma/i.test(c) ? "err_signer" : "err_offline"));
 }
 
 // Restos de la versión anterior (Amber por enlace NIP-55): se borran siempre al abrir.
@@ -1503,7 +1516,7 @@ async function loadMyApps(sn) {
 }
 async function saveMyApps(apps) {
   const a = acc(), sn = snap(), at = Math.floor(Date.now() / 1000), list = [...new Set([...apps].map(x => x.trim()).filter(Boolean))].sort();
-  await writeEntry(a, sn.relays, SUS.D, JSON.stringify({ v: 1, apps: list }), null, 0, at);
+  await writeEntry(a, sn.relays, SUS.D, JSON.stringify({ v: 1, apps: list }), null, sn.entries.find(x => x.d === SUS.D), at);
   st.myApps[a.pubkey] = { state: "done", apps: new Set(list) };
   delete st.opened[okey(a.pubkey, SUS.D)];
 }
@@ -1923,24 +1936,52 @@ function compareSheet() {
   h += `<div class="stack"><button class="btn block p" data-a="cmpover">${T("cmp_overwrite")}</button></div>`;
   sheet(h);
 }
-async function writeEntry(a, relays, d, text, manifest, oldParts, at) {
-  const s = signerOf(a), me = a.pubkey;
-  let writes = [[d, text]], extra = [];
-  if (manifest) {
-    const z = await gzB64(text), ps = chunks(z);
-    const m = { ...manifest, parts: ps.length, len: z.length, t: at * 1000 };
-    writes = [...ps.map((p, i) => [`${d}/${i}`, p]), [d, JSON.stringify(m)]];
-    for (let i = ps.length; i < oldParts; i++) extra.push(`${d}/${i}`);
-  } else for (let i = 0; i < oldParts; i++) extra.push(`${d}/${i}`);
-  let i = 0;
-  for (const [dd, plain] of writes) {
-    st.busy = T("busy_step", ++i, writes.length); render();
-    if (new TextEncoder().encode(plain).length > 65000) throw new TErr("big");
-    const enc = await s.enc44(me, plain);
-    if (encoding(enc) !== "nip44") throw new TErr("notenc");
-    await publishSigned(s, relays, { kind: APP_DATA, created_at: at, tags: [["d", dd]], content: enc });
+/**
+ * Plan de escritura (TAN-012), lo mismo que Vault.plan en Android: en orden de publicación (las partes primero y el
+ * índice al final) y las etiquetas d que se borran después, solo si el índice se publicó.
+ * setId (formato nuevo): partes en d/<setId>/N e índice con ["set", setId]; se borran todas las partes anteriores.
+ * Formato antiguo: d/N como siempre; se borran solo las que sobran. Sin manifest: un evento, se borran las partes.
+ */
+async function writePlan(d, text, manifest, old, setId, tms) {
+  const oldParts = [...(old?.parts || []), ...(old?.leftovers || [])].map(e => tag(e, "d")).filter(Boolean);
+  if (!manifest) return { writes: [[d, text, []]], del: oldParts };
+  const z = await gzB64(text), ps = chunks(z), m = JSON.stringify({ ...manifest, parts: ps.length, len: z.length, t: tms });
+  if (setId) {
+    const writes = [...ps.map((p, i) => [`${d}/${setId}/${i}`, p, []]), [d, m, [["set", setId]]]], keep = new Set(writes.map(w => w[0]));
+    return { writes, del: oldParts.filter(x => !keep.has(x)) };
   }
-  if (extra.length) try { await publishSigned(s, relays, { kind: DELETION, created_at: at, tags: [...extra.map(x => ["a", `${APP_DATA}:${me}:${x}`]), ["k", String(APP_DATA)]], content: "" }); } catch {}
+  const n = old && !old.set ? old.parts.length : 0, del = [];
+  for (let i = ps.length; i < n; i++) del.push(`${d}/${i}`);
+  return { writes: [...ps.map((p, i) => [`${d}/${i}`, p, []]), [d, m, []]], del };
+}
+/** Fecha de lo que se escribe: ahora, y siempre después de lo que había (si no, los relés se quedarían con lo viejo). */
+const writeAt = (at, old) => Math.max(at, old ? Math.max(...[...old.events, ...(old.leftovers || [])].map(e => e.created_at)) + 1 : 0);
+/**
+ * Guarda text en la entrada d de la cuenta a (cifrado con NIP-44 para ella). manifest: copia por partes, en el formato
+ * de old (o el nuevo con newFormat). Si se corta después de publicar algo: TErr("partial").
+ */
+async function writeEntry(a, relays, d, text, manifest, old, at, newFormat = !!old?.set) {
+  const s = signerOf(a), me = a.pubkey, when = writeAt(at, old);
+  const { writes, del } = await writePlan(d, text, manifest, old, manifest && newFormat ? newSetId(old?.set) : null, at * 1000);
+  let i = 0, done = 0;
+  try {
+    for (const [dd, plain, extra] of writes) {
+      st.busy = T("busy_step", ++i, writes.length); render();
+      if (new TextEncoder().encode(plain).length > 65000) throw new TErr("big");
+      const enc = await s.enc44(me, plain);
+      if (encoding(enc) !== "nip44") throw new TErr("notenc");
+      await publishSigned(s, relays, { kind: APP_DATA, created_at: when, tags: [["d", dd], ...extra], content: enc }); done++;
+    }
+  } catch (e) { throw done ? new TErr("partial") : e; }
+  if (del.length) try { await publishSigned(s, relays, { kind: DELETION, created_at: when, tags: [...del.map(x => ["a", `${APP_DATA}:${me}:${x}`]), ["k", String(APP_DATA)]], content: "" }); } catch {}
+}
+/** Lo que tiene la cuenta pk en la entrada d (con sus partes y restos), leído de relays: para la papelera antes de copiar encima. */
+async function entryAt(relays, pk, d) {
+  const q = ds => N.query(relays, [{ kinds: [APP_DATA], authors: [pk], "#d": ds }], 8000).then(l => l.filter(e => e.pubkey === pk && N.verify(e)));
+  const got = await q([d, ...Array.from({ length: 300 }, (_, i) => `${d}/${i}`)]);
+  const idx = got.filter(e => tag(e, "d") === d).sort((x, y) => y.created_at - x.created_at)[0], set = SET_ID.test(tag(idx || { tags: [] }, "set") || "") ? tag(idx, "set") : null;
+  if (set) got.push(...await q(Array.from({ length: 300 }, (_, i) => `${d}/${set}/${i}`)));
+  return group(got).find(x => x.d === d) || null;
 }
 
 /** Eventos de una entrada ("e:<d>") o lista ("l:<dirección>") de la cuenta activa. */
@@ -1994,7 +2035,7 @@ const OPS = {
   async save({ d, text, manifest, at, tid }) {
     const a = acc(), sn = snap(), e = sn?.entries.find(x => x.d === d); if (!e) throw new TErr("unreadable");
     await toTrash(a.pubkey, d, e.events, tid);
-    await writeEntry(a, sn.relays, d, text, manifest, e.parts.length, at);
+    await writeEntry(a, sn.relays, d, text, manifest, e, at);
     st.opened[okey(a.pubkey, d)] = { text, manifest };
     toast(T("saved")); st.route.pop(); refresh();
   },
@@ -2020,15 +2061,24 @@ const OPS = {
     const t = st.accounts.find(x => x.pubkey === target); if (!canSign(t)) throw new TErr("read");
     const o = await openEntry(a, e);
     const relays = await relaysFor(target);
-    const old = st.snaps[target]?.entries.find(x => x.d === d);
-    await writeEntry(t, relays, d, o.text, o.manifest, old ? old.parts.length : e.parts.length, at);
+    // TAN-012: lo que ya hubiera en esa cuenta va antes a su papelera (y su fecha cuenta para escribir después)
+    const old = await entryAt(relays, target, d).catch(() => null) || st.snaps[target]?.entries.find(x => x.d === d);
+    if (old) await toTrash(target, d, [...old.events, ...old.leftovers], "c" + target.slice(0, 8) + d);
+    await writeEntry(t, relays, d, o.text, o.manifest, old, at, !!e.set);
     delete st.snaps[target];
     toast(T("copied_to_account"));
+  },
+  /** Borra los restos de una entrada (partes que no son de su copia). */
+  async delLeftovers({ d, at }) {
+    const a = acc(), sn = snap(), e = sn?.entries.find(x => x.d === d); if (!e?.leftovers.length) return;
+    const when = Math.max(at, ...e.leftovers.map(x => x.created_at + 1));
+    await publishSigned(signerOf(a), sn.relays, { kind: DELETION, created_at: when, tags: [...e.leftovers.map(x => ["a", `${APP_DATA}:${a.pubkey}:${tag(x, "d")}`]), ["k", String(APP_DATA)]], content: "" });
+    toast(TP("lo_done", e.leftovers.length)); await refresh();
   },
   async del({ d, at, tid }) {
     const a = acc(), sn = snap(), e = sn?.entries.find(x => x.d === d); if (!e) throw new TErr("unreadable");
     await toTrash(a.pubkey, d, e.events, tid);
-    const tags = delTags(e.events);
+    const tags = delTags([...e.events, ...e.leftovers]);
     await publishSigned(signerOf(a), sn.relays, { kind: DELETION, created_at: at, tags, content: "" });
     sn.entries = sn.entries.filter(x => x.d !== d); delete st.opened[okey(a.pubkey, d)];
     toast(T("deleted")); st.route.pop();
@@ -2096,8 +2146,10 @@ const OPS = {
       st.busy = T("busy_step", ++i, ds.length); renderBusy();
       const e = snap()?.entries.find(x => x.d === d); if (!e) continue;
       try {
-        const o = await openEntry(a, e), old = st.snaps[target]?.entries.find(x => x.d === d);
-        await writeEntry(t, relays, d, o.text, o.manifest, old ? old.parts.length : e.parts.length, at); n++;
+        const o = await openEntry(a, e);
+        const old = await entryAt(relays, target, d).catch(() => null) || st.snaps[target]?.entries.find(x => x.d === d);
+        if (old) await toTrash(target, d, [...old.events, ...old.leftovers], "c" + target.slice(0, 8) + d);
+        await writeEntry(t, relays, d, o.text, o.manifest, old, at, !!e.set); n++;
       } catch {}
     }
     delete st.snaps[target];
@@ -2159,10 +2211,12 @@ const OPS = {
       if (a.pubkey === acc()?.pubkey) { await refresh(); loadActivity(a.pubkey, true); }
       return;
     }
+    // TAN-012: siempre después de lo que hay ahora en esas direcciones (si no, los relés se quedarían con lo de ahora)
+    const addrs = new Set(item.events.map(address)), curAt = Math.max(0, ...[...(st.snaps[a.pubkey]?.entries || []).flatMap(x => [...x.events, ...x.leftovers]), ...(st.snaps[a.pubkey]?.lists || [])].filter(e => addrs.has(address(e))).map(e => e.created_at + 1));
     for (const e of item.events) {
       st.busy = T("busy_step", ++i, item.events.length); render();
       if (encoding(e.content) === "plain") throw new TErr("notenc");
-      await publishSigned(s, relays, { kind: e.kind, created_at: at, tags: e.tags, content: e.content });
+      await publishSigned(s, relays, { kind: e.kind, created_at: Math.max(at, curAt), tags: e.tags, content: e.content });
     }
     await DB.del(id); await loadTrash(); delete st.snaps[a.pubkey];
     toast(T("restored"));
@@ -2557,6 +2611,8 @@ function item(sn, r) {
   h += `<div class="group"><dl class="info"><dt>d</dt><dd class="mono">${esc(e.d)}</dd><dt>kind</dt><dd>30078 · NIP-78</dd><dt>${T("info_updated")}</dt><dd>${fullDate(e.updated)}</dd>`;
   if (o?.manifest) for (const k of ["app", "profile", "v"]) if (o.manifest[k] != null && typeof o.manifest[k] !== "object") h += `<dt>${k}</dt><dd>${esc(o.manifest[k])}</dd>`;
   h += `</dl></div>`;
+  // TAN-012: partes que no son de esta copia (de una anterior o cortada a medias): se pueden borrar
+  if (e.leftovers.length) h += `<div class="group leftovers"><b>${T("lo_title")}</b><div class="small muted">${TP("lo_body", e.leftovers.length)}</div>${canSign(a) ? `<div class="acts"><button class="btn t d" data-a="lodel" data-x="${esc(e.d)}">${T("lo_delete")}</button></div>` : ""}</div>`;
   if (e.enc === "plain") h += `<p class="small danger">${T("plain_warning")}</p>`;
   let json; try { json = text != null ? JSON.parse(text) : undefined; } catch { json = undefined; }
   const visual = json !== undefined && LS.get(P + "view", "visual") === "visual";
@@ -3082,6 +3138,7 @@ const ACT = {
   removeask(el) { const a = st.accounts.find(x => x.pubkey === el.dataset.x); confirmDlg(T("remove_account_title", nameOf(a)), T("remove_account_body"), T("remove"), () => removeAccount(a.pubkey), true); },
   theme(el) { st.settings.theme = el.dataset.x; saveSettings(); },
   accent(el) { st.settings.accent = el.dataset.x; saveSettings(); },
+  lodel(el) { run("delLeftovers", { d: el.dataset.x }); },
   setphotos() { st.settings.photos = !photosOn(); saveSettings(); },
   lang(el) { const t = el.dataset.x || null; if (t) LS.set(P + "lang", t); else LS.del(P + "lang"); lang = pickLang(); render(); },
   addrelay() { const u = normRelay($("#relay-in").value); if (!u) { $("#relay-err").textContent = T("relay_invalid"); return; } const l = appRelays(); if (!l.includes(u)) st.settings.relays = [...l, u]; saveSettings(); refresh(); },
