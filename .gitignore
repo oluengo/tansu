@@ -11,3 +11,6 @@ build/
 *.keystore
 node_modules/
 scripts/ui/seed.json
+# Claves de zsp (Zapstore) y otros secretos locales: nunca al repo
+*.env
+.env
