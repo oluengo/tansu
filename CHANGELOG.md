@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.5.9]
+
+- Zap links (/tansu/e/): the page shows who sent the zap (not the Lightning server), «⚡ N sats to @name», the message and the note it was sent to, with its author and «See the note →». Replies, reactions and reposts show the original note. `nostr:` mentions in texts become links: people by name, notes as «note nevent1…», opened on the same page.
+- Zap «Visual» view: «to @name (npub…)» instead of the bare npub (Android and web).
+- Zap totals: receipts are also searched on Tansu's relays, nostr.mom, relay.snort.social and offchain.pub, and in a second round on the relays the zaps themselves ask for. Under the table: «Based on the receipts found on N relays: some may be missing». Zaps found only on those relays count and are listed, but not for the relay dots or «At risk».
+
 ## [0.5.8]
 
 - Zaps: «Zaps sent» and «Zaps received» start with a small table of totals, sent and received, for the last 30 days and all time; the row of that screen comes first, in bold.

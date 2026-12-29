@@ -41,7 +41,7 @@
 
 ## Latest version
 
-**0.5.8** — Design: zap totals (sent and received), two columns on desktop, line icons everywhere, «relés» in Spanish and Catalan, better contrast and a refreshed landing. Before: **0.5.7**, audit fixes: Usus copies in parts in the new format (with leftovers and a clear warning if a save is cut halfway), safer photos, CSV and relay replies, checked zaps, a Content Security Policy, «back» and unsaved changes in the web, more privacy when removing an account, and the beta channel retired. Before: **0.5.6**, zaps received. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
+**0.5.9** — Zaps: links with context (who, how much, to which note, linked mentions), names instead of bare npubs, and more complete totals. Before: **0.5.8**, design: zap totals (sent and received), two columns on desktop, line icons everywhere, «relés» in Spanish and Catalan, better contrast and a refreshed landing. Before: **0.5.7**, audit fixes: Usus copies in parts in the new format (with leftovers and a clear warning if a save is cut halfway), safer photos, CSV and relay replies, checked zaps, a Content Security Policy, «back» and unsaved changes in the web, more privacy when removing an account, and the beta channel retired. Before: **0.5.6**, zaps received. All the details: [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/oluengo/tansu/releases).
 
 ## Install
 
