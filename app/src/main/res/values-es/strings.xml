@@ -604,6 +604,7 @@
     <string name="zt_recv">Recibidos</string>
     <string name="zt_sent">Enviados</string>
     <string name="zt_all">Total</string>
+    <string name="zt_note">Según los recibos encontrados en %d relés: puede faltar alguno.</string>
     <string name="zt_month">Últimos 30 días</string>
     <string name="zi_none">No hay zaps para ti en estos relés.</string>
     <string name="zi_anon">Anónimo</string>

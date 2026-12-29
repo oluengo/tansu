@@ -38,6 +38,14 @@ class ZapsInTest {
         assertEquals(emptyList<ZapsIn.Zap>(), ZapsIn.parse(listOf(a.copy(tags = a.tags + listOf(listOf("x", "y")))), me))
     }
 
+    @Test fun relesDeLosRecibos() {
+        val req = EventSigning.sign(9734, listOf(listOf("p", me), listOf("relays", "wss://a.io/", "wss://b.io", "ws://local", "wss://seen.io")), "", ana, 10)
+        val rc = EventSigning.sign(9735, listOf(listOf("p", me), listOf("description", req.toJson().toString())), "", lns, 11)
+        val req2 = EventSigning.sign(9734, listOf(listOf("p", me), listOf("relays", "wss://b.io")), "", ana, 12)
+        val rc2 = EventSigning.sign(9735, listOf(listOf("p", me), listOf("description", req2.toJson().toString())), "", lns, 13)
+        assertEquals(listOf("wss://b.io", "wss://a.io"), io.github.oluengo.tansu.nostr.RelayPool.zapHintRelays(listOf(rc, rc2), setOf("wss://seen.io")))
+    }
+
     @Test fun enviados() {
         val a = EventSigning.sign(9734, listOf(listOf("p", me), listOf("amount", "21000")), "", ana, 200)
         val b = EventSigning.sign(9734, listOf(listOf("p", me), listOf("amount", "1500")), "", ana, 50)

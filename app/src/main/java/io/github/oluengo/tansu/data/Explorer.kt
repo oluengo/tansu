@@ -557,7 +557,7 @@ class Explorer(
         scope.launch {
             val r = try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val (act, forget) = vault.loadActivity(pk, s0.relays, readCache(pk))
+                    val (act, forget) = vault.loadActivity(pk, s0.relays, readCache(pk), RelayPool.DEFAULT + RelayPool.ZAP_EXTRA)
                     writeCache(pk, (readCache(pk).filter { e -> forget.none { it.id == e.id } } + act.events.values.filter { !Activity.isRepl(it.kind) }).distinctBy { it.id })
                     act
                 }
@@ -836,16 +836,24 @@ class Explorer(
      * Zaps recibidos (pedido por Oscar el 26-12-2026; sin ID): recibos 9735 con la npub de la cuenta en «p», en sus relés y los de Tansu.
      * Solo se ven: no son eventos de la cuenta (no van a la actividad, ni a exportar, ni a «En riesgo»).
      */
+    /** En cuántos relés se buscaron (y contestaron) los recibos de los zaps recibidos, por cuenta. */
+    val zapInRelays = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     fun loadZapsIn(force: Boolean = false) {
         val st = _state.value
         val pk = st.pubkey ?: return
         if (pk in st.zapsIn && !force) return
         _state.update { it.copy(zapsIn = it.zapsIn + (pk to null), zapsInFailed = it.zapsInFailed - pk) }
-        val relays = (st.snapshot?.relays.orEmpty() + RelayPool.DEFAULT).distinct()
+        val relays = (st.snapshot?.relays.orEmpty() + RelayPool.DEFAULT + RelayPool.ZAP_EXTRA).distinct()
         scope.launch {
             try {
-                val evs = pool.query(relays, listOf(io.github.oluengo.tansu.nostr.Filter(kinds = listOf(9735), tags = mapOf("p" to listOf(pk)), limit = 2000),
-                    io.github.oluengo.tansu.nostr.Filter(kinds = listOf(0), authors = listOf(pk), limit = 3)), 8000)
+                val zf = io.github.oluengo.tansu.nostr.Filter(kinds = listOf(9735), tags = mapOf("p" to listOf(pk)), limit = 2000)
+                val each = pool.queryEach(relays, listOf(zf, io.github.oluengo.tansu.nostr.Filter(kinds = listOf(0), authors = listOf(pk), limit = 3)), 8000).toMutableList()
+                // 2.ª vuelta: los relés que piden las peticiones encontradas
+                val more = RelayPool.zapHintRelays(each.flatMap { it.events }.filter { it.kind == 9735 }, relays.toSet())
+                if (more.isNotEmpty()) each += pool.queryEach(more, listOf(zf), 8000)
+                val evs = each.flatMap { it.events }.distinctBy { it.id }
+                zapInRelays[pk] = each.count { it.reached }
                 // TAN-017: la clave del servidor Lightning de la dirección (lud16) actual de la cuenta, para comprobar los recibos
                 val lud16 = Vault.latestSigned(evs.filter { it.kind == 0 && it.pubkey == pk })[pk]?.let { People.profile(it).lud16 }
                 val server = lnServerKey(lud16)

@@ -3,9 +3,9 @@ document.addEventListener("error", e => { if (e.target?.tagName === "IMG" && e.t
 (() => {
   const L = (navigator.language || "es").slice(0, 2), lang = ["es", "ca", "en"].includes(L) ? L : "en";
   const S = {
-    es: { lead: "evento de Nostr", loading: "Buscando en los relés…", none: "No se ha encontrado en los relés del enlace.", bad: "Enlace no válido.", open: "Abrir en una app de Nostr", copy: "Copiar", copied: "Copiado", sig: "firma", ok: "válida", from: "Leído de %d relés", reply: "En respuesta a", profile: "Perfil", kind: "kind %d", reaction: "Reacción", repost: "Repost", zap: "Zap de %s sats", article: "Artículo", media: "Foto, vídeo o archivo", note: "Nota", share: "Compartir", web: "Web", ln: "Lightning", relays: "Relés que usa", rw: "lee y escribe", r: "lee", w: "escribe", pdate: "Perfil del %s", sigok: "firma comprobada", lic: "Licencia MIT", src: "Código" },
-    ca: { lead: "esdeveniment de Nostr", loading: "Cercant als relés…", none: "No s'ha trobat als relés de l'enllaç.", bad: "Enllaç no vàlid.", open: "Obre en una app de Nostr", copy: "Copia", copied: "Copiat", sig: "signatura", ok: "vàlida", from: "Llegit de %d relés", reply: "En resposta a", profile: "Perfil", kind: "kind %d", reaction: "Reacció", repost: "Repost", zap: "Zap de %s sats", article: "Article", media: "Foto, vídeo o fitxer", note: "Nota", share: "Comparteix", web: "Web", ln: "Lightning", relays: "Relés que fa servir", rw: "llegeix i escriu", r: "llegeix", w: "escriu", pdate: "Perfil del %s", sigok: "signatura comprovada", lic: "Llicència MIT", src: "Codi" },
-    en: { lead: "Nostr event", loading: "Looking on the relays…", none: "Not found on the link's relays.", bad: "Not a valid link.", open: "Open in a Nostr app", copy: "Copy", copied: "Copied", sig: "signature", ok: "valid", from: "Read from %d relays", reply: "Replying to", profile: "Profile", kind: "kind %d", reaction: "Reaction", repost: "Repost", zap: "Zap of %s sats", article: "Article", media: "Photo, video or file", note: "Note", share: "Share", web: "Website", ln: "Lightning", relays: "Relays they use", rw: "reads and writes", r: "reads", w: "writes", pdate: "Profile from %s", sigok: "signature checked", lic: "MIT license", src: "Code" },
+    es: { lead: "evento de Nostr", loading: "Buscando en los relés…", none: "No se ha encontrado en los relés del enlace.", bad: "Enlace no válido.", open: "Abrir en una app de Nostr", copy: "Copiar", copied: "Copiado", sig: "firma", ok: "válida", from: "Leído de %d relés", reply: "En respuesta a", profile: "Perfil", kind: "kind %d", reaction: "Reacción", repost: "Repost", zap: "Zap de %s sats", article: "Artículo", media: "Foto, vídeo o archivo", note: "Nota", share: "Compartir", web: "Web", ln: "Lightning", relays: "Relés que usa", rw: "lee y escribe", r: "lee", w: "escribe", pdate: "Perfil del %s", sigok: "firma comprobada", lic: "Licencia MIT", src: "Código" , zapTo: "⚡ %s sats a %s", ctxZap: "Zap a esta nota", ctxReact: "Reacción a", ctxRepost: "Repost de", seeNote: "Ver la nota", missing: "La nota original no está en estos relés.", noteRef: "nota" },
+    ca: { lead: "esdeveniment de Nostr", loading: "Cercant als relés…", none: "No s'ha trobat als relés de l'enllaç.", bad: "Enllaç no vàlid.", open: "Obre en una app de Nostr", copy: "Copia", copied: "Copiat", sig: "signatura", ok: "vàlida", from: "Llegit de %d relés", reply: "En resposta a", profile: "Perfil", kind: "kind %d", reaction: "Reacció", repost: "Repost", zap: "Zap de %s sats", article: "Article", media: "Foto, vídeo o fitxer", note: "Nota", share: "Comparteix", web: "Web", ln: "Lightning", relays: "Relés que fa servir", rw: "llegeix i escriu", r: "llegeix", w: "escriu", pdate: "Perfil del %s", sigok: "signatura comprovada", lic: "Llicència MIT", src: "Codi" , zapTo: "⚡ %s sats a %s", ctxZap: "Zap a aquesta nota", ctxReact: "Reacció a", ctxRepost: "Repost de", seeNote: "Veure la nota", missing: "La nota original no és en aquests relés.", noteRef: "nota" },
+    en: { lead: "Nostr event", loading: "Looking on the relays…", none: "Not found on the link's relays.", bad: "Not a valid link.", open: "Open in a Nostr app", copy: "Copy", copied: "Copied", sig: "signature", ok: "valid", from: "Read from %d relays", reply: "Replying to", profile: "Profile", kind: "kind %d", reaction: "Reaction", repost: "Repost", zap: "Zap of %s sats", article: "Article", media: "Photo, video or file", note: "Note", share: "Share", web: "Website", ln: "Lightning", relays: "Relays they use", rw: "reads and writes", r: "reads", w: "writes", pdate: "Profile from %s", sigok: "signature checked", lic: "MIT license", src: "Code" , zapTo: "⚡ %s sats to %s", ctxZap: "Zap on this note", ctxReact: "Reaction to", ctxRepost: "Repost of", seeNote: "See the note", missing: "The original note is not on these relays.", noteRef: "note" },
   }[lang];
   document.documentElement.lang = lang;
   const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -22,6 +22,8 @@ document.addEventListener("error", e => { if (e.target?.tagName === "IMG" && e.t
     $("#sh").onclick = async () => { try { if (navigator.share) await navigator.share({ url: location.href }); else { await navigator.clipboard.writeText(location.href); $("#sh").style.color = "var(--ok)"; } } catch {} };
   };
   const out = h => { $("#out").innerHTML = h; };
+  // Los enlaces de dentro (#nevent…, #nprofile…) abren aquí mismo otra página
+  addEventListener("hashchange", () => location.reload());
   const code = decodeURIComponent(location.hash.slice(1)).replace(/^nostr:/, "").trim(), d = N.decodeCode(code);
   if (!d || !["nevent", "naddr", "nprofile", "note", "npub"].includes(d.type)) return out(`<p class="bad">${S.bad}</p>`);
   const hints = (d.data.relays || []).filter(r => /^wss:\/\//.test(r)).slice(0, 5), relays = [...new Set([...hints, ...DEF, ...(d.type === "nprofile" || d.type === "npub" ? IDX : [])])];
@@ -33,12 +35,15 @@ document.addEventListener("error", e => { if (e.target?.tagName === "IMG" && e.t
     const all = each.flatMap(r => r.events.map(e => ({ e, url: r.url }))).filter(x => N.verify(x.e));
     if (!all.length) return out(`<p>${S.none}</p><div class="btns"><a class="btn p" href="nostr:${esc(code)}">${S.open}</a></div>`);
     const e = all.map(x => x.e).sort((a, b) => b.created_at - a.created_at)[0], found = new Set(all.filter(x => x.e.id === e.id).map(x => x.url));
+    // Zap: lo firma el servidor Lightning; quien importa es quien lo manda (la petición 9734 de dentro)
+    const zreq = e.kind === 9735 ? (() => { try { const z = JSON.parse(e.tags.find(t => t[0] === "description")?.[1] || ""); return z?.kind === 9734 && N.verify(z) ? z : null; } catch { return null; } })() : null;
+    const actor = zreq?.pubkey || e.pubkey;
     let prof = {}; if (e.kind === 0) { try { prof = JSON.parse(e.content); } catch {} }
-    else { const p = (await N.query([...IDX, ...relays], [{ kinds: [0], authors: [e.pubkey] }], 5000)).filter(x => N.verify(x)).sort((a, b) => b.created_at - a.created_at)[0]; try { prof = JSON.parse(p?.content || "{}"); } catch {} }
-    const name = (prof.display_name || prof.name || "").trim() || N.npub(e.pubkey).slice(0, 14) + "…";
+    else { const p = (await N.query([...IDX, ...relays], [{ kinds: [0], authors: [actor] }], 5000)).filter(x => N.verify(x)).sort((a, b) => b.created_at - a.created_at)[0]; try { prof = JSON.parse(p?.content || "{}"); } catch {} }
+    const name = (prof.display_name || prof.name || "").trim() || N.npub(actor).slice(0, 14) + "…";
     let nip05 = "";
     const m = /^([^@\s]+)@([a-z0-9.-]+\.[a-z]{2,})$/i.exec(prof.nip05 || "");
-    if (m) { try { const j = await (await fetch(`https://${m[2]}/.well-known/nostr.json?name=${encodeURIComponent(m[1])}`, { credentials: "omit", referrerPolicy: "no-referrer" })).json(); if (j?.names?.[m[1]] === e.pubkey) nip05 = prof.nip05.replace(/^_@/, ""); } catch {} }
+    if (m) { try { const j = await (await fetch(`https://${m[2]}/.well-known/nostr.json?name=${encodeURIComponent(m[1])}`, { credentials: "omit", referrerPolicy: "no-referrer" })).json(); if (j?.names?.[m[1]] === actor) nip05 = prof.nip05.replace(/^_@/, ""); } catch {} }
     // La foto encima de la inicial: si no carga, se queda la inicial
     const avh = () => `<span class="av">${esc(name.slice(0, 1).toUpperCase())}${/^https:\/\//.test(prof.picture || "") ? `<img src="${esc(encodeURI(prof.picture))}" alt="" referrerpolicy="no-referrer" data-rm>` : ""}</span>`;
     const tg = n => e.tags.find(t => t[0] === n)?.[1];
@@ -52,7 +57,7 @@ document.addEventListener("error", e => { if (e.target?.tagName === "IMG" && e.t
     else if (e.kind === 9735) { let z = {}; try { z = JSON.parse(tg("description")); } catch {} body = z.content ? `<div class="body">${esc(z.content)}</div>` : ""; }
     else body = `<div class="body">${esc(e.content)}</div>`;
     const client = tg("client");
-    const npub = N.npub(e.pubkey), str = v => typeof v === "string" ? v.trim() : "";
+    const npub = N.npub(actor), str = v => typeof v === "string" ? v.trim() : "";
     if (e.kind === 0) {
       // Perfil en tarjeta: portada, foto, nombre, NIP-05, npub, descripción, web, Lightning y los relés que usa (NIP-65)
       // TAN-011: la portada en <img src>, nunca dentro de un estilo
@@ -74,8 +79,36 @@ document.addEventListener("error", e => { if (e.target?.tagName === "IMG" && e.t
         <div class="m" style="margin-top:12px">${fmt(S.pdate, new Date(e.created_at * 1000).toLocaleDateString(lang))} · <span class="ok">${esc(S.sigok)}</span></div></div>`);
       wire(); document.title = `${name} · Tansu`; return;
     }
+    // Contexto (Oscar, 29-12-2026): a quién va el zap, y la nota a la que va el zap, la respuesta, la reacción o el
+    // repost, con su autor; en los textos, las menciones nostr: con nombre y enlace (aquí mismo)
+    const eTags = (zreq || e).tags.filter(t => t[0] === "e" && /^[0-9a-f]{64}$/.test(t[1] || ""));
+    const target = e.kind === 1 ? (eTags.find(t => t[3] === "reply") || eTags.find(t => t[3] === "root") || (eTags.some(t => t[3]) ? null : eTags.at(-1)))
+      : [7, 6, 16, 9735].includes(e.kind) ? eTags.at(-1) : null;
+    const toPk = e.kind === 9735 ? ((zreq || e).tags.find(t => t[0] === "p")?.[1] || null) : null;
+    let orig = null;
+    if (target) { const rs = [...new Set([...(target[2] && /^wss:\/\//.test(target[2]) ? [target[2]] : []), ...relays])]; orig = (await N.query(rs, [{ ids: [target[1]] }], 5000)).find(x => x.id === target[1] && N.verify(x)) || null; }
+    const MENT = /nostr:((?:npub1|nprofile1|nevent1|note1|naddr1)[02-9ac-hj-np-z]+)/g;
+    const texts = [zreq?.content, e.kind === 9735 ? "" : e.content, orig?.content].filter(Boolean).join(" ");
+    const pks = new Set([toPk, orig?.pubkey].filter(Boolean));
+    for (const m2 of texts.matchAll(MENT)) { const dd = N.decodeCode(m2[1]); if (dd?.type === "npub") pks.add(dd.data); else if (dd?.type === "nprofile") pks.add(dd.data.pubkey); }
+    const profs = {};
+    if (pks.size) for (const x of (await N.query([...IDX, ...relays], [{ kinds: [0], authors: [...pks] }], 5000)).filter(x => N.verify(x)).sort((a, b) => a.created_at - b.created_at)) { try { profs[x.pubkey] = JSON.parse(x.content); } catch {} }
+    const nm = pk => { const p = profs[pk] || {}, n = String(p.display_name || p.name || "").trim(), np = N.npub(pk); return n ? `@${n} (${np.slice(0, 10)}…${np.slice(-4)})` : `${np.slice(0, 12)}…${np.slice(-4)}`; };
+    const who = pk => `<a href="#${esc(N.eventCode({ kind: 0, pubkey: pk }, hints))}">${esc(nm(pk))}</a>`;
+    const rich = t => esc(t).replace(/nostr:((?:npub1|nprofile1|nevent1|note1|naddr1)[02-9ac-hj-np-z]+)/g, (all, c2) => {
+      const dd = N.decodeCode(c2); if (!dd) return all;
+      if (dd.type === "npub" || dd.type === "nprofile") return who(dd.type === "npub" ? dd.data : dd.data.pubkey);
+      return `<a href="#${esc(c2)}">${esc(S.noteRef)} ${esc(c2.slice(0, 12))}…</a>`;
+    }).replace(/(^|\s)(https:\/\/[^\s<]+)/g, (a, sp, u) => `${sp}<a href="${u}" target="_blank" rel="noopener nofollow">${u}</a>`);
+    if (e.kind === 9735) body = (toPk ? `<div class="zl">${fmt(S.zapTo, (() => { try { return Math.floor(+zreq.tags.find(t => t[0] === "amount")[1] / 1000).toLocaleString(lang); } catch { return "?"; } })(), who(toPk))}</div>` : "") + (zreq?.content ? `<div class="body">${rich(zreq.content)}</div>` : "");
+    else if ([1, 1063, 20, 21, 22].includes(e.kind) || (e.kind > 22 && e.kind !== 30023)) body = `<div class="body">${rich(e.content)}</div>`;
+    const ctxLabel = { 9735: S.ctxZap, 7: S.ctxReact, 6: S.ctxRepost, 16: S.ctxRepost, 1: S.reply }[e.kind];
+    const ctx = !target ? "" : orig
+      ? `<div class="ctx"><div class="m">${esc(ctxLabel)}</div><div class="quote"><div class="qa">${who(orig.pubkey)}</div>${rich(String(orig.content || "").slice(0, 1200))}<div class="qs"><a href="#${esc(N.eventCode(orig, hints))}">${esc(S.seeNote)} →</a></div></div></div>`
+      : `<div class="ctx"><div class="m">${esc(ctxLabel)}</div><div class="quote m">${esc(S.missing)}</div></div>`;
+    if (e.kind === 6 && orig) body = "";
     out(`<div class="au">${avh()}<div style="flex:1;min-width:0"><div class="n">${esc(name)}</div><div class="m">${nip05 ? esc(nip05) + " ✓ · " : ""}${esc(npub.slice(0, 16))}…</div></div>${icons("nostr:" + code, code, S.copy + " " + d.type)}</div>
-      ${body}
+      ${body}${ctx}
       <div class="m">${esc(label)} · ${esc(when)}${client ? " · " + esc(client) : ""}</div>
       <div class="m">${fmt(S.from, found.size)}: ${esc([...found].map(u => u.replace(/^wss:\/\//, "").replace(/\/$/, "")).join(", "))} · ${S.sig} <span class="ok">✓ ${S.ok}</span></div>`);
     wire();

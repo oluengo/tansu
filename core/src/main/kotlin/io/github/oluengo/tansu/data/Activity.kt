@@ -109,6 +109,8 @@ data class ActivitySnapshot(
     val cacheOnly: Set<String>,
     /** Zaps enviados: id de la petición (9734) → su recibo (9735), que es lo que está en los relés (para el enlace). */
     val receipts: Map<String, Event> = emptyMap(),
+    /** En cuántos relés se buscaron (y contestaron) los recibos de los zaps enviados. */
+    val zapRelays: Int = 0,
 ) {
     /** Por carpeta, de lo más nuevo a lo más viejo. */
     val folders: Map<String, List<Event>> by lazy { events.values.sortedByDescending { it.createdAt }.groupBy(Activity::folderOf) }

@@ -475,7 +475,7 @@ internal fun EvScreen(c: AppContainer, account: Account, id: String, back: () ->
                     Spacer(Modifier.size(8.dp))
                     SelectionContainer {
                         if (!settings.visual) Text(pretty(e.toJson().toString()), fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.horizontalScroll(rememberScrollState()))
-                        else if (e.kind !in setOf(1, 1063, 20, 21, 22)) EvVisual(ctx, e)
+                        else if (e.kind !in setOf(1, 1063, 20, 21, 22)) EvVisual(c, ctx, e)
                     }
                 }
                 if (snap.activity?.cacheOnly?.contains(e.id) == true) Text(stringResource(R.string.act_cache_body), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -496,7 +496,7 @@ internal fun EvScreen(c: AppContainer, account: Account, id: String, back: () ->
 }
 
 @Composable
-private fun EvVisual(ctx: Context, e: Event) {
+private fun EvVisual(c: AppContainer, ctx: Context, e: Event) {
     val body = MaterialTheme.typography.bodyLarge
     when (e.kind) {
         4, 1059 -> Text(stringResource(R.string.act_dm_body), color = Ts.colors.muted)
@@ -509,7 +509,9 @@ private fun EvVisual(ctx: Context, e: Event) {
             e.tag("summary")?.let { Text(it, color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall) }
             Text(e.content, style = body, modifier = Modifier.padding(top = 6.dp))
         }
-        9734 -> Text(evTitle(ctx, e) + (e.tag("p")?.let { "\n" + ctx.getString(R.string.act_m_to, Nip19.shortNpub(it)) } ?: "") + if (e.content.isNotEmpty()) "\n\n" + e.content else "", style = body)
+        // Nombre y npub de a quién va, no solo la npub (Oscar, 29-12-2026)
+        9734 -> { val to = e.tag("p")?.let { personLabel(c, it) }
+            Text(evTitle(ctx, e) + (to?.let { "\n" + ctx.getString(R.string.act_m_to, it) } ?: "") + if (e.content.isNotEmpty()) "\n\n" + e.content else "", style = body) }
         else -> Text(e.content.ifEmpty { evTitle(ctx, e) }, style = body)
     }
 }

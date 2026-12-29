@@ -109,6 +109,17 @@ const ICONS = {
 const ic = (n, cls = "") => `<svg class="svi ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
 const BUILTIN = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net"];
 const INDEXERS = ["wss://purplepag.es"];
+// Zaps: los recibos los guarda el servidor Lightning en los relés que pide quien paga (a menudo los de quien cobra),
+// así que se buscan también en estos y en los que salen en los recibos encontrados (2.ª vuelta)
+const ZAP_EXTRA = ["wss://nostr.mom", "wss://relay.snort.social", "wss://offchain.pub"];
+const zapRelays = sn => [...new Set([...(sn?.relays || []), ...appRelays(), ...ZAP_EXTRA])];
+/** Relés que piden las peticiones de zap encontradas (etiqueta «relays»), los 10 que más salen y que aún no se miraron. */
+function zapHintRelays(requests, seen) {
+  const n = new Map();
+  for (const z of requests) for (const u of (z.tags.find(t => t[0] === "relays") || []).slice(1)) { const r = String(u || "").trim().replace(/\/+$/, ""); if (/^wss:\/\/[^\s/]+/i.test(r) && !seen.has(r)) n.set(r, (n.get(r) || 0) + 1); }
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+}
+const zapReq = rc => { try { const z = JSON.parse(tag(rc, "description") || ""); return z?.kind === 9734 ? z : null; } catch { return null; } };
 const APP_DATA = 30078, DELETION = 5, RELAY_LIST = 10002;
 const PART_SIZE = 40000;
 const KNOWN = { wavestr: "Wavestr", usus: "Usus", kiroku: "Kiroku", bitacora: "Bitácora" };
@@ -620,7 +631,12 @@ async function loadActivity(pk, force) {
   if (st.active === pk) render();
   const relays = sn.relays, add = (url, e) => { act.events.set(e.id, e); (act.at[url] ||= new Set()).add(e.id); };
   try {
-    const [mine, wraps, receipts] = await Promise.all([pageEach(relays, { authors: [pk] }), pageEach(relays, { kinds: [1059], "#p": [pk] }), pageEach(relays, { kinds: [9735], "#P": [pk] })]);
+    const zr = zapRelays(sn);
+    const [mine, wraps, receipts] = await Promise.all([pageEach(relays, { authors: [pk] }), pageEach(relays, { kinds: [1059], "#p": [pk] }), pageEach(zr, { kinds: [9735], "#P": [pk] })]);
+    // 2.ª vuelta: los relés que piden las peticiones encontradas
+    const more = zapHintRelays(receipts.flatMap(r => r.events).map(zapReq).filter(Boolean), new Set(zr));
+    if (more.length) receipts.push(...await pageEach(more, { kinds: [9735], "#P": [pk] }));
+    act.zapRelays = receipts.filter(r => r.reached).length;
     const ok = new Map(), good = e => { if (!ok.has(e.id)) ok.set(e.id, N.verify(e)); return ok.get(e.id); };
     for (const r of mine) { if (r.reached) act.reached.add(r.url); for (const e of r.events) if (e.pubkey === pk && isActKind(e.kind) && good(e)) add(r.url, e); }
     // NIP-17: los sobres (1059) van firmados con una clave de un solo uso; se cuentan los dirigidos a esta cuenta
@@ -629,7 +645,8 @@ async function loadActivity(pk, force) {
     for (const r of receipts) for (const rc of r.events) {
       if (!good(rc)) continue;
       let z; try { z = JSON.parse(tag(rc, "description") || ""); } catch { continue; }
-      if (z?.kind === 9734 && z.pubkey === pk && good(z)) { add(r.url, z); (act.receipt ||= {})[z.id] = rc; }
+      // Solo cuenta como «está en este relé» si es uno de los tuyos; los demás sirven para encontrarlo (y sumarlo)
+      if (z?.kind === 9734 && z.pubkey === pk && good(z)) { if (relays.includes(r.url)) add(r.url, z); else if (!act.events.has(z.id)) act.events.set(z.id, z); (act.receipt ||= {})[z.id] = rc; }
     }
     // Reemplazables (perfil, seguidos, relays…): solo la versión más nueva, y por dirección en el índice de cada relay
     act.addr = {};
@@ -1107,7 +1124,8 @@ function zapTotals(sn, main) {
   const n = (v, i) => v ? v[i].toLocaleString(lang) : "…";
   const rows = main === "sent" ? [["zt_sent", S], ["zt_recv", R]] : [["zt_recv", R], ["zt_sent", S]];
   return `<table class="zttab" id="zt-${main}"><thead><tr><th></th><th>${T("zt_month")}</th><th>${T("zt_all")}</th></tr></thead><tbody>${rows.map(([k, v], i) =>
-    `<tr class="${i ? "muted" : "main"}"><th scope="row">${T(k)}</th><td>${n(v, 0)} sats</td><td>${n(v, 1)} sats</td></tr>`).join("")}</tbody></table>`;
+    `<tr class="${i ? "muted" : "main"}"><th scope="row">${T(k)}</th><td>${n(v, 0)} sats</td><td>${n(v, 1)} sats</td></tr>`).join("")}</tbody></table>
+    <p class="small muted" style="padding:0 10px">${T("zt_note", Math.max(sn?.act?.zapRelays || 0, zinReached[pk] || 0))}</p>`;
 }
 const zinTotals = l => { const since = Date.now() / 1000 - 30 * 86400; return [l.filter(z => z.at >= since).reduce((t, z) => t + z.sats, 0), l.reduce((t, z) => t + z.sats, 0)]; };
 const lnurlUrl = a => { const m = /^([a-z0-9._+-]+)@([a-z0-9.-]+\.[a-z]{2,})$/i.exec(String(a || "").trim()); return m ? `https://${m[2].toLowerCase()}/.well-known/lnurlp/${m[1]}` : null; };
@@ -1122,12 +1140,17 @@ async function lnServerKey(lud16) {
     return o.allowsNostr === true && /^[0-9a-f]{64}$/.test(k) ? k : null;
   } catch { return null; } finally { clearTimeout(t); }
 }
+const zinReached = {};
 async function loadZapsIn(pk, force) {
   if (!pk || (zin[pk] && !force)) return;
   zin[pk] = { loading: true, list: zin[pk]?.list || [] };
-  const sn = snap(), relays = [...new Set([...(sn?.relays || []), ...appRelays()])];
+  const sn = snap(), relays = zapRelays(sn);
   try {
-    const evs = await N.query(relays, [{ kinds: [9735], "#p": [pk], limit: 2000 }, { kinds: [0], authors: [pk], limit: 3 }], 8000);
+    const each = await N.queryEach(relays, [{ kinds: [9735], "#p": [pk], limit: 2000 }, { kinds: [0], authors: [pk], limit: 3 }], 8000);
+    const more = zapHintRelays(each.flatMap(r => r.events).filter(e => e.kind === 9735).map(zapReq).filter(Boolean), new Set(relays));
+    if (more.length) each.push(...await N.queryEach(more, [{ kinds: [9735], "#p": [pk], limit: 2000 }], 8000));
+    const seen = new Set(), evs = each.flatMap(r => r.events).filter(e => !seen.has(e.id) && seen.add(e.id));
+    zinReached[pk] = each.filter(r => r.reached).length;
     // TAN-017: la clave del servidor Lightning de la dirección (lud16) actual de la cuenta, para comprobar los recibos
     const k0 = evs.filter(e => e.kind === 0 && e.pubkey === pk && N.verify(e)).sort((a, b) => b.created_at - a.created_at)[0];
     let lud16 = null; try { lud16 = String(JSON.parse(k0?.content || "{}").lud16 || ""); } catch {}
@@ -1302,7 +1325,7 @@ function evVisual(e) {
   if (k === 3) return `<b>${T("act_t_follows", e.tags.filter(t => t[0] === "p").length)}</b>` + list("p", e.tags.filter(t => t[0] === "p").map(t => shortNpub(t[1])));
   if (k === 10002 || k === 10050) return list("r", e.tags.filter(t => t[0] === "r" || t[0] === "relay").map(t => t[1] + (t[2] ? ` (${t[2]})` : "")));
   if (k === 5) return `<p>${esc(evTitle(e))}</p>` + list("e", e.tags.filter(t => t[0] === "e" || t[0] === "a").map(t => t[1].length > 30 ? t[1].slice(0, 14) + "…" + t[1].slice(-8) : t[1]));
-  if (k === 9734) return `<p><b>${esc(evTitle(e))}</b></p>${pTo(e) ? `<p class="small">${T("act_m_to", shortNpub(pTo(e)))}</p>` : ""}${e.content ? `<p class="note">${esc(e.content)}</p>` : ""}`;
+  if (k === 9734) return `<p><b>${esc(evTitle(e))}</b></p>${pTo(e) ? `<p class="small">${T("act_m_to", personHtml(pTo(e)))}</p>` : ""}${e.content ? `<p class="note">${esc(e.content)}</p>` : ""}`;
   if (k === 7 || k === 6 || k === 16) return `<p class="note">${esc(evTitle(e))}</p>${tag(e, "e") ? `<p class="small muted mono">${esc(T("act_m_to_note", tag(e, "e").slice(0, 16) + "…"))}</p>` : ""}`;
   if (k === 30023 || k === 30024) return `<h3 style="margin:0 0 6px">${esc(tag(e, "title") || "")}</h3>${tag(e, "summary") ? `<p class="small muted">${esc(tag(e, "summary"))}</p>` : ""}<div class="note">${esc(e.content)}</div>`;
   return `<div class="note">${esc(e.content || evTitle(e))}</div>`;

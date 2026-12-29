@@ -226,5 +226,24 @@ class RelayPool(private val http: OkHttpClient) {
         val INDEXERS = listOf(
             "wss://purplepag.es",
         )
+
+        /**
+         * Zaps: los recibos los guarda el servidor Lightning en los relés que pide quien paga (a menudo los de quien
+         * cobra), así que se buscan también en estos y en los que salen en los recibos encontrados ([zapHintRelays]).
+         */
+        val ZAP_EXTRA = listOf("wss://nostr.mom", "wss://relay.snort.social", "wss://offchain.pub")
+
+        /** Relés que piden las peticiones de zap de [receipts] (etiqueta «relays»): los 10 que más salen, sin [seen]. */
+        fun zapHintRelays(receipts: Collection<Event>, seen: Set<String>): List<String> {
+            val n = HashMap<String, Int>()
+            for (rc in receipts) {
+                val req = rc.tag("description")?.let { Event.fromJson(it) }?.takeIf { it.kind == 9734 } ?: continue
+                for (u in req.tags.firstOrNull { it.firstOrNull() == "relays" }.orEmpty().drop(1)) {
+                    val r = u.trim().trimEnd('/')
+                    if (Regex("^wss://[^\\s/]+.*", RegexOption.IGNORE_CASE).matches(r) && r !in seen) n[r] = (n[r] ?: 0) + 1
+                }
+            }
+            return n.entries.sortedByDescending { it.value }.take(10).map { it.key }
+        }
     }
 }

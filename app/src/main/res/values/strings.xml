@@ -604,6 +604,7 @@
     <string name="zt_recv">Received</string>
     <string name="zt_sent">Sent</string>
     <string name="zt_all">All time</string>
+    <string name="zt_note">From the zap receipts found on %d relays: some may be missing.</string>
     <string name="zt_month">Last 30 days</string>
     <string name="zi_none">No zaps to you found on these relays.</string>
     <string name="zi_anon">Anonymous</string>

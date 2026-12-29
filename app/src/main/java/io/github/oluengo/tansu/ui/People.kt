@@ -545,5 +545,6 @@ internal fun ZapTotals(c: AppContainer, sentFirst: Boolean) {
                 Text(n(v, 1), fontWeight = w, color = col, modifier = Modifier.weight(1.2f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
         }
+        Text(stringResource(R.string.zt_note, maxOf(act?.zapRelays ?: 0, c.explorer.zapInRelays[st.pubkey] ?: 0)), color = Ts.colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
     }
 }

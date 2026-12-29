@@ -604,6 +604,7 @@
     <string name="zt_recv">Rebuts</string>
     <string name="zt_sent">Enviats</string>
     <string name="zt_all">Total</string>
+    <string name="zt_note">Segons els rebuts trobats en %d relés: en pot faltar algun.</string>
     <string name="zt_month">Darrers 30 dies</string>
     <string name="zi_none">No hi ha zaps per a tu en aquests relés.</string>
     <string name="zi_anon">Anònim</string>

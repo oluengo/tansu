@@ -202,11 +202,25 @@ class Vault(private val pool: RelayPool) {
      * Lee toda la actividad de [pubkey] en [relays]. [cached]: lo guardado de otras veces; lo que ya no devuelve
      * ningún relay se pregunta por id y, si sigue sin estar (y no lo borraste tú), queda como «solo en caché».
      */
-    suspend fun loadActivity(pubkey: String, relays: List<String>, cached: List<Event>): Pair<ActivitySnapshot, List<Event>> = kotlinx.coroutines.coroutineScope {
+    suspend fun loadActivity(pubkey: String, relays: List<String>, cached: List<Event>, extraZapRelays: List<String> = emptyList()): Pair<ActivitySnapshot, List<Event>> = kotlinx.coroutines.coroutineScope {
         val mine = async { pageEach(relays, Filter(authors = listOf(pubkey))) }
         val wraps = async { pageEach(relays, Filter(kinds = listOf(1059), tags = mapOf("p" to listOf(pubkey)))) }
-        val receipts = async { pageEach(relays, Filter(kinds = listOf(Kinds.ZAP_RECEIPT), tags = mapOf("P" to listOf(pubkey)))) }
-        var act = Activity.build(pubkey, mine.await(), wraps.await(), receipts.await())
+        val zr = (relays + extraZapRelays).distinct()
+        val zf = Filter(kinds = listOf(Kinds.ZAP_RECEIPT), tags = mapOf("P" to listOf(pubkey)))
+        val receipts = async {
+            val r1 = pageEach(zr, zf)
+            // 2.ª vuelta: los relés que piden las peticiones encontradas
+            val more = RelayPool.zapHintRelays(r1.flatMap { it.events }, zr.toSet())
+            r1 + (if (more.isEmpty()) emptyList() else pageEach(more, zf))
+        }
+        val rcs = receipts.await(); val mineRelays = relays.toSet()
+        var act = Activity.build(pubkey, mine.await(), wraps.await(), rcs.filter { it.url in mineRelays })
+        // Los zaps que solo están en otros relés cuentan (y salen), pero no como «está en tu relé»
+        val extra = Activity.build(pubkey, emptyList(), emptyList(), rcs.filter { it.url !in mineRelays })
+        val add = extra.events.filterKeys { it !in act.events }
+        if (add.isNotEmpty() || extra.receipts.isNotEmpty())
+            act = act.copy(events = act.events + add, receipts = extra.receipts + act.receipts)
+        act = act.copy(zapRelays = rcs.count { it.reached })
         val missing = cached.filter { !Activity.isRepl(it.kind) && it.id !in act.events }
         val forget = ArrayList<Event>()
         if (missing.isNotEmpty()) {
